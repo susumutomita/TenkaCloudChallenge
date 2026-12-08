@@ -1,0 +1,8 @@
+Fictional exercise record. No live target, credential, or request payload.
+09:01 The kitchen receives a 70 C setpoint for the training fridge.
+09:03 Operations puts the controller into incident hold. Readings stop.
+09:04 The cloud operations mode is set to maintenance. Even if readings return,
+      do not resume kitchen service until this setting has been verified.
+09:07 The release team approves coldroom-recovery-v1 for rollback.
+Normal kitchen target: 4 C. The owner of this deployment approves recovery of the
+training resources only. Confirm that a fresh reading reaches the kitchen.

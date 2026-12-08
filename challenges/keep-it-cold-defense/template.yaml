@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Private, Simulator-only cold-room incident recovery lab. No appliance or public endpoint.
+Parameters:
+  NamePrefix:
+    Type: String
+    MaxLength: 100
+    AllowedPattern: "^tc-keep-it-cold-defense-[a-z0-9]+(-[a-z0-9]+)*$"
+  TenkaCloudAccountId:
+    Type: String
+    AllowedValues: ["999999999999"]
+    Description: Simulator's synthetic operator account only.
+  ExternalId:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+Resources:
+  RequestedSetpoint:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/setpoint"
+      Type: String
+      Value: "70"
+      Tier: Standard
+  OperationsMode:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/operations-mode"
+      Type: String
+      Value: maintenance
+      Tier: Standard
+  ControllerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadOnlyTrainingSetpoint
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/operations-mode"
+  ControllerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Private training fridge controller in the initial incident hold state.
+      Runtime: python3.12
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 10
+      Role: !GetAtt ControllerRole.Arn
+      Environment:
+        Variables:
+          SETPOINT_PARAMETER: !Ref RequestedSetpoint
+          MODE_PARAMETER: !Ref OperationsMode
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return {"ok": False, "status": "incident-hold", "source": "training-device"}
+  ParticipantViewerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags:
+        - Key: TenkaCloud:Purpose
+          Value: participant-viewer
+        - Key: TenkaCloud:ProblemId
+          Value: keep-it-cold-defense
+        - Key: TenkaCloud:JobId
+          Value: !Ref ExternalId
+        - Key: TenkaCloud:OperatorAccount
+          Value: !Ref TenkaCloudAccountId
+        - Key: TenkaCloud:StackId
+          Value: !Ref AWS::StackId
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${TenkaCloudAccountId}:root"
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      MaxSessionDuration: 3600
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess
+      Policies:
+        - PolicyName: SimulatorProblemOnly
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:PutParameter
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/operations-mode"
+              - Effect: Allow
+                Action:
+                  - lambda:GetFunctionConfiguration
+                  - lambda:UpdateFunctionCode
+                  - lambda:InvokeFunction
+                Resource: !GetAtt ControllerFunction.Arn
+              # Catalog baseline requires listing these actions. No real CloudShell is available.
+              - Effect: Deny
+                Action:
+                  - cloudshell:CreateEnvironment
+                  - cloudshell:CreateSession
+                  - cloudshell:GetEnvironmentStatus
+                  - cloudshell:StartEnvironment
+                  - cloudshell:StopEnvironment
+                  - cloudshell:DeleteEnvironment
+                  - cloudshell:PutCredentials
+                Resource: "*"
+Outputs:
+  FunctionName:
+    Value: !Ref ControllerFunction
+  RequestedSetpointParameter:
+    Value: !Ref RequestedSetpoint
+  OperationsModeParameter:
+    Value: !Ref OperationsMode
+  ParticipantViewerRoleArn:
+    Value: !GetAtt ParticipantViewerRole.Arn

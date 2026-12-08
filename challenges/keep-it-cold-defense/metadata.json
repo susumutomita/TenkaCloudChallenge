@@ -1,0 +1,51 @@
+{
+  "$schema": "../../SCHEMA.json",
+  "id": "keep-it-cold-defense",
+  "name": "冷蔵庫を守れ：クラウド復旧編",
+  "category": "Challenge",
+  "status": "draft",
+  "visibility": "public",
+  "difficulty": 2,
+  "estimatedDuration": "10〜15 分",
+  "description": "Simulator専用の防御演習の草案。架空の事後ログを手掛かりに、承認済みLambdaへ復旧し、SSMで演習用冷蔵庫の設定温度と運用モードを戻す。主催者はZIPのハッシュ、許可操作、演習用計測値の鮮度、運用モードを独立して判定する。ポータルのLinux入口と自動採点は未接続。",
+  "shortDescription": "寿司店の演習用冷蔵庫から、厨房に温度が届かなくなりました。引き継ぎの記録から、温度がまた届くようにします。",
+  "instructions": "演習用Linuxで `ls` を打ち、`cat logs/handover.ja.txt` で引き継ぎを読みます。開店前に、厨房で新しい4℃の計測値を確認できる状態に戻してください。Lambdaはクラウドで動かす短いプログラムです。この問題では、演習専用のSimulatorを通じて操作します。実AWSは使用しません。",
+  "tags": [
+    "defense",
+    "simulator",
+    "lambda",
+    "ssm"
+  ],
+  "learningGoals": [
+    "事後記録から正規の復旧手順を選ぶ",
+    "承認済みLambdaをSimulatorに反映し、厨房で温度の受信を確認する"
+  ],
+  "cfnTemplate": "template.yaml",
+  "runtime": {
+    "provider": "aws",
+    "engine": "cloudformation",
+    "entry": "template.yaml"
+  },
+  "simulationOverlay": {
+    "schemaVersion": "1",
+    "entry": "simulation.json"
+  },
+  "exposedPorts": [
+    {
+      "port": 1,
+      "name": "Not used: no public endpoint"
+    }
+  ],
+  "i18n": {
+    "en": {
+      "name": "Keep It Cold: Cloud Recovery",
+      "shortDescription": "Temperature readings from a sushi shop's training fridge no longer reach the kitchen. Use the handover to recover the service.",
+      "instructions": "In the exercise Linux terminal, run `ls` and read `cat logs/handover.txt`. Restore the kitchen's ability to see a fresh 4°C reading before opening. Lambda is a short program run by the cloud; use only the dedicated Simulator provided for this exercise.",
+      "learningGoals": [
+        "Select the authorized recovery steps from the incident evidence",
+        "Restore the approved Lambda in the Simulator and verify the kitchen's reading"
+      ],
+      "description": "Draft Simulator-only recovery exercise: restore the approved Lambda ZIP, SSM setpoint and operations mode using fabricated incident records. An independent organizer check reads back the deployed hash and checks current telemetry. Browser Linux entry and automatic scoring are not connected."
+    }
+  }
+}
