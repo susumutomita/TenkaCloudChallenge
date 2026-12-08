@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -80,21 +81,29 @@ with tempfile.TemporaryDirectory(prefix="cold-native-") as temp:
         envvars = {"FRIDGE_SIMULATOR_URL": endpoint, "FRIDGE_REGION": region, "FRIDGE_FUNCTION": outputs["FunctionName"],
                    "FRIDGE_PARAMETER": outputs["RequestedSetpointParameter"],
                    "FRIDGE_MODE_PARAMETER": outputs["OperationsModeParameter"]}
+        verify_env = {**admin, **envvars, "FRIDGE_CONTROLLER_ROLE_ARN": outputs["ControllerRoleArn"]}
+        player = root / "player"
+        (player / "app").mkdir(parents=True)
+        for filename in ("app/index.py", "fridge.py", "deploy.sh"):
+            shutil.copy2(pack / filename, player / filename)
+        assert not (player / "organizer").exists()
         part_creds = aws("sts", "assume-role", "--role-arn", role, "--role-session-name", "cold-player", "--external-id", ext, "--duration-seconds", "900")["Credentials"]
         part = {**base, **envvars, "AWS_ACCESS_KEY_ID": part_creds["AccessKeyId"], "AWS_SECRET_ACCESS_KEY": part_creds["SecretAccessKey"],
                 "AWS_SESSION_TOKEN": part_creds["SessionToken"]}
         assert aws("sts","get-caller-identity",env=part)["Account"] == "000000000000"
         def fridge(action, expected=0, env=part):
             if action == "deploy":
-                path = ["/bin/bash", str(pack / "deploy.sh")]
+                path = ["/bin/bash", str(player / "deploy.sh")]
+            elif action == "verify":
+                path = [sys.executable, str(pack / "organizer/verify.py")]
             else:
-                path = [sys.executable, str(pack / "fridge.py"), action]
+                path = [sys.executable, str(player / "fridge.py"), action]
             result = subprocess.run(path, env=env, cwd=root, capture_output=True, text=True, timeout=180)
             assert result.returncode == expected, f"{action}: {result.stderr} {result.stdout}"
             assert result.stdout, f"{action}: empty output: {result.stderr}"
             return json.loads(result.stdout)
         assert fridge("read")["status"] == "incident-hold"
-        assert not fridge("verify", 1, env={**admin, **envvars})["passed"]
+        assert not fridge("verify", 1, env=verify_env)["passed"]
         aws("lambda", "list-functions", env=part, failure=True)
         other = "/tc-keep-it-cold-defense-other-team/setpoint"
         aws("ssm", "put-parameter", "--name", other, "--type", "String", "--value", "70")
@@ -102,20 +111,31 @@ with tempfile.TemporaryDirectory(prefix="cold-native-") as temp:
             "--value", "4", "--overwrite", env=part, failure=True)
         assert aws("ssm", "get-parameter", "--name", other)["Parameter"]["Value"] == "70"
         print("initial hold; failed recovery; cross-team write and list denied", flush=True)
-        assert fridge("deploy")["deployed"]
-        assert fridge("read")["status"] == "setpoint-outside-service-range"
-        only_deployed = fridge("verify", 1, env={**admin, **envvars})
-        assert only_deployed["checks"]["approvedRelease"]
-        assert not only_deployed["checks"]["freshKitchenReading"]
+        untouched = fridge("deploy")
+        assert untouched["deployed"]
         assert fridge("cool")["setpointC"] == 4
+        assert fridge("read")["status"] == "measurement-not-forwarded"
+        assert fridge("close-maintenance")["operationsMode"] == "kitchen-service"
+        assert not fridge("verify", 1, env=verify_env)["passed"]
+        print("untouched code can deploy but cannot pass, even with both cloud settings corrected", flush=True)
+
+        aws("ssm", "put-parameter", "--name", outputs["OperationsModeParameter"], "--type", "String",
+            "--value", "maintenance", "--overwrite")
+        source = player / "app/index.py"
+        starting_source = source.read_text(encoding="utf-8")
+        assert starting_source.count("    forwarded_c = None\n") == 1
+        source.write_text(starting_source.replace("    forwarded_c = None\n", "    forwarded_c = sample_c\n"),
+                          encoding="utf-8")
+        repaired = fridge("deploy")
+        assert repaired["deployed"] and repaired["codeSha256"] != untouched["codeSha256"]
         assert fridge("read")["simulatedSampleC"] == 4
-        report = fridge("verify", 1, env={**admin, **envvars})
+        report = fridge("verify", 1, env=verify_env)
         assert not report["checks"]["maintenanceClosed"]
-        assert report["checks"]["approvedRelease"] and report["checks"]["freshKitchenReading"]
-        print("actual CLI UpdateFunctionCode + Simulator CPython readback; maintenance still blocks verification", flush=True)
+        assert report["checks"]["repairedApplication"] and report["checks"]["freshKitchenReading"]
+        print("real CLI Lambda update from the player edit; ordinary reads work but maintenance blocks verification", flush=True)
         assert fridge("mode")["operationsMode"] == "maintenance"
         assert fridge("close-maintenance")["operationsMode"] == "kitchen-service"
-        report = fridge("verify", env={**admin, **envvars})
+        report = fridge("verify", env=verify_env)
         assert report["passed"] and all(report["checks"].values())
         print(json.dumps(report), flush=True)
         aws("cloudformation", "delete-stack", "--stack-name", stack)

@@ -7,7 +7,7 @@
   "visibility": "public",
   "difficulty": 2,
   "estimatedDuration": "10〜15 分",
-  "description": "Simulator専用の防御演習の草案。架空の事後ログを手掛かりに、承認済みLambdaへ復旧し、SSMで演習用冷蔵庫の設定温度と運用モードを戻す。主催者はZIPのハッシュ、許可操作、演習用計測値の鮮度、運用モードを独立して判定する。ポータルのLinux入口と自動採点は未接続。",
+  "description": "Simulator専用の防御演習の草案。架空ログを読み、Lambdaアプリの計測値転送を修正して自分でデプロイし、非公開のSSM運用設定を戻す。主催者は修正済みZIP、元の実行ロール、設定、複数の計測値を独立して判定する。ポータルのLinux入口と自動採点は未接続。",
   "shortDescription": "寿司店の演習用冷蔵庫から、厨房に温度が届かなくなりました。引き継ぎの記録から、温度がまた届くようにします。",
   "instructions": "演習用Linuxで `ls` を打ち、`cat logs/handover.ja.txt` で引き継ぎを読みます。開店前に、厨房で新しい4℃の計測値を確認できる状態に戻してください。Lambdaはクラウドで動かす短いプログラムです。この問題では、演習専用のSimulatorを通じて操作します。実AWSは使用しません。",
   "tags": [
@@ -18,7 +18,7 @@
   ],
   "learningGoals": [
     "事後記録から正規の復旧手順を選ぶ",
-    "承認済みLambdaをSimulatorに反映し、厨房で温度の受信を確認する"
+    "Lambdaアプリを修正してSimulatorに反映し、厨房に新しい計測値が届くことを確認する"
   ],
   "cfnTemplate": "template.yaml",
   "runtime": {
@@ -43,9 +43,9 @@
       "instructions": "In the exercise Linux terminal, run `ls` and read `cat logs/handover.txt`. Restore the kitchen's ability to see a fresh 4°C reading before opening. Lambda is a short program run by the cloud; use only the dedicated Simulator provided for this exercise.",
       "learningGoals": [
         "Select the authorized recovery steps from the incident evidence",
-        "Restore the approved Lambda in the Simulator and verify the kitchen's reading"
+        "Edit and deploy the Lambda in the Simulator, then verify the kitchen receives fresh readings"
       ],
-      "description": "Draft Simulator-only recovery exercise: restore the approved Lambda ZIP, SSM setpoint and operations mode using fabricated incident records. An independent organizer check reads back the deployed hash and checks current telemetry. Browser Linux entry and automatic scoring are not connected."
+      "description": "Draft Simulator-only recovery exercise: edit the Lambda application, deploy the actual edit, and restore the two private SSM settings. The organizer checks the repaired ZIP, original execution role, and multiple observations. Browser Linux entry and automatic scoring are not connected."
     }
   }
 }

@@ -124,6 +124,8 @@ Resources:
 Outputs:
   FunctionName:
     Value: !Ref ControllerFunction
+  ControllerRoleArn:
+    Value: !GetAtt ControllerRole.Arn
   RequestedSetpointParameter:
     Value: !Ref RequestedSetpoint
   OperationsModeParameter:
