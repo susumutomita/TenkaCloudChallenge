@@ -1,0 +1,51 @@
+{
+  "$schema": "../../SCHEMA.json",
+  "id": "keep-it-cold-defense",
+  "name": "冷蔵庫を守れ：クラウド復旧編",
+  "category": "Challenge",
+  "status": "draft",
+  "visibility": "public",
+  "difficulty": 2,
+  "estimatedDuration": "10〜15 分",
+  "description": "Simulator専用の防御演習の草案。架空ログを読み、Lambdaアプリの計測値転送を修正して自分でデプロイし、非公開のSSM運用設定を戻す。主催者は修正済みZIP、元の実行ロール、設定、複数の計測値を独立して判定する。ポータルのLinux入口と自動採点は未接続。",
+  "shortDescription": "寿司店の演習用冷蔵庫から、厨房に温度が届かなくなりました。引き継ぎの記録から、温度がまた届くようにします。",
+  "instructions": "演習用Linuxで `ls` を打ち、`cat logs/handover.ja.txt` で引き継ぎを読みます。開店前に、厨房で新しい4℃の計測値を確認できる状態に戻してください。Lambdaはクラウドで動かす短いプログラムです。この問題では、演習専用のSimulatorを通じて操作します。実AWSは使用しません。",
+  "tags": [
+    "defense",
+    "simulator",
+    "lambda",
+    "ssm"
+  ],
+  "learningGoals": [
+    "事後記録から正規の復旧手順を選ぶ",
+    "Lambdaアプリを修正してSimulatorに反映し、厨房に新しい計測値が届くことを確認する"
+  ],
+  "cfnTemplate": "template.yaml",
+  "runtime": {
+    "provider": "aws",
+    "engine": "cloudformation",
+    "entry": "template.yaml"
+  },
+  "simulationOverlay": {
+    "schemaVersion": "1",
+    "entry": "simulation.json"
+  },
+  "exposedPorts": [
+    {
+      "port": 1,
+      "name": "Not used: no public endpoint"
+    }
+  ],
+  "i18n": {
+    "en": {
+      "name": "Keep It Cold: Cloud Recovery",
+      "shortDescription": "Temperature readings from a sushi shop's training fridge no longer reach the kitchen. Use the handover to recover the service.",
+      "instructions": "In the exercise Linux terminal, run `ls` and read `cat logs/handover.txt`. Restore the kitchen's ability to see a fresh 4°C reading before opening. Lambda is a short program run by the cloud; use only the dedicated Simulator provided for this exercise.",
+      "learningGoals": [
+        "Select the authorized recovery steps from the incident evidence",
+        "Edit and deploy the Lambda in the Simulator, then verify the kitchen receives fresh readings"
+      ],
+      "description": "Draft Simulator-only recovery exercise: edit the Lambda application, deploy the actual edit, and restore the two private SSM settings. The organizer checks the repaired ZIP, original execution role, and multiple observations. Browser Linux entry and automatic scoring are not connected."
+    }
+  }
+}
