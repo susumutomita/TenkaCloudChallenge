@@ -15,7 +15,7 @@ for (const locale of ["ja", "en"] as const) {
   });
   test(`practice starts without an earned result (${locale})`, () => {
     const html = renderToStaticMarkup(<FirstMission locale={locale} onLearn={()=>{}} onDone={()=>{}} />);
-    expect(html).toContain(locale === "ja" ? "時間制限・得点・減点なし" : "no deadline, points or penalties");
+    expect(html).toContain(locale === "ja" ? "時間制限なし・得点は変わりません" : "no deadline and no score changes");
     expect(html).not.toContain("配送完了！");
     expect(html).not.toContain("Delivered!");
     expect(html).toContain("disabled");

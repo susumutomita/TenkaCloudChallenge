@@ -138,13 +138,13 @@ describe("optional arithmetic practice", () => {
   });
 
   for (const locale of ["ja", "en"] as const) {
-    it(`keeps help above the board without nesting tutorials in the live play surface (${locale})`, () => {
+    it(`keeps one practice action and one help entry accessible without a live match (${locale})`, () => {
       const status = renderToStaticMarkup(createElement(StatusPanel, slotProps(locale)));
       const tutorialTitle = locale === "ja" ? "一桁の穴埋めで練習" : "One-digit practice";
-      const playTitle = locale === "ja" ? "遊び方" : "How to play";
-      expect(status).toContain(tutorialTitle);
-      expect(status).toContain(playTitle);
-      expect(status.match(/aria-haspopup="dialog"/g)).toHaveLength(5);
+      const helpTitle = locale === "ja" ? "遊び方と練習" : "Help and practice";
+      expect(status).not.toContain(tutorialTitle);
+      expect(status).toContain(helpTitle);
+      expect(status.match(/aria-haspopup="dialog"/g)).toHaveLength(2);
       expect(status).toContain(locale === "ja" ? "まず1問体験" : "Try your first mission");
       expect(status).not.toContain(locale === "ja" ? "開けずに、合計を届けよう" : "Deliver the total.");
       expect(status).toContain("<dialog");
