@@ -120,7 +120,8 @@ with tempfile.TemporaryDirectory(prefix="cold-native-") as temp:
         for store_name in ("station", "harbor"):
             player("set", store_name, "control", "local")
             player("set", store_name, "alarm", "enabled")
-        for _ in range(7):
+        assert player("reserve", "station")["requestedReserve"] == "station"
+        for _ in range(26):
             result = sample(sim_api, "/" + prefix, match)
         assert result["passed"] and result["score"] > 0
         assert aws("ssm", "get-parameter", "--name", other)["Parameter"]["Value"] == "70"

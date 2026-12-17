@@ -87,6 +87,8 @@ def main():
     verbs = parser.add_subparsers(dest="action", required=True)
     view = verbs.add_parser("inspect")
     view.add_argument("store", nargs="?", choices=STORES)
+    backup = verbs.add_parser("reserve")
+    backup.add_argument("destination", choices=(*STORES, "standby"))
     update = verbs.add_parser("set")
     update.add_argument("store", choices=STORES)
     update.add_argument("field", choices=FIELDS)
@@ -102,6 +104,10 @@ def main():
             "controls": {n: sim.read(f"{prefix}/{store}/{n}") for n in FIELDS},
             "observation": json.loads(sim.read(f"{prefix}/{store}/observation")),
         } for store in stores}
+    elif args.action == "reserve":
+        path = f"{prefix}/reserve-destination"
+        sim.write(path, args.destination)
+        result = {"requestedReserve": sim.read(path)}
     else:
         path = f"{prefix}/{args.store}/{args.field}"
         sim.write(path, args.value)

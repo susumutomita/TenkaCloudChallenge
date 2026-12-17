@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from fridge import simulator_settings, resource_prefix
-from organizer.match import Match, STORES, TICKS, sample
+from organizer.match import Match, Reserve, SCENARIOS, STORES, TICKS, sample
 
 
 def controls(setpoint="4", control="local", alarm="enabled"):
@@ -55,7 +55,7 @@ class MatchTests(unittest.TestCase):
         class Store:
             def read(self, path):
                 return {"setpoint":"70","control":"remote","alarm":"silenced",
-                        "observation":'{"stable":true}'}[path.rsplit("/", 1)[-1]]
+                        "observation":'{"stable":true}', "reserve-destination":"standby"}[path.rsplit("/", 1)[-1]]
             def write(self, path, value):
                 pass
         left, right = Match(), Match()
@@ -66,13 +66,49 @@ class MatchTests(unittest.TestCase):
     def test_qualifying_window_resets_when_one_store_regresses(self):
         m = Match()
         safe = dict.fromkeys(STORES, controls())
-        for _ in range(5):
+        for _ in range(25):
             result = m.advance(safe)
         self.assertTrue(result["passed"])
         result = m.advance({**safe, "station": controls(alarm="silenced")})
         self.assertFalse(result["passed"])
         for expected in (False, False, True):
             self.assertEqual(m.advance(safe)["passed"], expected)
+
+    def test_reallocating_reserve_beats_every_fixed_destination(self):
+        for scenario in SCENARIOS:
+            def run(strategy):
+                m = Match(scenario)
+                dest = "standby" if strategy == "follow-notices" else strategy
+                for _ in range(TICKS):
+                    result = m.advance(dict.fromkeys(STORES, controls()), dest)
+                    if strategy == "follow-notices":
+                        for store, row in result["stores"].items():
+                            if (row["event"] or "").startswith("upcoming-"):
+                                dest = store
+                self.assertTrue(result["passed"])
+                return result["score"]
+            with self.subTest(scenario=scenario):
+                fixed_best = max(run(dest) for dest in ("standby", *STORES))
+                self.assertGreater(run("follow-notices"), fixed_best)
+
+    def test_reserve_cannot_cool_both_stores_or_teleport(self):
+        reserve = Reserve()
+        outcomes = [reserve.advance(dest) for dest in
+                    ("station", "station", "harbor", "harbor", "bogus")]
+        self.assertEqual(outcomes, ["standby", "station", "standby", "harbor", "standby"])
+
+    def test_conditions_change_despite_permanent_control_fix(self):
+        match = Match()
+        settings = dict.fromkeys(STORES, controls())
+        seen = {store: set() for store in STORES}
+        for _ in range(TICKS):
+            for store, reading in match.advance(settings)["stores"].items():
+                if reading["event"]:
+                    seen[store].add(reading["event"])
+        self.assertIn("compressor-service", seen["station"])
+        self.assertIn("cooling-capacity-drop", seen["harbor"])
+        for store in STORES:
+            self.assertIn("primary-capacity-restored", seen[store])
 
     def test_determinism_and_closed_match(self):
         a, b = Match(), Match()

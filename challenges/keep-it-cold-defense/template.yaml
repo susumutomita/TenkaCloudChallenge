@@ -70,6 +70,13 @@ Resources:
       Type: String
       Value: '{"status":"waiting-for-organizer"}'
       Tier: Standard
+  ReserveDestination:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/reserve-destination"
+      Type: String
+      Value: standby
+      Tier: Standard
   ParticipantViewerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -113,6 +120,7 @@ Resources:
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/control"
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/alarm"
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/observation"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/reserve-destination"
               - Effect: Allow
                 Action: ssm:PutParameter
                 Resource:
@@ -122,6 +130,7 @@ Resources:
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/setpoint"
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/control"
                   - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/alarm"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/reserve-destination"
               # Catalog baseline requires listing these actions. No real CloudShell is available.
               - Effect: Deny
                 Action:

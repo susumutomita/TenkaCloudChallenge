@@ -6,3 +6,5 @@ Success: maintain 2–6°C, restore cooling and alarms, and keep control with th
 A setpoint is a target, not proof that the cabinet has reached that temperature.
 Remote mode is for maintenance. Local mode lets the store take over.
 Waiting or stopping operations takes time. Make decisions store by store.
+
+Check the observations for changes in capacity. There is one reserve cooler and it cannot cool either store in transit.
