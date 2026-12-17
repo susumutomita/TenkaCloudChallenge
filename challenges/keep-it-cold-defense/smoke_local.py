@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
@@ -78,68 +77,57 @@ with tempfile.TemporaryDirectory(prefix="cold-native-") as temp:
         assert report["StackStatus"] == "CREATE_COMPLETE", report["StackStatus"]
         outputs = {x["OutputKey"]: x["OutputValue"] for x in report["Outputs"]}
         role = outputs["ParticipantViewerRoleArn"]
-        envvars = {"FRIDGE_SIMULATOR_URL": endpoint, "FRIDGE_REGION": region, "FRIDGE_FUNCTION": outputs["FunctionName"],
-                   "FRIDGE_PARAMETER": outputs["RequestedSetpointParameter"],
-                   "FRIDGE_MODE_PARAMETER": outputs["OperationsModeParameter"]}
-        verify_env = {**admin, **envvars, "FRIDGE_CONTROLLER_ROLE_ARN": outputs["ControllerRoleArn"]}
-        player = root / "player"
-        (player / "app").mkdir(parents=True)
-        for filename in ("app/index.py", "fridge.py", "deploy.sh"):
-            shutil.copy2(pack / filename, player / filename)
-        assert not (player / "organizer").exists()
-        part_creds = aws("sts", "assume-role", "--role-arn", role, "--role-session-name", "cold-player", "--external-id", ext, "--duration-seconds", "900")["Credentials"]
-        part = {**base, **envvars, "AWS_ACCESS_KEY_ID": part_creds["AccessKeyId"], "AWS_SECRET_ACCESS_KEY": part_creds["SecretAccessKey"],
-                "AWS_SESSION_TOKEN": part_creds["SessionToken"]}
-        assert aws("sts","get-caller-identity",env=part)["Account"] == "000000000000"
-        def fridge(action, expected=0, env=part):
-            if action == "deploy":
-                path = ["/bin/bash", str(player / "deploy.sh")]
-            elif action == "verify":
-                path = [sys.executable, str(pack / "organizer/verify.py")]
-            else:
-                path = [sys.executable, str(player / "fridge.py"), action]
-            result = subprocess.run(path, env=env, cwd=root, capture_output=True, text=True, timeout=180)
-            assert result.returncode == expected, f"{action}: {result.stderr} {result.stdout}"
-            assert result.stdout, f"{action}: empty output: {result.stderr}"
-            return json.loads(result.stdout)
-        assert fridge("read")["status"] == "incident-hold"
-        assert not fridge("verify", 1, env=verify_env)["passed"]
-        aws("lambda", "list-functions", env=part, failure=True)
-        other = "/tc-keep-it-cold-defense-other-team/setpoint"
-        aws("ssm", "put-parameter", "--name", other, "--type", "String", "--value", "70")
-        aws("ssm", "put-parameter", "--name", other, "--type", "String",
-            "--value", "4", "--overwrite", env=part, failure=True)
-        assert aws("ssm", "get-parameter", "--name", other)["Parameter"]["Value"] == "70"
-        print("initial hold; failed recovery; cross-team write and list denied", flush=True)
-        untouched = fridge("deploy")
-        assert untouched["deployed"]
-        assert fridge("cool")["setpointC"] == 4
-        assert fridge("read")["status"] == "measurement-not-forwarded"
-        assert fridge("close-maintenance")["operationsMode"] == "kitchen-service"
-        assert not fridge("verify", 1, env=verify_env)["passed"]
-        print("untouched code can deploy but cannot pass, even with both cloud settings corrected", flush=True)
+        session = aws("sts", "assume-role", "--role-arn", role,
+                      "--role-session-name", "cold-player", "--external-id", ext,
+                      "--duration-seconds", "900")["Credentials"]
+        settings = {"FRIDGE_SIMULATOR_URL": endpoint, "FRIDGE_REGION": region,
+                    "FRIDGE_PREFIX": outputs["FridgePrefix"]}
+        part = {**base, **settings,
+                "AWS_ACCESS_KEY_ID": session["AccessKeyId"],
+                "AWS_SECRET_ACCESS_KEY": session["SecretAccessKey"],
+                "AWS_SESSION_TOKEN": session["SessionToken"]}
+        host = {**admin, **settings}
+        assert aws("sts", "get-caller-identity", env=part)["Account"] == "000000000000"
+        sys.path.insert(0, str(pack))
+        from fridge import Simulator
+        from organizer.match import Match, sample
 
-        aws("ssm", "put-parameter", "--name", outputs["OperationsModeParameter"], "--type", "String",
-            "--value", "maintenance", "--overwrite")
-        source = player / "app/index.py"
-        starting_source = source.read_text(encoding="utf-8")
-        assert starting_source.count("    forwarded_c = None\n") == 1
-        source.write_text(starting_source.replace("    forwarded_c = None\n", "    forwarded_c = sample_c\n"),
-                          encoding="utf-8")
-        repaired = fridge("deploy")
-        assert repaired["deployed"] and repaired["codeSha256"] != untouched["codeSha256"]
-        assert fridge("read")["simulatedSampleC"] == 4
-        report = fridge("verify", 1, env=verify_env)
-        assert not report["checks"]["maintenanceClosed"]
-        assert report["checks"]["repairedApplication"] and report["checks"]["freshKitchenReading"]
-        print("real CLI Lambda update from the player edit; ordinary reads work but maintenance blocks verification", flush=True)
-        assert fridge("mode")["operationsMode"] == "maintenance"
-        assert fridge("close-maintenance")["operationsMode"] == "kitchen-service"
-        report = fridge("verify", env=verify_env)
-        assert report["passed"] and all(report["checks"].values())
-        print(json.dumps(report), flush=True)
+        def player(*args):
+            result = subprocess.run([sys.executable, str(pack / "fridge.py"), *args],
+                                    env=part, cwd=root, capture_output=True, text=True, timeout=90)
+            assert result.returncode == 0, result.stderr
+            return json.loads(result.stdout)
+
+        def check_denied(parameter, value):
+            aws("ssm", "put-parameter", "--name", parameter, "--type", "String",
+                "--value", value, "--overwrite", env=part, failure=True)
+
+        other = "/tc-keep-it-cold-defense-other-team/station/setpoint"
+        aws("ssm", "put-parameter", "--name", other, "--type", "String", "--value", "70")
+        check_denied(other, "4")
+        check_denied(f"/{prefix}/station/observation", "{}")
+        initial = player("inspect")
+        assert initial["station"]["controls"]["setpoint"] == "70"
+        assert initial["station"]["observation"]["status"] == "waiting-for-organizer"
+        os.environ.clear()
+        os.environ.update(host)
+        match = Match()
+        sim_api = Simulator(verify=True)
+        assert not sample(sim_api, "/" + prefix, match)["passed"]
+        player("set", "station", "setpoint", "4")
+        assert not sample(sim_api, "/" + prefix, match)["passed"]
+        assert player("inspect", "station")["station"]["observation"]["independentTemperatureC"] > 6
+        for store_name in ("station", "harbor"):
+            player("set", store_name, "control", "local")
+            player("set", store_name, "alarm", "enabled")
+        for _ in range(7):
+            result = sample(sim_api, "/" + prefix, match)
+        assert result["passed"] and result["score"] > 0
+        assert aws("ssm", "get-parameter", "--name", other)["Parameter"]["Value"] == "70"
+        assert player("inspect")["station"]["observation"]["stable"]
         aws("cloudformation", "delete-stack", "--stack-name", stack)
         aws("ssm", "delete-parameter", "--name", other)
+        print(json.dumps(result), flush=True)
     finally:
         proc.terminate()
         try:

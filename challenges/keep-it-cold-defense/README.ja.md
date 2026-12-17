@@ -1,75 +1,25 @@
-# 冷蔵庫を守れ：クラウド復旧編
+# 冷蔵設備インシデント：2店舗の営業を守れ
 
-ブラウザ版の続き。寿司店のクラウド管理下にある**演習用の冷蔵庫**が 70℃に設定され、
-厨房へ温度が届かなくなりました。参加者は運用当番として、障害の記録を読み、
-Lambda のアプリを修正し、厨房に新しい温度が届くことを確認します。
+夜間当番に交代したところ、駅前店から「警報が来ていない」と連絡がありました。港店の状況も確認してください。設定画面だけで判断せず、両店舗の独立温度計と冷却状態を見て、どこから復旧するか決めます。
 
-## 参加者の最初の一手
+## 参加者
 
-開催者が配布したこの問題のフォルダを、演習用 Linux のターミナルで開きます。
-`ls` で `logs/`・`app/`・`deploy.sh` を確認し、まず
-`cat logs/handover.ja.txt` を実行します。演習用の一時セッションを設定したら、
-`python3 fridge.py read` で現在の状態を確認します。
+1. `python3 fridge.py inspect` で両店の状態を確認し、`logs/handover.ja.txt` を読みます。
+2. `python3 fridge.py set --help` で操作できる項目を確認します。温度を設定しても庫内温度は徐々にしか変わりません。操作後にもう一度計測を確認してください。
+3. 終了まで両店舗を庫内2〜6℃に保ち、冷却・警報・店側の制御を回復し、できるだけ多くの食材を残します。
 
-| 環境変数 | 値 |
-| --- | --- |
-| `FRIDGE_SIMULATOR_URL` | 専用の、数値ループバック HTTP URL（ポートを含む） |
-| `FRIDGE_FUNCTION` | デプロイ出力の `FunctionName` |
-| `FRIDGE_PARAMETER` | デプロイ出力の `RequestedSetpointParameter` |
-| `FRIDGE_MODE_PARAMETER` | デプロイ出力の `OperationsModeParameter` |
-| `FRIDGE_REGION` | 開催リージョン（既定: `ap-northeast-1`） |
+`FRIDGE_PREFIX`、`FRIDGE_SIMULATOR_URL`、署名リージョン、一時セッションは開催側が渡します。Python 3.10以上とAWS CLI v2を使います。実AWS認証情報は入力しません。
 
-TenkaCloudSimulator で発行した一時セッションのみを使います。実 AWS の認証情報は使いません。
-この問題では `aws`（AWS CLI v2）と Python 3.10 以降が動く Linux を想定しています。
+## 主催者
 
-## 冷蔵庫を直す
+既存IDは `keep-it-cold-defense`。旧#961の答えの行・コードハッシュ照合は使いません。チームには `fridge.py` と公開引き継ぎだけを配布します。スタック出力 `FridgePrefix` と短期セッションを各チームに割り当て、主催者だけが別プロセスで `python3 organizer/match.py` を実行します。明示的に同じ時点で始め、チームごとに同じ初期条件と変化を適用します。1試合約12分、事前説明込み15〜25分。
 
-1. `app/index.py` の TODO コメントを読み、その直下の代入を 1 行だけ修正します。
-   コメントどおりに空白も含めて直し、それ以外のコードやコメントは変えません。
-   `./deploy.sh` はそのファイルを Simulator の Lambda に反映します。スクリプトは
-   元の版と指定された 1 行修正だけを受け付け、コード自体は直しません。
-   `python3 fridge.py cool` で設定値を 4℃に戻し、`python3 fridge.py read` で計測を確認します。
-2. 温度は読めるようになっても、厨房への引き渡しはまだ完了していません。
-   `python3 fridge.py mode` でクラウド側の運用設定を調べ、
-   `python3 fridge.py close-maintenance` で通常運用に戻します。
-   もう一度 `python3 fridge.py read` で、厨房で使える状態になったことを確認します。
+採点は参加者が保存した設定を読み、主催者のモデルで庫内温度と使える食材を計算します。参加者は観測の保存先を書き換えられません。1点は残った1バッチで、最大48点。両店の温度・冷却・警報・現地運転が連続3回の観測で正常なら復旧とし、ランキングは最終観測で復旧したチームを優先し、その中で点を比較します。復旧前の点も参考表示できます。観測欠落やプロセス異常が発生した試合は無効とし、使い捨ての初期状態からやり直します。
 
-## 主催者向けの判定
+標準リージョンは `ap-northeast-1`。SSM Standard の演習値8件、IAMロール1件をチーム専用Simulator内に作成します。実AWS・実機・外部通信・公開ポートは使いません。ポート1は既存メタデータの必須フィールドを埋めるための草案値で、待受はありません。終了後は専用セッションと Simulator 状態を破棄します。競技者ポータルへの配布、2チームの一斉開始、採点連携は本PRでは未接続です。掲載可能になるまで draft を維持します。
 
-参加者には `app/index.py`、`fridge.py`、`deploy.sh`、架空のログだけを配布します。
-判定とテストはホストに残します。主催者は信頼できる別コピーと演習用 Simulator の
-セッションを使い、`FRIDGE_CONTROLLER_ROLE_ARN` にスタック出力 `ControllerRoleArn`
-を設定して `python3 organizer/verify.py` を実行します。判定中はデプロイを止めます。
-公開版やエイリアスは使いません。修正版 ZIP のハッシュ、リビジョン ID、元の実行ロールを
-観測の前後で確認します。3℃・4℃・5℃の計測を正しく返せること、不正な形式の値や
-未対応の操作を拒むこと、厨房が通常運用に戻ったことを確認します。
-コードを直さずに再デプロイして設定だけ戻しても合格しません。
-参加者画面の自動採点にはまだ接続していません。
+ローカル検証: `python3 -m unittest discover -s challenges/keep-it-cold-defense`。公式SimulatorとAWS CLI v2が揃う場合は `python3 challenges/keep-it-cold-defense/smoke_local.py /path/to/verified/tenkacloud-simulator`。
 
-## 境界と後片付け
+## 終了後の解説
 
-- ログは架空の事後記録です。攻撃コード、ログの入力値、認証情報、公開エンドポイントは
-  ありません。ブラウザ版の演出と異なり、この問題の第2ラウンドは非公開の
-  SSM 運用設定を扱います。S3 の公開や鍵の漏えいは再現しません。
-- テンプレートは Simulator の疑似運用アカウントだけを前提に、Lambda 関数 1 件、
-  SSM Standard パラメータ 2 件、IAM ロール 2 件を使用します。演習の目安は 10〜15 分。
-  実 AWS への配置は対象外です。Simulator のローカル実行自体に AWS 料金はかかりません。
-- 演習が終わったら一時セッションを無効にし、専用 Simulator のスタックと使い捨て状態を
-  ホスト側の正規手順で破棄します。他の演習や実アカウントには接続しません。
-- 現時点ではテンプレート・ファイル・判定の候補です。問題ページからの Linux 起動、
-  作業ディレクトリの配布、Linux からのチーム専用 Simulator 接続、採点表示はホスト統合が
-  必要です。現行の VM 付き Battle を、この問題の Linux 入口としては確認していません。
-  草案メタデータのポート 1 は現行スキーマを満たすための仮の値で、何も待ち受けていません。
-  待受なしの構成を表現できるまで、ポータルに掲載・起動しないでください。
-
-## ローカル検証
-
-```sh
-python3 -m unittest discover -s challenges/keep-it-cold-defense -p 'test_*.py'
-make install
-make agent-gate
-python3 challenges/keep-it-cold-defense/smoke_local.py /path/to/verified/tenkacloud-simulator
-```
-
-最後のコマンドは数値ループバックだけに起動した Simulator を一時作成し、未修復・部分修復・
-全復旧を AWS CLI v2 で検証して破棄します。ブラウザの Linux を検証するコマンドではありません。
+[スイスNCSCの報告書](https://www.bacs.admin.ch/dam/en/sd-web/SrZt7FWjQoGM/20261210_Bericht_Cyberangriffe_Kuehlanlagen_EN.pdf) にあるのは、欧州の業務用冷蔵設備を遠隔管理する制御システムへの攻撃です。報告された事例では通常の霜取り機能や警報にも影響が及びました。この問題は機種も侵入手口も再現せず、異常を見抜く・冷却を取り戻す・復旧を確認する判断をモデル化しています。

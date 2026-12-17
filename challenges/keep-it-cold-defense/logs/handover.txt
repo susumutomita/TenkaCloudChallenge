@@ -1,9 +1,8 @@
-Fictional exercise record. No live target, credential, or request payload.
-09:01 The kitchen receives a 70 C setpoint for the training fridge.
-09:03 Operations puts the controller into incident hold. Readings stop.
-09:04 The cloud operations mode is set to maintenance. Even if readings return,
-      do not resume kitchen service until this setting has been verified.
-09:07 The kitchen still cannot see a measurement. Check the marked line in
-      app/index.py before deploying a repair.
-Normal kitchen target: 4 C. The owner of this deployment approves recovery of the
-training resources only. Confirm that a fresh reading reaches the kitchen.
+Overnight handover
+The station store reports that it has not received an alarm.
+The harbor store is open. Both stores have independent temperature readings.
+
+Success: maintain 2–6°C, restore cooling and alarms, and keep control with the store.
+A setpoint is a target, not proof that the cabinet has reached that temperature.
+Remote mode is for maintenance. Local mode lets the store take over.
+Waiting or stopping operations takes time. Make decisions store by store.
