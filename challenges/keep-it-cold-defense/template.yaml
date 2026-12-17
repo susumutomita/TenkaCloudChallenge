@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Private, Simulator-only cold-room incident recovery lab. No appliance or public endpoint.
+Description: Isolated Simulator-only refrigeration incident exercise. No real device or public endpoint.
 Parameters:
   NamePrefix:
     Type: String
@@ -14,57 +14,69 @@ Parameters:
     NoEcho: true
     MinLength: 16
 Resources:
-  RequestedSetpoint:
+  StationSetpoint:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Sub "/${NamePrefix}/setpoint"
+      Name: !Sub "/${NamePrefix}/station/setpoint"
       Type: String
-      Value: "70"
+      Value: '70'
       Tier: Standard
-  OperationsMode:
+  StationControl:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: !Sub "/${NamePrefix}/operations-mode"
+      Name: !Sub "/${NamePrefix}/station/control"
       Type: String
-      Value: maintenance
+      Value: 'remote'
       Tier: Standard
-  ControllerRole:
-    Type: AWS::IAM::Role
+  StationAlarm:
+    Type: AWS::SSM::Parameter
     Properties:
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: ReadOnlyTrainingSetpoint
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: ssm:GetParameter
-                Resource:
-                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/setpoint"
-                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/operations-mode"
-  ControllerFunction:
-    Type: AWS::Lambda::Function
+      Name: !Sub "/${NamePrefix}/station/alarm"
+      Type: String
+      Value: 'silenced'
+      Tier: Standard
+  StationObservation:
+    Type: AWS::SSM::Parameter
     Properties:
-      Description: Private training fridge controller in the initial incident hold state.
-      Runtime: python3.12
-      Handler: index.handler
-      MemorySize: 128
-      Timeout: 10
-      Role: !GetAtt ControllerRole.Arn
-      Environment:
-        Variables:
-          SETPOINT_PARAMETER: !Ref RequestedSetpoint
-          MODE_PARAMETER: !Ref OperationsMode
-      Code:
-        ZipFile: |
-          def handler(event, context):
-              return {"ok": False, "status": "incident-hold", "source": "training-device"}
+      Name: !Sub "/${NamePrefix}/station/observation"
+      Type: String
+      Value: '{"status":"waiting-for-organizer"}'
+      Tier: Standard
+  HarborSetpoint:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/harbor/setpoint"
+      Type: String
+      Value: '4'
+      Tier: Standard
+  HarborControl:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/harbor/control"
+      Type: String
+      Value: 'remote'
+      Tier: Standard
+  HarborAlarm:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/harbor/alarm"
+      Type: String
+      Value: 'enabled'
+      Tier: Standard
+  HarborObservation:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/harbor/observation"
+      Type: String
+      Value: '{"status":"waiting-for-organizer"}'
+      Tier: Standard
+  ReserveDestination:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NamePrefix}/reserve-destination"
+      Type: String
+      Value: standby
+      Tier: Standard
   ParticipantViewerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -98,18 +110,27 @@ Resources:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
-                Action:
-                  - ssm:GetParameter
-                  - ssm:PutParameter
+                Action: ssm:GetParameter
                 Resource:
-                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/setpoint"
-                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/operations-mode"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/control"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/alarm"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/observation"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/control"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/alarm"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/observation"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/reserve-destination"
               - Effect: Allow
-                Action:
-                  - lambda:GetFunctionConfiguration
-                  - lambda:UpdateFunctionCode
-                  - lambda:InvokeFunction
-                Resource: !GetAtt ControllerFunction.Arn
+                Action: ssm:PutParameter
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/control"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/station/alarm"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/setpoint"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/control"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/harbor/alarm"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NamePrefix}/reserve-destination"
               # Catalog baseline requires listing these actions. No real CloudShell is available.
               - Effect: Deny
                 Action:
@@ -122,13 +143,7 @@ Resources:
                   - cloudshell:PutCredentials
                 Resource: "*"
 Outputs:
-  FunctionName:
-    Value: !Ref ControllerFunction
-  ControllerRoleArn:
-    Value: !GetAtt ControllerRole.Arn
-  RequestedSetpointParameter:
-    Value: !Ref RequestedSetpoint
-  OperationsModeParameter:
-    Value: !Ref OperationsMode
   ParticipantViewerRoleArn:
     Value: !GetAtt ParticipantViewerRole.Arn
+  FridgePrefix:
+    Value: !Ref NamePrefix

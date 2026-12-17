@@ -1,24 +1,24 @@
 {
   "$schema": "../../SCHEMA.json",
   "id": "keep-it-cold-defense",
-  "name": "冷蔵庫を守れ：クラウド復旧編",
+  "name": "冷蔵設備インシデント：2店舗の営業を守れ",
   "category": "Challenge",
   "status": "draft",
   "visibility": "public",
-  "difficulty": 2,
-  "estimatedDuration": "10〜15 分",
-  "description": "Simulator専用の防御演習の草案。架空ログを読み、Lambdaアプリの計測値転送を修正して自分でデプロイし、非公開のSSM運用設定を戻す。主催者は修正済みZIP、元の実行ロール、設定、複数の計測値を独立して判定する。ポータルのLinux入口と自動採点は未接続。",
-  "shortDescription": "寿司店の演習用冷蔵庫から、厨房に温度が届かなくなりました。引き継ぎの記録から、温度がまた届くようにします。",
-  "instructions": "演習用Linuxで `ls` を打ち、`cat logs/handover.ja.txt` で引き継ぎを読みます。開店前に、厨房で新しい4℃の計測値を確認できる状態に戻してください。Lambdaはクラウドで動かす短いプログラムです。この問題では、演習専用のSimulatorを通じて操作します。実AWSは使用しません。",
+  "difficulty": 3,
+  "estimatedDuration": "15〜25 分",
+  "description": "Simulator専用の2店舗防御演習。独立温度計と保守設定を照合し、監視・冷却・現地運転を回復する。主催者プロセスがチーム状態を観測し食材保全・復旧を判定。競技者ポータルと自動採点の接続は未完了。",
+  "shortDescription": "駅前店から警報が届かず、港店でも冷蔵設備の状態を確かめる必要があります。両店舗を立て直し、食材を守ってください。",
+  "instructions": "演習用ターミナルで python3 fridge.py inspect を実行し、引き継ぎ logs/handover.ja.txt と照合します。両店舗で庫内温度・警報・冷却が正常な状態を保ち、使える食材をできるだけ多く残してください。",
   "tags": [
     "defense",
     "simulator",
-    "lambda",
-    "ssm"
+    "ssm",
+    "incident-response"
   ],
   "learningGoals": [
-    "事後記録から正規の復旧手順を選ぶ",
-    "Lambdaアプリを修正してSimulatorに反映し、厨房に新しい計測値が届くことを確認する"
+    "設定値ではなく独立した計測値で復旧の順番を決める",
+    "冷却・監視・運用権限を取り戻し、復旧後の安定を確認する"
   ],
   "cfnTemplate": "template.yaml",
   "runtime": {
@@ -38,14 +38,14 @@
   ],
   "i18n": {
     "en": {
-      "name": "Keep It Cold: Cloud Recovery",
-      "shortDescription": "Temperature readings from a sushi shop's training fridge no longer reach the kitchen. Use the handover to recover the service.",
-      "instructions": "In the exercise Linux terminal, run `ls` and read `cat logs/handover.txt`. Restore the kitchen's ability to see a fresh 4°C reading before opening. Lambda is a short program run by the cloud; use only the dedicated Simulator provided for this exercise.",
+      "name": "Cold Chain Incident: Keep Two Stores Open",
+      "shortDescription": "The station store's alarm has gone quiet, and the harbor store needs checking. Restore both stores and protect their stock.",
+      "instructions": "Run python3 fridge.py inspect in the exercise terminal, then compare the readings with logs/handover.txt. Keep both stores cooling at a safe temperature with working alarms, and save as much stock as you can.",
       "learningGoals": [
-        "Select the authorized recovery steps from the incident evidence",
-        "Edit and deploy the Lambda in the Simulator, then verify the kitchen receives fresh readings"
+        "Use independent measurements to decide which site to restore first",
+        "Restore cooling, monitoring, and local control and verify a sustained recovery"
       ],
-      "description": "Draft Simulator-only recovery exercise: edit the Lambda application, deploy the actual edit, and restore the two private SSM settings. The organizer checks the repaired ZIP, original execution role, and multiple observations. Browser Linux entry and automatic scoring are not connected."
+      "description": "Simulator-only two-store defensive incident. An organizer process independently observes temperature, recovery and retained stock. Portal and automated scoring integration are pending."
     }
   }
 }

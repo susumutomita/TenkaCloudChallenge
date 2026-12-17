@@ -2,32 +2,22 @@
 """Native AWS CLI operations against the isolated TenkaCloud Simulator only."""
 
 import argparse
-import base64
-import hashlib
-import io
 import ipaddress
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
-import tempfile
 from urllib.parse import urlsplit
-import zipfile
 
-ROOT = Path(__file__).resolve().parent
 REGIONS = {"ap-northeast-1", "us-east-1", "us-west-2", "eu-west-1"}
-NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
-PARAMETER = re.compile(r"/tc-keep-it-cold-defense-[a-z0-9]+(?:-[a-z0-9]+)*/setpoint")
-MODE = "kitchen-service"
-SESSION_KEY = re.compile(r"TCSIMASIA[A-Fa-f0-9]+")
-NORMAL = {"operation": "read-temperature", "sampleC": 4}
-LOCAL_DEPLOYMENT_DIGESTS = {
-    "ZR2x8fX2lBOAiXdFhluzcdQi26oWJGc15LHfm5Ujz44=",
-    "ikLDAHyuHJVmBFLE1g/lF4YSKWCmTbkok+kL8PNZzxU=",
+PREFIX = re.compile(r"tc-keep-it-cold-defense-[a-z0-9]+(?:-[a-z0-9]+)*")
+STORES = ("station", "harbor")
+FIELDS = {
+    "setpoint": tuple(str(x) for x in range(1, 9)),
+    "control": ("local", "remote"),
+    "alarm": ("enabled", "silenced"),
 }
-
-
+SESSION_KEY = re.compile(r"TCSIMASIA[A-Fa-f0-9]+")
 def simulator_settings(*, verify=False):
     """Fail closed before a command can use AWS profiles, proxies or real keys."""
     target = urlsplit(os.environ.get("FRIDGE_SIMULATOR_URL", ""))
@@ -76,96 +66,57 @@ class Simulator:
             raise ValueError(f"Simulator refused {args[0]} {args[1]}; check the session and resource names")
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
-    def configuration(self, function):
-        return self.call("lambda", "get-function-configuration", "--function-name", function)
 
-    def invoke(self, function, request):
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "response.json"
-            meta = self.call("lambda", "invoke", "--function-name", function,
-                             "--cli-binary-format", "raw-in-base64-out", "--payload",
-                             json.dumps(request), str(output))
-            if meta.get("FunctionError") or meta.get("StatusCode") != 200:
-                raise ValueError("Controller did not return a successful invocation")
-            payload = json.loads(output.read_text())
-            if not isinstance(payload, dict):
-                raise ValueError("Controller returned an invalid reading")
-            return payload
+    def read(self, path):
+        return self.call("ssm", "get-parameter", "--name", path)["Parameter"]["Value"]
+
+    def write(self, path, value):
+        self.call("ssm", "put-parameter", "--name", path, "--value", value,
+                  "--type", "String", "--overwrite")
 
 
-def package_application(source):
-    """Build a deterministic ZIP of the edited Lambda application."""
-    artifact = io.BytesIO()
-    entry = zipfile.ZipInfo("index.py", (2026, 12, 8, 0, 0, 0))
-    entry.create_system = 3
-    entry.external_attr = 0o100644 << 16
-    with zipfile.ZipFile(artifact, "w") as archive:
-        archive.writestr(entry, source)
-    return artifact.getvalue()
-
-
-def code_hash(artifact):
-    return base64.b64encode(hashlib.sha256(artifact).digest()).decode("ascii")
-
-
-def deployment_artifact():
-    source = (ROOT / "app" / "index.py").read_text(encoding="utf-8").encode("utf-8")
-    artifact = package_application(source)
-    if code_hash(artifact) not in LOCAL_DEPLOYMENT_DIGESTS:
-        raise ValueError("Only the reviewed training source and its TODO edit can be deployed by this helper")
-    return artifact
-
-
-def target_names():
-    """Read the three just-provisioned exercise names."""
-    function = os.environ.get("FRIDGE_FUNCTION", "")
-    parameter = os.environ.get("FRIDGE_PARAMETER", "")
-    mode = os.environ.get("FRIDGE_MODE_PARAMETER", "")
-    if (
-        not NAME.fullmatch(function) or not PARAMETER.fullmatch(parameter)
-        or mode != parameter.removesuffix("/setpoint") + "/operations-mode"
-    ):
-        raise ValueError("Set the three FRIDGE resource names from this team's deployment outputs")
-    return function, parameter, mode
+def resource_prefix():
+    prefix = os.environ.get("FRIDGE_PREFIX", "")
+    if len(prefix) > 100 or not PREFIX.fullmatch(prefix):
+        raise ValueError("Set FRIDGE_PREFIX from this team's deployment outputs")
+    return "/" + prefix
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("read", "cool", "mode", "close-maintenance", "deploy"))
+    parser = argparse.ArgumentParser(description="Inspect and restore your team's refrigeration controls")
+    verbs = parser.add_subparsers(dest="action", required=True)
+    view = verbs.add_parser("inspect")
+    view.add_argument("store", nargs="?", choices=STORES)
+    backup = verbs.add_parser("reserve")
+    backup.add_argument("destination", choices=(*STORES, "standby"))
+    update = verbs.add_parser("set")
+    update.add_argument("store", choices=STORES)
+    update.add_argument("field", choices=FIELDS)
+    update.add_argument("value")
     args = parser.parse_args()
-    function, parameter, mode = target_names()
+    if args.action == "set" and args.value not in FIELDS[args.field]:
+        parser.error(f"{args.field} accepts: {', '.join(FIELDS[args.field])}")
+    prefix = resource_prefix()
     sim = Simulator()
-
-    if args.action == "read":
-        payload = sim.invoke(function, NORMAL)
-    elif args.action == "cool":
-        sim.call("ssm", "put-parameter", "--name", parameter, "--type", "String",
-                 "--value", "4", "--overwrite")
-        payload = {"setpointC": 4}
-    elif args.action == "mode":
-        config = sim.call("ssm", "get-parameter", "--name", mode)
-        payload = {"operationsMode": config["Parameter"]["Value"]}
-    elif args.action == "close-maintenance":
-        sim.call("ssm", "put-parameter", "--name", mode, "--type", "String",
-                 "--value", MODE, "--overwrite")
-        payload = {"operationsMode": MODE}
+    if args.action == "inspect":
+        stores = (args.store,) if args.store else STORES
+        result = {store: {
+            "controls": {n: sim.read(f"{prefix}/{store}/{n}") for n in FIELDS},
+            "observation": json.loads(sim.read(f"{prefix}/{store}/observation")),
+        } for store in stores}
+    elif args.action == "reserve":
+        path = f"{prefix}/reserve-destination"
+        sim.write(path, args.destination)
+        result = {"requestedReserve": sim.read(path)}
     else:
-        artifact = deployment_artifact()
-        config = sim.configuration(function)
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "application.zip"
-            output.write_bytes(artifact)
-            config = sim.call("lambda", "update-function-code", "--function-name", function,
-                              "--revision-id", config["RevisionId"], "--zip-file", f"fileb://{output}")
-        if config.get("CodeSha256") != code_hash(artifact):
-            raise ValueError("Simulator did not report the digest of the uploaded application")
-        payload = {"deployed": True, "codeSha256": config["CodeSha256"]}
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
-    return 0
+        path = f"{prefix}/{args.store}/{args.field}"
+        sim.write(path, args.value)
+        result = {"store": args.store, "field": args.field, "saved": sim.read(path)}
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
-    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        raise SystemExit(str(e)) from None
+        main()
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise SystemExit(str(error)) from None
