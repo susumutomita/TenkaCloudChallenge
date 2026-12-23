@@ -25,7 +25,7 @@ This is unofficial material, not affiliated with Cybozu, Inc. kintone is a regis
 
 The same code prepares the app and judges it in both. The practice server implements only the API calls this exercise needs, following [kintone's official OpenAPI description](https://github.com/kintone/openapi-spec).
 
-**What has been checked:** (rehearsal in progress)
+**What has been checked:** on the practice server, a browser run on Linux through `make local` covered creating an event, starting three teams (about 5 seconds each), solving, scoring, stopping and resuming, starting over, and teardown. With the base image cached, starting and solving work while Docker has no Internet. macOS and Windows are unchecked. **It has not yet run against a real kintone.** What has been checked is a stand-in built from the official description, that the connection details arrive through `make local`, and that a failed connection is shown on the page. Pass `tools/preflight.mjs --full` before you rely on it, and open the settings link in a browser too.
 
 ## Scoring
 
