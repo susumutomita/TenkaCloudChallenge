@@ -16,7 +16,7 @@ This is unofficial material, not affiliated with Cybozu, Inc. kintone is a regis
 
 ## Participant route
 
-1. Open **PlayUrl** under "Access URLs" on the problem page. There is no login and nothing to prepare.
+1. Open **PlayUrl** under "Access URLs", near the bottom of the problem page. There is no login and nothing to prepare.
 2. Press **Start** and fix the settings.
 3. When all three smile, the code `TC{…}` appears. Paste it into the problem page and submit it.
 
@@ -67,10 +67,11 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 | Deploy two teams to TenkaCloudSimulator with TenkaCloud's own cloud deployment code | All 8 resources reached `CREATE_COMPLETE`; the answer is not among the outputs participants see |
 | Open the deployed address in a browser and solve it | The code matched `SmileCode`, and did not match the other team's |
 | Delete with the same deployment code | Stacks, functions and APIs were gone and the address answered 404 |
+| Run a whole event on TenkaCloud's organizer and participant screens, against the simulator: create, deploy, start, solve, submit, tear down | Two teams were ready in about 4 seconds. A team's own code scored +100, another team's code cost 5 points. No resource of the problem was left |
 | Create and destroy with Terraform 1.14 (`aws_cloudformation_stack`, AWS provider 6.75) | It worked after creation; nothing was left after destruction |
 | Read the login from a SecureString in the simulator | With a field missing, the page stops and says why. It does not turn into practice mode |
 
-A participant's browser cannot open the simulator's address directly, so this check used a small relay. The Terraform check needs a simulator that supports `GetTemplate`.
+A participant's browser cannot open the simulator's address directly, so these checks used a small relay. The whole-event run used `make local`, which does not offer this problem; a temporary change to TenkaCloud, not part of any release, added it to the lists and gave the simulator role the API Gateway permissions. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
 
 **It has not yet run on real AWS or against a real kintone.** For a real kintone, only tests against a stand-in built from the official [OpenAPI description](https://github.com/kintone/openapi-spec) have passed. Pass the check below before you rely on it.
 
