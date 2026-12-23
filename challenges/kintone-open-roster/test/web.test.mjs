@@ -60,6 +60,8 @@ test("the participant's image carries no answers and no way to compute them", ()
   const dockerfile = readFileSync(new URL("../local/Dockerfile", import.meta.url), "utf8");
   const web = dockerfile.slice(dockerfile.indexOf("AS web"), dockerfile.indexOf("AS desk"));
   assert.deepEqual(web.match(/^COPY .*/gmu), ["COPY web/ ./"]);
+  // Such a line is looked up on the network at every build, so a venue without Internet cannot start.
+  assert.doesNotMatch(dockerfile, /^#\s*syntax\s*=/mu);
   for (const file of ["server.mjs", "public/app.js", "public/reaction.js", "public/text.js"]) {
     const source = readFileSync(new URL(`../local/web/${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /FLAG_SEED|KINTONE_|createHmac|TC\{\w/u, file);

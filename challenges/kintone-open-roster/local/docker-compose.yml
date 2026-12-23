@@ -30,11 +30,7 @@ services:
     ports:
       - "127.0.0.1:18080:8080" # the check desk page
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -61,11 +57,7 @@ services:
     ports:
       - "127.0.0.1:18081:8081" # loopback /verify
     healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 2s
       timeout: 3s
       retries: 20

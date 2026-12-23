@@ -25,7 +25,7 @@ The practice server implements only the API calls this exercise needs, following
 
 ## Participant route
 
-1. **Start** the problem in Participant Portal and open **Web**.
+1. Select **Start / resume** in Participant Portal, then open **Web**.
 2. Find HR's reference number `TC{…}` in the support notes on Haruka's screen and submit it (30 points).
 3. Make other people's notes readable by Misaki in HR only, with every other item still visible to all. Submit the stamp that appears (40 points).
 4. Let each note be rewritten only by the person it is about. Submit the stamp that appears (30 points).
@@ -64,7 +64,7 @@ From TenkaCloud:
 make local
 ```
 
-Open the printed organizer URL, create an event, and choose this problem and your teams. Each participant enters through their own join link and selects **Start**. Docker and Docker Compose are required.
+Open the printed organizer URL, create an event, and choose this problem and your teams. Each participant enters through their own join link and selects **Start / resume**. Docker and Docker Compose are required.
 
 To run only this problem (for authors):
 
@@ -115,7 +115,7 @@ FLAG_SEED=dev docker compose -f local/docker-compose.yml up --build
 
 ### Limits
 
-- Every **Start** creates one app in kintone. kintone has no public API that deletes an app, so **delete them by hand afterwards.** They are named "社員名簿 xxxxxx".
+- A team's first **Start / resume** creates one app in kintone. kintone has no public API that deletes an app, so **delete them by hand afterwards.** They are named "社員名簿 xxxxxx".
 - All teams share the visitor's user, which can also change another team's app. Run one team at a time.
 - There is no "Start over" button. Continue with the next team instead.
 
