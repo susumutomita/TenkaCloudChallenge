@@ -1,0 +1,74 @@
+# Local-play stack for kintone-open-roster.
+#
+#   web   the page the participant opens. It holds nothing worth stealing.
+#   desk  prepares the roster app, looks at it through three colleagues' logins, answers /verify.
+#
+# Without KINTONE_* the desk runs a practice server for the few kintone REST API calls the
+# exercise needs, so nothing leaves this machine. With KINTONE_* set in the environment of
+# `make local`, the same desk prepares a real app in that tenant instead. See README.md.
+name: kintone-open-roster
+
+x-hardened: &hardened
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 128m
+  pids_limit: 64
+  cpus: 0.5
+  restart: "no"
+
+services:
+  web:
+    <<: *hardened
+    build:
+      context: .
+      target: web
+    depends_on:
+      desk:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:8080" # the check desk page
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  desk:
+    <<: *hardened
+    build:
+      context: .
+      target: desk
+    environment:
+      FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is injected by TenkaCloud}"
+      KINTONE_BASE_URL: "${KINTONE_BASE_URL:-}"
+      KINTONE_ADMIN_USER: "${KINTONE_ADMIN_USER:-}"
+      KINTONE_ADMIN_PASSWORD: "${KINTONE_ADMIN_PASSWORD:-}"
+      KINTONE_PLAYER_USER: "${KINTONE_PLAYER_USER:-}"
+      KINTONE_HARUKA_USER: "${KINTONE_HARUKA_USER:-}"
+      KINTONE_HARUKA_PASSWORD: "${KINTONE_HARUKA_PASSWORD:-}"
+      KINTONE_KENTA_USER: "${KINTONE_KENTA_USER:-}"
+      KINTONE_KENTA_PASSWORD: "${KINTONE_KENTA_PASSWORD:-}"
+      KINTONE_MISAKI_USER: "${KINTONE_MISAKI_USER:-}"
+      KINTONE_MISAKI_PASSWORD: "${KINTONE_MISAKI_PASSWORD:-}"
+    volumes:
+      - desk_data:/data
+    ports:
+      - "127.0.0.1:18081:8081" # loopback /verify
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  desk_data:

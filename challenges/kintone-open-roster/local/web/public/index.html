@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>社員名簿 点検デスク</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <h1 id="title"></h1>
+      <span id="mode" class="mode"></span>
+      <span class="spacer"></span>
+      <button id="reset" class="quiet" type="button" hidden></button>
+      <button id="language" class="quiet" type="button"></button>
+    </header>
+    <p id="offline" class="offline" role="alert" hidden></p>
+    <main id="main"></main>
+    <p id="live" class="live" aria-live="polite"></p>
+  </body>
+</html>
