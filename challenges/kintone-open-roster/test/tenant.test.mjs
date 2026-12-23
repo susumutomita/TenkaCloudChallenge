@@ -175,3 +175,18 @@ test("the organizer's preflight logs in as everyone, then solves one app", async
     { name: "KintoneError" },
   );
 });
+
+test("a tenant that cannot be reached is named as a connection problem", async (t) => {
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  globalThis.fetch = async () => {
+    throw new TypeError("fetch failed", { cause: Object.assign(new Error(), { code: "ENOTFOUND" }) });
+  };
+  const desk = new Desk({ seed: SEED, env: ENV, dataDirectory: directory(t), pollMs: 1 });
+  await desk.start();
+  const state = await desk.state();
+  assert.deepEqual([state.phase, state.failure, state.stamps], ["failed", "ENOTFOUND", undefined]);
+  await assert.rejects(desk.verify("protect-memos", receipts(SEED)["protect-memos"]));
+});

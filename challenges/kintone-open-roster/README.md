@@ -21,7 +21,7 @@ The same exercise runs in two places, and the same code judges both.
 
 The practice server implements only the API calls this exercise needs, following [kintone's official OpenAPI description](https://github.com/kintone/openapi-spec). It does not reproduce kintone's screens or its other features.
 
-**What has been checked:** on the practice server, automated tests and a browser run cover everything from start to all three checkpoints. For a real kintone there are only tests against a stand-in built from the official description. It has not yet run against an actual kintone environment. Pass `tools/preflight.mjs --full` before you rely on it.
+**What has been checked:** on the practice server, a browser run on Linux through `make local` covered creating an event, starting, all three checkpoints, scoring, stopping and resuming, and teardown, also with three teams and with the Internet cut after start-up. macOS and Windows are unchecked. For a real kintone there are only tests against a stand-in built from the official description, and a check that a failed connection is shown. It has not yet run against an actual kintone environment. Pass `tools/preflight.mjs --full` before you rely on it.
 
 ## Participant route
 
@@ -75,9 +75,12 @@ FLAG_SEED=dev docker compose -f local/docker-compose.yml up --build
 
 ### At a booth
 
-- **Start it once on the event computer before the day.** Only that first start uses the Internet, to download the base image.
+Staff notes for the day (flow, what to say, answers, troubleshooting) are in [BOOTH.ja.md](BOOTH.ja.md), in Japanese.
+
+- **Start it once on the event computer before the day.** The first start downloads the base image. `make local` also needs the Internet every time it starts. Once it is up, play continues without a connection.
 - Prepare **one team per visitor**. Opening the next team's link always begins from the initial state, and answers differ per team.
 - There is a limit on how many exercises run at once (by default 3 per team and 12 overall). Stop finished teams' exercises in the portal.
+- Once started, a team stays on the practice server or on the real kintone. Changing the variables later does not switch it.
 - Open Participant Portal on the computer running `make local`. Using Docker problems from another device needs extra options; see TenkaCloud's README.
 
 ## Run it on a real kintone
@@ -118,10 +121,11 @@ FLAG_SEED=dev docker compose -f local/docker-compose.yml up --build
 - A team's first **Start / resume** creates one app in kintone. kintone has no public API that deletes an app, so **delete them by hand afterwards.** They are named "社員名簿 xxxxxx".
 - All teams share the visitor's user, which can also change another team's app. Run one team at a time.
 - There is no "Start over" button. Continue with the next team instead.
+- If preparing the app fails, fix the cause, stop the problem and select **Start / resume**. It continues with the same app.
 
 ## Cost and teardown
 
-- Practice server: no cloud resources. **Teardown** in the event removes the containers and the volume.
+- Practice server: no cloud resources. **Teardown** in the event removes the containers and the volume. Built images remain.
 - Real kintone: runs within your contract or free trial. Delete the created apps by hand.
 - Plan for 5 to 10 minutes per person.
 

@@ -569,6 +569,7 @@ tbody th small {
 }
 .waiting-room {
   grid-column: 1 / -1;
+  align-self: start;
   justify-self: center;
   width: min(420px, 100%);
   margin-top: 8vh;

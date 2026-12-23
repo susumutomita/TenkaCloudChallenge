@@ -113,8 +113,11 @@ export class Desk {
       this.phase = "ready";
     } catch (error) {
       this.phase = "failed";
-      this.failure = error instanceof KintoneError ? `${error.status} ${error.code}` : error.name;
-      console.error(`preparing the app failed after [${this.progress.done}]:`, error.message);
+      this.failure =
+        error instanceof KintoneError
+          ? `${error.status} ${error.code}`
+          : (error.cause?.code ?? error.name);
+      console.error(`preparing the app failed after [${this.progress.done}]:`, this.failure);
     }
   }
   close() {
