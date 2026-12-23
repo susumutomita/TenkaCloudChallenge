@@ -1,5 +1,5 @@
 // A small client for the kintone REST API endpoints this exercise uses. The same client talks to
-// the bundled practice server and to a real tenant; only the base URL and the logins differ.
+// a real tenant and to the bundled practice server; only the base URL and the login differ.
 // Contract: https://github.com/kintone/openapi-spec (official OpenAPI description).
 
 export class KintoneError extends Error {
@@ -20,12 +20,13 @@ export function tenantOrigin(raw) {
   return origin;
 }
 
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export class KintoneClient {
   #authorization;
-  constructor({ baseUrl, login, password, timeoutMs = 4_000, fetchImpl = fetch }) {
+  constructor({ baseUrl, login, password, timeoutMs = 4_000 }) {
     this.baseUrl = baseUrl;
     this.timeoutMs = timeoutMs;
-    this.fetchImpl = fetchImpl;
     this.#authorization = Buffer.from(`${login}:${password}`, "utf8").toString("base64");
   }
 
@@ -36,7 +37,7 @@ export class KintoneClient {
         value.forEach((entry, index) => url.searchParams.append(`${key}[${index}]`, String(entry)));
       else url.searchParams.append(key, String(value));
     }
-    const response = await this.fetchImpl(url, {
+    const response = await fetch(url, {
       method,
       redirect: "error",
       signal: AbortSignal.timeout(this.timeoutMs),
@@ -62,8 +63,32 @@ export class KintoneClient {
     return parsed;
   }
 
+  // ---- the published app -----------------------------------------------------------------------
+  apps() {
+    return this.request("GET", "apps.json", { query: { limit: 1 } });
+  }
+  async records(app) {
+    const query = "order by $id asc limit 100";
+    return (await this.request("GET", "records.json", { query: { app, query } })).records;
+  }
+  /** What this login may do with these records and their fields. */
+  async evaluate(app, ids) {
+    return (await this.request("GET", "records/acl/evaluate.json", { query: { app, ids } })).rights;
+  }
+  addRecords(app, records) {
+    return this.request("POST", "records.json", { body: { app, records } });
+  }
+  deleteRecords(app, ids) {
+    return this.request("DELETE", "records.json", { query: { app, ids } });
+  }
+
+  // ---- settings: changed on a preview copy, seen by people only after publish() ------------------
   createApp(name) {
     return this.request("POST", "preview/app.json", { body: { name } });
+  }
+  async previewFields(app) {
+    return (await this.request("GET", "preview/app/form/fields.json", { query: { app } }))
+      .properties;
   }
   addFields(app, properties) {
     return this.request("POST", "preview/app/form/fields.json", { body: { app, properties } });
@@ -74,31 +99,18 @@ export class KintoneClient {
   putFieldAcl(app, rights) {
     return this.request("PUT", "preview/field/acl.json", { body: { app, rights } });
   }
-  deploy(app) {
-    return this.request("POST", "preview/app/deploy.json", { body: { apps: [{ app }] } });
-  }
-  async deployStatus(app) {
-    const { apps } = await this.request("GET", "preview/app/deploy.json", {
-      query: { apps: [app] },
-    });
-    return apps?.[0]?.status;
-  }
-  addRecords(app, records) {
-    return this.request("POST", "records.json", { body: { app, records } });
-  }
-  async records(app) {
-    const { records } = await this.request("GET", "records.json", {
-      query: { app, query: "order by $id asc limit 100" },
-    });
-    return records;
-  }
-  async evaluate(app, ids) {
-    const { rights } = await this.request("GET", "records/acl/evaluate.json", {
-      query: { app, ids },
-    });
-    return rights;
-  }
-  apps() {
-    return this.request("GET", "apps.json", { query: { limit: 1 } });
+  async publish(app, { pollMs = 1_000, deadlineMs = 90_000 } = {}) {
+    await this.request("POST", "preview/app/deploy.json", { body: { apps: [{ app }] } });
+    const deadline = Date.now() + deadlineMs;
+    for (;;) {
+      const { apps } = await this.request("GET", "preview/app/deploy.json", {
+        query: { apps: [app] },
+      });
+      const status = apps?.[0]?.status;
+      if (status === "SUCCESS") return;
+      if (status !== "PROCESSING") throw new Error(`App deployment ended as ${String(status)}`);
+      if (Date.now() > deadline) throw new Error("App deployment did not finish in time");
+      await pause(pollMs);
+    }
   }
 }

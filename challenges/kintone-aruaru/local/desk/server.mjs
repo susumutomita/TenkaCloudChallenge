@@ -45,17 +45,20 @@ export function verifyListener(desk) {
   return listener({
     "GET /healthz": () => [200, { ok: true }],
     "POST /verify": async (request) => {
-      const { checkpointId, submission } = await readJson(request);
-      const correct = await desk.verify(checkpointId, submission);
-      if (correct === undefined) return [400, { error: "unknown checkpoint" }];
-      return [200, { correct, checkpointId }];
+      const { submission } = await readJson(request);
+      return [200, { correct: desk.verify(submission) }];
     },
   });
 }
 export function deskListener(desk) {
   return listener({
     "GET /state": async () => [200, await desk.state()],
-    "POST /reset": () => (desk.reset() ? [200, { ok: true }] : [409, { error: "not available" }]),
+    "POST /begin": () => (desk.begin() ? [200, { ok: true }] : [409, { error: "not ready" }]),
+    "POST /reset": () => {
+      // Preparing a real app takes a while; the page follows it through /state.
+      const started = desk.reset();
+      return started ? [202, { ok: true }] : [409, { error: "not ready" }];
+    },
   });
 }
 

@@ -9,7 +9,7 @@ USER node
 EXPOSE 8080
 CMD ["node", "server.mjs"]
 
-# The authority: prepares the app, looks through the colleagues' logins and answers /verify.
+# The authority: prepares the app, looks through the staff's login and answers /verify.
 FROM base AS desk
 COPY desk/ ./
 RUN mkdir /data && chown node:node /data

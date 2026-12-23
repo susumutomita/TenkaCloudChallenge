@@ -7,7 +7,6 @@ const FILES = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/text.js", ["text.js", "text/javascript; charset=utf-8"]],
-  ["/reaction.js", ["reaction.js", "text/javascript; charset=utf-8"]],
   ["/style.css", ["style.css", "text/css; charset=utf-8"]],
 ]);
 const HEADERS = {
@@ -58,10 +57,10 @@ export function webServer({ deskUrl, practiceUrl }) {
       response.writeHead(200, HEADERS).end("ok");
     } else if (route === "GET /api/state") {
       forward(request, response, new URL("/state", deskUrl));
-    } else if (route === "POST /api/reset") {
+    } else if (route === "POST /api/begin" || route === "POST /api/reset") {
       // A custom header makes other sites ask first, and the answer to that question is no.
-      if (request.headers["x-open-roster"] !== "1") response.writeHead(403, HEADERS).end();
-      else forward(request, response, new URL("/reset", deskUrl));
+      if (request.headers["x-aruaru"] !== "1") response.writeHead(403, HEADERS).end();
+      else forward(request, response, new URL(url.pathname.replace("/api", ""), deskUrl));
     } else if (url.pathname.startsWith("/k/v1/")) {
       forward(request, response, new URL(url.pathname + url.search, practiceUrl));
     } else if (request.method === "GET" && FILES.has(url.pathname)) {

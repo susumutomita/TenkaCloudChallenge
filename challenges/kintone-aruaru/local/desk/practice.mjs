@@ -7,7 +7,7 @@
 //   - if Everyone is not listed, Everyone has no permission;
 //   - settings change on a preview copy and reach people only after deploy.
 import { createServer } from "node:http";
-import { EVERYONE } from "./roster.mjs";
+import { EVERYONE } from "./reception.mjs";
 
 const MAX_BODY = 64 * 1024;
 const ACCESS = new Set(["READ", "WRITE", "NONE"]);
@@ -60,23 +60,17 @@ export class PracticeKintone {
 
   // ---- who may do what -------------------------------------------------------------------------
 
-  #matches(entity, user, record) {
-    if (isEveryone(entity)) return true;
-    if (entity.type === "USER") return entity.code === user.login;
-    if (entity.type === "FIELD_ENTITY")
-      return Boolean(record?.[entity.code]?.value?.some?.((entry) => entry.code === user.login));
-    return false;
+  #matches(entity, user) {
+    return isEveryone(entity) || (entity.type === "USER" && entity.code === user.login);
   }
   appRight(settings, user) {
     const row = everyoneLast(settings.appAcl).find(({ entity }) => this.#matches(entity, user));
     return Object.fromEntries(APP_FLAGS.map((flag) => [flag, Boolean(row?.[flag])]));
   }
-  fieldAccess(settings, user, record, field) {
+  fieldAccess(settings, user, field) {
     const right = settings.fieldAcl.find((entry) => entry.code === field);
     if (!right) return "WRITE";
-    const row = everyoneLast(right.entities).find(({ entity }) =>
-      this.#matches(entity, user, record),
-    );
+    const row = everyoneLast(right.entities).find(({ entity }) => this.#matches(entity, user));
     return row?.accessibility ?? "NONE";
   }
 
@@ -110,31 +104,20 @@ export class PracticeKintone {
       throw new ApiError(409, "GAIA_CO02", "指定したリビジョンは最新ではありません。");
   }
 
-  /** Put the permission settings back to a known state. Not a kintone API: practice only. */
-  reset(id, appAcl) {
-    const app = this.#app(id);
-    app.preview.appAcl = this.#appRights(appAcl, app.preview.properties);
-    app.preview.fieldAcl = [];
-    app.live = structuredClone(app.preview);
-    this.#commit(app);
-  }
-
   // ---- request bodies --------------------------------------------------------------------------
 
-  #entity(raw, allowed, properties) {
-    if (!isObject(raw) || !allowed.includes(raw.type)) throw invalid("entity.type が正しくありません。");
+  #entity(raw) {
     const known =
-      (raw.type === "USER" && this.users.has(raw.code)) ||
-      (raw.type === "GROUP" && raw.code === EVERYONE) ||
-      (raw.type === "FIELD_ENTITY" && properties[raw.code]?.type === "USER_SELECT");
-    if (!known) throw invalid(`指定した対象（${String(raw.code)}）が見つかりません。`);
+      (raw?.type === "USER" && this.users.has(raw.code)) ||
+      (raw?.type === "GROUP" && raw.code === EVERYONE);
+    if (!known) throw invalid(`指定した対象（${String(raw?.code)}）が見つかりません。`);
     return { type: raw.type, code: raw.code };
   }
-  #appRights(raw, properties) {
+  #appRights(raw) {
     if (!Array.isArray(raw) || raw.length > 50) throw invalid("rights が正しくありません。");
     return everyoneLast(
       raw.map((row) => ({
-        entity: this.#entity(row?.entity, ["USER", "GROUP"], properties),
+        entity: this.#entity(row?.entity),
         includeSubs: false,
         ...Object.fromEntries(APP_FLAGS.map((flag) => [flag, row[flag] === true])),
       })),
@@ -156,7 +139,7 @@ export class PracticeKintone {
             if (!ACCESS.has(row?.accessibility)) throw invalid("accessibility が正しくありません。");
             return {
               accessibility: row.accessibility,
-              entity: this.#entity(row.entity, ["USER", "GROUP", "FIELD_ENTITY"], properties),
+              entity: this.#entity(row.entity),
               includeSubs: false,
             };
           }),
@@ -177,9 +160,9 @@ export class PracticeKintone {
         };
       case "POST /k/v1/preview/app.json":
         return this.#createApp(input, user);
-      case "GET /k/v1/app/form/fields.json": {
-        const app = this.#opened(input.app, user);
-        return { properties: app.live.properties, revision: String(app.revision) };
+      case "GET /k/v1/preview/app/form/fields.json": {
+        const app = this.#managed(input.app, user);
+        return { properties: app.preview.properties, revision: String(app.revision) };
       }
       case "POST /k/v1/preview/app/form/fields.json":
         return this.#addFields(input, user);
@@ -194,7 +177,7 @@ export class PracticeKintone {
       case "PUT /k/v1/preview/app/acl.json": {
         const app = this.#managed(input.app, user);
         this.#checkRevision(app, input.revision);
-        app.preview.appAcl = this.#appRights(input.rights, app.preview.properties);
+        app.preview.appAcl = this.#appRights(input.rights);
         return this.#commit(app);
       }
       case "PUT /k/v1/preview/field/acl.json": {
@@ -216,6 +199,8 @@ export class PracticeKintone {
         return this.#addRecords(input, user);
       case "GET /k/v1/records.json":
         return this.#records(input, user);
+      case "DELETE /k/v1/records.json":
+        return this.#deleteRecords(input, user);
       case "GET /k/v1/records/acl/evaluate.json":
         return this.#evaluate(input, user);
       default:
@@ -287,13 +272,7 @@ export class PracticeKintone {
       Object.fromEntries(
         Object.entries(app.live.properties).map(([code, { type }]) => {
           const value = raw?.[code]?.value;
-          if (type !== "USER_SELECT") return [code, { type, value: String(value ?? "") }];
-          const people = (value ?? []).map((entry) => {
-            const found = this.users.get(entry?.code);
-            if (!found) throw invalid(`ユーザー（${String(entry?.code)}）が見つかりません。`);
-            return { code: found.login, name: found.name };
-          });
-          return [code, { type, value: people }];
+          return [code, { type, value: type === "CHECK_BOX" ? (value ?? []) : String(value ?? "") }];
         }),
       ),
     );
@@ -305,13 +284,24 @@ export class PracticeKintone {
     this.persist(this.state);
     return { ids, revisions: ids.map(() => "1") };
   }
+  #deleteRecords({ app: id, ids }, user) {
+    const app = this.#opened(id, user);
+    if (!this.appRight(app.live, user).recordDeletable) throw denied();
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) throw invalid("ids が必要です。");
+    for (const recordId of ids)
+      if (!Object.hasOwn(app.records, String(recordId)))
+        throw new ApiError(404, "GAIA_RE01", "レコードが見つかりません。");
+    for (const recordId of ids) delete app.records[recordId];
+    this.persist(this.state);
+    return {};
+  }
   #records({ app: id }, user) {
     const app = this.#opened(id, user);
     const records = Object.entries(app.records).map(([recordId, record]) => ({
       $id: { type: "__ID__", value: recordId },
       ...Object.fromEntries(
         Object.entries(record).filter(
-          ([code]) => this.fieldAccess(app.live, user, record, code) !== "NONE",
+          ([code]) => this.fieldAccess(app.live, user, code) !== "NONE",
         ),
       ),
     }));
@@ -323,8 +313,8 @@ export class PracticeKintone {
     const right = this.appRight(app.live, user);
     return {
       rights: ids.map((recordId) => {
-        const record = Object.hasOwn(app.records, String(recordId)) && app.records[recordId];
-        if (!record) throw new ApiError(404, "GAIA_RE01", "レコードが見つかりません。");
+        if (!Object.hasOwn(app.records, String(recordId)))
+          throw new ApiError(404, "GAIA_RE01", "レコードが見つかりません。");
         return {
           id: String(recordId),
           record: {
@@ -334,7 +324,7 @@ export class PracticeKintone {
           },
           fields: Object.fromEntries(
             Object.keys(app.live.properties).map((code) => {
-              const access = this.fieldAccess(app.live, user, record, code);
+              const access = this.fieldAccess(app.live, user, code);
               return [
                 code,
                 {
@@ -385,7 +375,8 @@ export function practiceServer(practice) {
     try {
       const url = new URL(request.url ?? "/", "http://practice.invalid");
       const user = practice.authenticate(request.headers["x-cybozu-authorization"]);
-      const input = request.method === "GET" ? queryInput(url.searchParams) : await bodyInput(request);
+      const inQuery = request.method === "GET" || request.method === "DELETE";
+      const input = inQuery ? queryInput(url.searchParams) : await bodyInput(request);
       body = practice.handle(request.method, url.pathname, input, user);
     } catch (error) {
       if (!(error instanceof ApiError)) console.error("practice server:", error);

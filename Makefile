@@ -12,4 +12,4 @@ agent-gate: validate
 	node --test battles/microservice-migration-battle/iam-boundary.test.mjs
 	node --test runtimes/stackstack/names.test.mjs
 	node --test challenges/stackstack-defend/intro/*.test.mjs
-	node --test challenges/kintone-open-roster/test/*.test.mjs
+	node --test challenges/kintone-aruaru/test/*.test.mjs

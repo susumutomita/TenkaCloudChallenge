@@ -1,12 +1,12 @@
-# Local-play stack for kintone-open-roster.
+# Local-play stack for kintone-aruaru.
 #
 #   web   the page the participant opens. It holds nothing worth stealing.
-#   desk  prepares the roster app, looks at it through three colleagues' logins, answers /verify.
+#   desk  prepares the reception app, looks at it with the reception staff's login, answers /verify.
 #
 # Without KINTONE_* the desk runs a practice server for the few kintone REST API calls the
 # exercise needs, so nothing leaves this machine. With KINTONE_* set in the environment of
 # `make local`, the same desk prepares a real app in that tenant instead. See README.md.
-name: kintone-open-roster
+name: kintone-aruaru
 
 x-hardened: &hardened
   init: true
@@ -28,7 +28,7 @@ services:
       desk:
         condition: service_healthy
     ports:
-      - "127.0.0.1:18080:8080" # the check desk page
+      - "127.0.0.1:18080:8080" # the page
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 2s
@@ -43,15 +43,11 @@ services:
     environment:
       FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is injected by TenkaCloud}"
       KINTONE_BASE_URL: "${KINTONE_BASE_URL:-}"
-      KINTONE_ADMIN_USER: "${KINTONE_ADMIN_USER:-}"
-      KINTONE_ADMIN_PASSWORD: "${KINTONE_ADMIN_PASSWORD:-}"
+      KINTONE_USER: "${KINTONE_USER:-}"
+      KINTONE_PASSWORD: "${KINTONE_PASSWORD:-}"
+      KINTONE_STAFF_USER: "${KINTONE_STAFF_USER:-}"
+      KINTONE_STAFF_PASSWORD: "${KINTONE_STAFF_PASSWORD:-}"
       KINTONE_PLAYER_USER: "${KINTONE_PLAYER_USER:-}"
-      KINTONE_HARUKA_USER: "${KINTONE_HARUKA_USER:-}"
-      KINTONE_HARUKA_PASSWORD: "${KINTONE_HARUKA_PASSWORD:-}"
-      KINTONE_KENTA_USER: "${KINTONE_KENTA_USER:-}"
-      KINTONE_KENTA_PASSWORD: "${KINTONE_KENTA_PASSWORD:-}"
-      KINTONE_MISAKI_USER: "${KINTONE_MISAKI_USER:-}"
-      KINTONE_MISAKI_PASSWORD: "${KINTONE_MISAKI_PASSWORD:-}"
     volumes:
       - desk_data:/data
     ports:

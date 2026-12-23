@@ -3,57 +3,23 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { STEPS } from "../local/desk/prepare.mjs";
 import { webServer } from "../local/web/server.mjs";
-import { reaction } from "../local/web/public/reaction.js";
 import { TEXT } from "../local/web/public/text.js";
-import { formFields, people } from "../local/desk/roster.mjs";
-import { STEPS } from "../local/desk/provision.mjs";
-import {
-  applyFields,
-  everyone,
-  memoRights,
-  owner,
-  practiceDesk,
-  SEED,
-  user,
-} from "./helpers.mjs";
 
-const keys = async (desk) => {
-  const { screens } = await desk.state();
-  return screens.map((screen) => reaction(screen).key);
-};
-
-test("what the colleagues say follows the settings", async (t) => {
-  const run = await practiceDesk(t);
-  const says = async (rights) => {
-    await applyFields(run, rights);
-    return keys(run.desk);
-  };
-  assert.deepEqual(await keys(run.desk), ["leak", "leak", "hrOverreach"]);
-  assert.deepEqual(await says(memoRights(everyone("NONE"))), ["ownHidden", "ownHidden", "hrBlind"]);
-  const hrFirst = memoRights(user("misaki", "READ"), owner("WRITE"), everyone("NONE"));
-  assert.deepEqual(await says(hrFirst), ["fine", "fine", "hrLocked"]);
-  const ownerFirst = memoRights(owner("WRITE"), user("misaki", "READ"), everyone("NONE"));
-  assert.deepEqual(await says(ownerFirst), ["fine", "fine", "hrFine"]);
-  const names = [{ code: "氏名", entities: [everyone("NONE")] }];
-  assert.deepEqual(await says(names), ["hidden", "hidden", "hidden"]);
-});
-
-test("both languages say the same things, and every value on the roster has an English form", () => {
+test("both languages say the same things, for every step and every feeling", () => {
   const shape = (value) =>
-    value && typeof value === "object" && !Array.isArray(value)
+    value && typeof value === "object"
       ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, shape(inner)]))
       : typeof value;
-  const { fields, values, memoCode, ...english } = TEXT.en;
-  const { fields: _fields, values: _values, ...japanese } = TEXT.ja;
-  assert.deepEqual(shape(english), shape(japanese));
+  assert.deepEqual(shape(TEXT.en), shape(TEXT.ja));
   assert.deepEqual(Object.keys(TEXT.ja.steps), STEPS);
-  for (const code of Object.keys(formFields())) assert.ok(fields[code], code);
-  for (const person of people(SEED)) {
-    for (const value of [person.name, person.team, person.today, person.skill])
-      assert.ok(values[value], value);
-    assert.ok(values[person.memo] ?? memoCode("TC{x}"), person.memo);
-  }
+  // The keys reception.test.mjs shows the desk to send.
+  assert.deepEqual(Object.values(TEXT.ja.say).map((lines) => Object.keys(lines)), [
+    ["leak", "gone", "fine"],
+    ["risk", "fine"],
+    ["closed", "missing", "nameless", "readonly", "fine"],
+  ]);
 });
 
 test("the participant's image carries no answers and no way to compute them", () => {
@@ -62,7 +28,7 @@ test("the participant's image carries no answers and no way to compute them", ()
   assert.deepEqual(web.match(/^COPY .*/gmu), ["COPY web/ ./"]);
   // Such a line is looked up on the network at every build, so a venue without Internet cannot start.
   assert.doesNotMatch(dockerfile, /^#\s*syntax\s*=/mu);
-  for (const file of ["server.mjs", "public/app.js", "public/reaction.js", "public/text.js"]) {
+  for (const file of ["server.mjs", "public/app.js", "public/text.js"]) {
     const source = readFileSync(new URL(`../local/web/${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /FLAG_SEED|KINTONE_|createHmac|TC\{\w/u, file);
   }
@@ -88,9 +54,11 @@ test("the page is served with a strict policy and forwards only the desk's publi
   assert.match(page.headers.get("content-security-policy"), /script-src 'self'/u);
   assert.doesNotMatch(await page.text(), /<script(?![^>]*src=)|\son\w+=|style="/u);
   assert.equal((await get("/api/state")).status, 200);
-  assert.equal((await get("/api/reset", { method: "POST" })).status, 403);
-  assert.equal((await get("/api/reset", { method: "POST", headers: { "X-Open-Roster": "1" } })).status, 200);
+  for (const path of ["/api/begin", "/api/reset"]) {
+    assert.equal((await get(path, { method: "POST" })).status, 403);
+    assert.equal((await get(path, { method: "POST", headers: { "X-Aruaru": "1" } })).status, 200);
+  }
   for (const path of ["/verify", "/state", "/server.mjs", "/..%2fserver.mjs", "/public/app.js"])
     assert.equal((await get(path)).status, 404, path);
-  assert.deepEqual(seen, ["GET /state", "POST /reset"]);
+  assert.deepEqual(seen, ["GET /state", "POST /begin", "POST /reset"]);
 });
