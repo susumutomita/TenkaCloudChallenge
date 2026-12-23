@@ -1,8 +1,8 @@
-// Every word on the page, in both languages. A person's line is chosen by the key the desk sends.
-export const TEXT = {
+// Every word on the page, in both languages. A person's line is chosen by the key the function sends.
+const TEXT = {
   ja: {
     title: "守ったつもりの受付アプリ",
-    practice: "練習用サーバー（kintoneではありません）",
+    practice: "練習モード（kintoneではありません）",
     kintone: "本物のkintone",
     language: "English",
     reset: "最初から",
@@ -78,7 +78,6 @@ export const TEXT = {
       },
       view: "閲覧",
       edit: "編集",
-      failed: (reason) => `変更できませんでした：${reason}`,
     },
     tenant: {
       heading: "kintoneの画面で直してください",
@@ -107,7 +106,7 @@ export const TEXT = {
   },
   en: {
     title: "The Reception App We Thought Was Safe",
-    practice: "Practice server (not kintone)",
+    practice: "Practice mode (not kintone)",
     kintone: "Real kintone",
     language: "日本語",
     reset: "Start over",
@@ -183,7 +182,6 @@ export const TEXT = {
       },
       view: "View",
       edit: "Edit",
-      failed: (reason) => `The change did not go through: ${reason}`,
     },
     tenant: {
       heading: "Fix it in kintone",

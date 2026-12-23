@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-**Make all three people smile to win.** A local Challenge of about three minutes on classic slip-ups with kintone permissions. Difficulty 1, 100 points, `verify` scoring.
+**Make all three people smile to win.** A Challenge of about three minutes on classic slip-ups with kintone permissions, deployed to AWS. Difficulty 1, 100 points, `flag` scoring.
 
 In an event reception app, the personal details everyone thought were safe were not. Participants listen to three people in trouble and fix the app with kintone settings only. The faces change with every fix.
 
@@ -14,105 +14,133 @@ In an event reception app, the personal details everyone thought were safe were 
 
 This is unofficial material, not affiliated with Cybozu, Inc. kintone is a registered trademark of Cybozu, Inc.
 
-## A real kintone, and the practice server
+## Participant route
 
-| | Real kintone | Practice server (default) |
+1. Open **PlayUrl** under "Access URLs" on the problem page. There is no login and nothing to prepare.
+2. Press **Start** and fix the settings.
+3. When all three smile, the code `TC{…}` appears. Paste it into the problem page and submit it.
+
+## A real kintone, and practice mode
+
+| | Real kintone | Practice mode (default) |
 | --- | --- | --- |
 | Where participants fix the app | kintone's own app settings, in a second window | Left side of the exercise page |
-| Needs | A kintone environment and two users | Docker only |
-| Label on the page | "Real kintone" | "Practice server (not kintone)" |
-| How to start | See "Run it on a real kintone" | Just start it |
+| Needs | A kintone environment and two users | Nothing |
+| Label on the page | "Real kintone" | "Practice mode (not kintone)" |
+| How to start | See "Run it on a real kintone" | Just deploy it |
 
-The same code prepares the app and judges it in both. The practice server implements only the API calls this exercise needs, following [kintone's official OpenAPI description](https://github.com/kintone/openapi-spec).
+Practice mode imitates only the settings this exercise needs. It does not connect to kintone.
 
-**What has been checked:** on the practice server, a browser run on Linux through `make local` covered creating an event, starting three teams (about 5 seconds each), solving, scoring, stopping and resuming, starting over, and teardown. With the base image cached, starting and solving work while Docker has no Internet. macOS and Windows are unchecked. **It has not yet run against a real kintone.** What has been checked is a stand-in built from the official description, that the connection details arrive through `make local`, and that a failed connection is shown on the page. Pass `tools/preflight.mjs --full` before you rely on it, and open the settings link in a browser too.
+## What the template creates
+
+| Resource | Purpose |
+| --- | --- |
+| `AWS::Lambda::Function` | Serves the page, prepares the app and judges it. Python 3.12, 1,024 MB, 28-second timeout |
+| `AWS::ApiGateway::RestApi`, `Method`, `Deployment`, `Stage`, `AWS::Lambda::Permission` | The address participants open. Refuses more than 10 requests a second (bursts of 20) |
+| `AWS::IAM::Role` (for the function) | Reads one parameter, the kintone login |
+| `AWS::IAM::Role` `ParticipantViewerRole` | Only the common permissions to sign in to the console. Not needed for this problem |
+
+It creates no VPC, server, database, bucket or log group.
+
+The state of a round travels in the participant's browser, signed. Nothing stays on the server. A different browser starts from the beginning.
 
 ## Scoring
 
-- The judge calls kintone's "get records" and "evaluate record permissions" with the login of Hinata, the receptionist. **It never reads how the settings are written.** Any settings with the same effect are right.
+- `flag` scoring. TenkaCloud removes the answer, the `SmileCode` output, from what participants see. The code is derived from `FlagSeed`, which differs for every deployment, and is not sent to the participant's browser until all three smile.
+- The judge looks at the result from the side of Hinata, the receptionist. **It never reads how the settings are written.** On a real kintone it calls "get records" and "evaluate record permissions" with Hinata's login.
 - The code appears when four things hold at once: the six names are visible, "Came" can be ticked, phone numbers are hidden, and records cannot be deleted.
 - Shortcuts do not work: closing the app, taking editing away as well, or erasing the numbers. Each has a test.
-- The code is derived from `FLAG_SEED`, which differs on every start. It is not sent to the participant's browser until all three smile.
 - Opening every hint costs 50 points. Each wrong submission costs 5.
 
-## Components and safety boundary
+## Safety boundary
 
-```
-local/
-├── docker-compose.yml   two services, listening on 127.0.0.1 only
-├── web/                 the participant's page; holds no password and no answer
-└── desk/                prepares the app, looks through Hinata's login, /verify, practice server
-tools/preflight.mjs      the organizer's check of a real kintone
-test/                    node --test
-```
-
-- Both services run as a non-root user with a read-only file system and no capabilities.
-- The participant's practice login (`kanri` / `practice`) is public on purpose. It can change only that team's practice app.
-- Passwords for a real kintone go to `desk` only. They appear neither on the page nor in the logs. They are sent only to `https://*.cybozu.com`, `*.kintone.com` or `*.cybozu.cn`.
+- The address has no login. Whoever knows it can open it. Keep a team's address inside the team.
+- Codes and round states use a different key for each team. A state brought from another team starts from the beginning.
+- Passwords for a real kintone live only in a Parameter Store SecureString. They appear neither on the page nor in any reply, and the function writes no logs. They are sent only to `https://*.cybozu.com`, `*.kintone.com` or `*.cybozu.cn`.
+- Anyone in the same AWS account who can read Parameter Store can read that login. When other problems share the account, check what their participants may read.
 - The six guests are fictional and their phone numbers are made up.
 
-## Start it
+## What has been checked
 
-Run `make local` in TenkaCloud, create an event at the organizer URL it prints, and choose this problem. Participants select **Start / resume**, then **Open environment**. Docker and Docker Compose are required.
+| Check | Result |
+| --- | --- |
+| Deploy two teams to TenkaCloudSimulator with TenkaCloud's own cloud deployment code | All 8 resources reached `CREATE_COMPLETE`; the answer is not among the outputs participants see |
+| Open the deployed address in a browser and solve it | The code matched `SmileCode`, and did not match the other team's |
+| Delete with the same deployment code | Stacks, functions and APIs were gone and the address answered 404 |
+| Create and destroy with Terraform 1.14 (`aws_cloudformation_stack`, AWS provider 6.75) | It worked after creation; nothing was left after destruction |
+| Read the login from a SecureString in the simulator | With a field missing, the page stops and says why. It does not turn into practice mode |
 
-- `make local` needs the Internet at every start.
-- Practice or real is decided when a team first starts. Changing the environment variables later does not switch it.
-- Notes for an exhibition booth, with the answer, are in [BOOTH.ja.md](BOOTH.ja.md) (Japanese).
+A participant's browser cannot open the simulator's address directly, so this check used a small relay. The Terraform check needs a simulator that supports `GetTemplate`.
 
-To run this problem alone (for authors):
-
-```bash
-FLAG_SEED=dev docker compose -f local/docker-compose.yml up --build
-# http://127.0.0.1:18080
-```
+**It has not yet run on real AWS or against a real kintone.** For a real kintone, only tests against a stand-in built from the official [OpenAPI description](https://github.com/kintone/openapi-spec) have passed. Pass the check below before you rely on it.
 
 ## Run it on a real kintone
 
 ### Check first
 
 - **Contract.** The published terms of the kintone developer license do not allow demo use, or one account shared by several people. For an exhibition, use an environment you have a contract for, or one whose use Cybozu has confirmed. Start a 30-day free trial late enough to cover the day.
-- **Two users.** One creates the app and is logged in on the visitors' browser (`KINTONE_USER`); the other plays Hinata (`KINTONE_STAFF_USER`). Make both ordinary users created for the exhibition. Do not use a cybozu.com administrator. If Hinata's user is a kintone system administrator, permissions give different results.
-- To keep the visitors' user apart from the one that creates the app, also set `KINTONE_PLAYER_USER`.
+- **Two users.** One creates the app and is logged in on the visitors' browser (`user`); the other plays Hinata (`staffUser`). Make both ordinary users created for the exhibition. Do not use a cybozu.com administrator. If Hinata's user is a kintone system administrator, permissions give different results.
+- To keep the visitors' user apart from the one that creates the app, also set `playerUser`.
 - **Two-factor authentication, SAML or IP address restrictions** can block password authentication for the API.
 
 ### Steps
 
-1. In the terminal that runs `make local`, set the following. Do not leave passwords in files or paste them into a chat.
+1. In the competitor account, in the Region where the problem is deployed, open Systems Manager → Parameter Store → **Create parameter** in the AWS console.
+   - Name: `/tenkacloud/kintone-aruaru`
+   - Tier: Standard. Type: **SecureString**. KMS key: the default `alias/aws/ssm`
+   - Value: this JSON. Do not leave it in a chat or a file.
 
-   ```bash
-   export KINTONE_BASE_URL=https://<subdomain>.cybozu.com
-   export KINTONE_USER=…  KINTONE_STAFF_USER=…
-   read -rs KINTONE_PASSWORD;       export KINTONE_PASSWORD
-   read -rs KINTONE_STAFF_PASSWORD; export KINTONE_STAFF_PASSWORD
+   ```json
+   {
+     "baseUrl": "https://<subdomain>.cybozu.com",
+     "user": "…", "password": "…",
+     "staffUser": "…", "staffPassword": "…"
+   }
    ```
 
-   With only some of them set, the problem does not start. It never falls back to the practice server silently.
-
-2. Check it (Node.js 22.18 or later).
+2. Check it. This needs only the AWS CLI and Python 3.
 
    ```bash
-   node tools/preflight.mjs         # only logs in as both users
-   node tools/preflight.mjs --full  # builds one app, fixes it step by step, compares the faces
+   login() { aws ssm get-parameter --name /tenkacloud/kintone-aruaru --with-decryption --query Parameter.Value --output text; }
+   login | python3 tools/preflight.py         # only logs in as both users
+   login | python3 tools/preflight.py --full  # builds one app, fixes it step by step, compares the faces
    ```
 
-3. Run `make local` in the same terminal. Log in to kintone as `KINTONE_USER` in the browser beforehand.
+3. Deploy the problem from TenkaCloud. A stack that is already deployed switches over within about a minute.
+4. Log in to kintone as `user` (or `playerUser`) in the visitors' browser beforehand.
+
+Deleting the parameter returns to practice mode.
 
 ### Limits
 
-- A team's first start creates one app named 「イベント受付 xxxx」. **Start over** puts that same app back and uses it again. kintone has no public API that deletes an app, so **delete it by hand afterwards.**
-- All teams share the visitors' user, who can also change other teams' apps. Run one team at a time.
-- kintone limits API requests per app and day (10,000 on the Standard course). The exercise uses two requests every 3 seconds while the clock runs and two every 30 seconds otherwise, so one app lasts for about four hours of play. Change teams during a long exhibition.
+- **One team at a time, in one browser.** All teams share the visitors' user, who can also change other teams' apps. Opening the same address in a second browser puts that team's app back to its first state.
+- Each team gets one app named 「イベント受付 xxxx」. **Start over** puts that same app back and uses it again. kintone has no public API that deletes an app, so **delete it by hand afterwards.** Deleting the stack does not delete the app.
+- kintone limits API requests per app and day (10,000 on the Standard course). While the clock runs, the exercise uses two requests every 3 seconds, so one app lasts for about four hours of play. Change teams during a long exhibition.
 
 ## Cost and teardown
 
-- Practice server: no cloud resources. The event's **Teardown** removes containers and data. Built images stay.
-- Real kintone: runs within your contract or free trial. Delete the app by hand.
+- Lambda execution and API Gateway requests cost money. Neither is charged while nobody uses the page. The login is a Standard parameter, which has no additional charge.
+- The organizer chooses the Region. It needs Lambda with Python 3.12 and API Gateway REST APIs.
 - Plan about three minutes per person.
+- The event's **Teardown** deletes the stack and every AWS resource in it. By hand, delete only the parameter `/tenkacloud/kintone-aruaru`, if you made it, and the kintone apps.
 
-## Tests
+Notes for an exhibition booth, with the answer, are in [BOOTH.ja.md](BOOTH.ja.md) (Japanese).
+
+## For authors
+
+```
+app/                source of the page and the function
+template.yaml       the template that is deployed, with app/ embedded
+tools/build.py      embeds app/ in template.yaml (--check reports a difference)
+tools/serve.py      runs the same function on your computer, without AWS or Docker
+tools/preflight.py  the organizer's check of a real kintone
+test/               tests
+```
 
 ```bash
+python3 tools/serve.py                 # http://127.0.0.1:8080/
+python3 -m unittest discover -s test
 node --test test/*.test.mjs
 ```
 
-The repository's `make agent-gate` runs them too.
+After changing `app/`, run `python3 tools/build.py`. The repository's `make agent-gate` runs the tests too.

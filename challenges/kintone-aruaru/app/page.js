@@ -1,8 +1,6 @@
-import { TEXT } from "/text.js";
-
+/* global TEXT */
 const FIELDS = ["お名前", "会社", "電話番号", "来場"];
 const PEOPLE = ["sakura", "kenta", "hinata"];
-const POLL_MS = { preparing: 1_000, practice: 2_000, kintone: 3_000 };
 /** An abandoned tab must not keep asking a real tenant. */
 const IDLE_MS = 10 * 60_000;
 
@@ -11,10 +9,8 @@ const ui = {
   state: null,
   stateAt: 0,
   offline: false,
-  settings: null,
   busy: false,
   focus: null,
-  error: null,
 };
 let lastTouch = Date.now();
 
@@ -24,7 +20,6 @@ function readLanguage() {
   return navigator.language.startsWith("ja") ? "ja" : "en";
 }
 const text = () => TEXT[ui.language];
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const FIELD_LABEL = { お名前: "name", 会社: "company", 電話番号: "phone" };
 const fieldName = (code) =>
   text().screen[FIELD_LABEL[code]] ?? (ui.language === "ja" ? code : `Came (${code})`);
@@ -43,68 +38,42 @@ function h(tag, attributes = {}, ...children) {
   return node;
 }
 
-// ---- talking to the desk and to the practice server ----------------------------------------------
+// ---- talking to the function ---------------------------------------------------------------------
 
-const post = (path) => fetch(path, { method: "POST", headers: { "X-Aruaru": "1" } });
-async function practice(method, path, body) {
-  const { login, password } = ui.state.login;
-  const response = await fetch(`/k/v1/${path}`, {
-    method,
-    headers: {
-      "X-Cybozu-Authorization": btoa(`${login}:${password}`),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+/** Send one action and take over the round it answers with. */
+async function send(action, change = {}) {
+  const response = await fetch(location.href, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ do: action, ticket: localStorage.getItem("aruaru-ticket"), ...change }),
   });
-  const answer = await response.json();
-  if (!response.ok) throw new Error(answer.message ?? `HTTP ${response.status}`);
-  return answer;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const state = await response.json();
+  // The round lives in this ticket, so a reload goes on where it was.
+  if (state.ticket) localStorage.setItem("aruaru-ticket", state.ticket);
+  return state;
 }
-async function readSettings() {
-  const read = async (path) =>
-    (await practice("GET", `${path}?app=${encodeURIComponent(ui.state.app)}`)).rights;
-  const [app, field, liveApp, liveField] = await Promise.all(
-    ["preview/app/acl.json", "preview/field/acl.json", "app/acl.json", "field/acl.json"].map(read),
-  );
-  return { app, field, pending: !same(app, liveApp) || !same(field, liveField) };
-}
-async function refresh() {
-  try {
-    const response = await fetch("/api/state");
-    if (!response.ok) throw new Error(`state ${response.status}`);
-    const before = ui.state;
-    ui.state = await response.json();
-    ui.stateAt = Date.now();
-    const { settings } = ui;
-    if (ui.state.phase === "ready" && ui.state.mode === "practice") ui.settings = await readSettings();
-    const still = (state) => state && { ...state, clock: { ...state.clock, elapsed: null } };
-    // Leaving an unchanged page alone keeps the focus and "Copied" where they are.
-    const changed =
-      ui.offline || !same(still(before), still(ui.state)) || !same(settings, ui.settings) ||
-      (before?.clock?.elapsed === null) !== (ui.state.clock?.elapsed === null);
-    ui.offline = false;
-    if (changed) render();
-  } catch {
-    ui.offline = true;
-    render();
-  }
-}
-/** Run one change, then look again. One at a time: each builds on what the one before it saved. */
+/** One at a time: each action builds on the ticket the one before it brought. */
 let queue = Promise.resolve();
-function act(change, { quiet = false } = {}) {
+function act(action, change) {
   queue = queue.then(async () => {
-    ui.busy = true;
-    ui.error = null;
-    if (!quiet) render();
+    ui.busy = action !== "look" && action !== "set";
+    if (ui.busy) render();
+    const before = { ...ui };
     try {
-      await change();
-    } catch (error) {
-      ui.error = error.message;
+      ui.state = await send(action, change);
+      ui.stateAt = Date.now();
+      ui.offline = false;
+    } catch {
+      ui.offline = true;
     }
     ui.busy = false;
-    await refresh();
-    render();
+    // Leaving an unchanged page alone keeps "Copied" and the reader's place.
+    const shown = ({ state, offline }) =>
+      JSON.stringify([offline, state && { ...state, ticket: 0, clock: state.clock?.elapsed === null }]);
+    if (action !== "look" || shown(before) !== shown(ui)) render();
   });
+  return queue;
 }
 /** The visitor's kintone window takes the left of the screen, so the faces on the right stay in view. */
 function openKintone() {
@@ -114,12 +83,11 @@ function openKintone() {
 }
 function start() {
   if (ui.state.mode === "kintone") openKintone();
-  act(() => post("/api/begin"));
+  act("start");
 }
 function startOver() {
   if (ui.state.clock?.elapsed !== null && !confirm(text().resetAsk)) return;
-  ui.settings = null;
-  act(() => post("/api/reset"));
+  act("again");
 }
 
 // ---- the three people ----------------------------------------------------------------------------
@@ -220,33 +188,7 @@ function welcome() {
   );
 }
 
-const everyoneRow = (rows) => rows.find(({ entity }) => entity.type === "GROUP");
-const changeApp = (flag, on) => {
-  const rights = structuredClone(ui.settings.app);
-  const row = everyoneRow(rights);
-  row[flag] = on;
-  // Changing or deleting a record needs viewing it.
-  if (on && flag !== "recordAddable") row.recordViewable = true;
-  return practice("PUT", "preview/app/acl.json", { app: ui.state.app, rights });
-};
-const fieldAccess = (code) => {
-  const right = ui.settings.field.find((entry) => entry.code === code);
-  return right ? (everyoneRow(right.entities)?.accessibility ?? "NONE") : "WRITE";
-};
-const changeField = (code, accessibility) => {
-  const rights = structuredClone(ui.settings.field);
-  let right = rights.find((entry) => entry.code === code);
-  if (!right) {
-    const you = { type: "USER", code: ui.state.login.login };
-    right = { code, entities: [{ accessibility: "WRITE", entity: you }] };
-    rights.push(right);
-  }
-  right.entities = [
-    ...right.entities.filter(({ entity }) => entity.type !== "GROUP"),
-    { accessibility, entity: { type: "GROUP", code: "everyone" } },
-  ];
-  return practice("PUT", "preview/field/acl.json", { app: ui.state.app, rights });
-};
+/** `change` turns the new tick into the setting and its value. */
 function check(label, checked, change) {
   return h(
     "label",
@@ -255,22 +197,19 @@ function check(label, checked, change) {
       type: "checkbox",
       "aria-label": label.full,
       checked,
-      onchange: ({ target: { checked: on } }) => act(() => change(on), { quiet: true }),
+      onchange: ({ target }) => {
+        const [key, value] = change(target.checked);
+        act("set", { key, value });
+      },
     }),
     label.short,
   );
 }
 function practiceSettings() {
   const t = text().settings;
-  const { settings } = ui;
-  if (!settings) return null;
-  const everyone = everyoneRow(settings.app) ?? {};
-  const untouched =
-    everyone.recordDeletable && fieldAccess("お名前") === "NONE" && fieldAccess("電話番号") === "NONE";
+  const { settings } = ui.state;
   let status = t.saved;
-  if (settings.pending) status = untouched ? t.forgotten : t.pending;
-  const update = () =>
-    act(() => practice("POST", "preview/app/deploy.json", { apps: [{ app: ui.state.app }] }));
+  if (settings.pending) status = settings.untouched ? t.forgotten : t.pending;
   return h(
     "section",
     { class: "panel settings" },
@@ -281,7 +220,7 @@ function practiceSettings() {
       h("span", {}, status),
       h(
         "button",
-        { type: "button", class: "primary", "aria-label": t.update, disabled: ui.busy, onclick: update },
+        { type: "button", class: "primary", "aria-label": t.update, disabled: ui.busy, onclick: () => act("update") },
         ui.busy ? t.updating : t.update,
       ),
     ),
@@ -297,7 +236,7 @@ function practiceSettings() {
           "div",
           {},
           Object.entries(t.rights).map(([flag, name]) =>
-            check({ full: name, short: name }, Boolean(everyone[flag]), (on) => changeApp(flag, on)),
+            check({ full: name, short: name }, settings.app[flag], (on) => [flag, on]),
           ),
         ),
       ),
@@ -307,7 +246,7 @@ function practiceSettings() {
       { class: "group" },
       h("h3", {}, t.field, h("small", {}, t.everyone)),
       FIELDS.map((code) => {
-        const access = fieldAccess(code);
+        const access = settings.field[code];
         const name = fieldName(code);
         return h(
           "div",
@@ -316,17 +255,18 @@ function practiceSettings() {
           h(
             "div",
             {},
-            check({ full: `${name} ${t.view}`, short: t.view }, access !== "NONE", (on) =>
-              changeField(code, on ? "READ" : "NONE"),
-            ),
-            check({ full: `${name} ${t.edit}`, short: t.edit }, access === "WRITE", (on) =>
-              changeField(code, on ? "WRITE" : "READ"),
-            ),
+            check({ full: `${name} ${t.view}`, short: t.view }, access !== "NONE", (on) => [
+              code,
+              on ? "READ" : "NONE",
+            ]),
+            check({ full: `${name} ${t.edit}`, short: t.edit }, access === "WRITE", (on) => [
+              code,
+              on ? "WRITE" : "READ",
+            ]),
           ),
         );
       }),
     ),
-    ui.error ? h("p", { class: "error", role: "alert" }, t.failed(ui.error)) : null,
     h("p", { class: "help" }, t.note),
   );
 }
@@ -388,7 +328,7 @@ function waiting() {
     failed
       ? [
           h("p", { class: "error" }, t.failedBody(failure)),
-          h("button", { type: "button", class: "primary", disabled: ui.busy, onclick: () => act(() => post("/api/reset")) }, t.retry),
+          h("button", { type: "button", class: "primary", disabled: ui.busy, onclick: () => act("again") }, t.retry),
         ]
       : null,
   );
@@ -399,7 +339,7 @@ function waiting() {
 function ready() {
   const { clock, mode } = ui.state;
   const settings = mode === "practice" ? practiceSettings : tenantSettings;
-  const left = clock.finishedAt ? [result()] : clock.elapsed === null ? [welcome()] : [settings()];
+  const left = clock.finished ? [result()] : clock.elapsed === null ? [welcome()] : [settings()];
   return [
     h("div", { class: "work" }, left, staffScreen()),
     h("ul", { class: "people" }, PEOPLE.map(person)),
@@ -408,7 +348,7 @@ function ready() {
 function showClock() {
   const clock = ui.state?.phase === "ready" ? ui.state.clock : null;
   const node = document.getElementById("clock");
-  const running = clock && !clock.finishedAt ? Date.now() - ui.stateAt : 0;
+  const running = clock && !clock.finished ? Date.now() - ui.stateAt : 0;
   node.textContent = clock && clock.elapsed !== null ? `⏱ ${showTime(clock.elapsed + running)}` : "";
 }
 /** For screen readers: what the people say, once, when it changes. */
@@ -458,10 +398,18 @@ for (const event of ["pointerdown", "pointermove", "keydown", "focus"])
 window.addEventListener("pointerdown", () => (ui.focus = null), { capture: true });
 setInterval(showClock, 500);
 
+/** Practice changes only when this page asks. A real kintone is changed in another window. */
+function waitFor() {
+  if (ui.offline) return 3_000;
+  if (ui.state.phase === "preparing") return 1_000;
+  const playing = ui.state.mode === "kintone" && ui.state.clock?.elapsed != null && !ui.state.clock.finished;
+  return playing ? 3_000 : null;
+}
 async function follow() {
-  const idle = ui.state?.mode === "kintone" && Date.now() - lastTouch > IDLE_MS;
-  if (!document.hidden && !ui.busy && !idle) await refresh();
-  setTimeout(follow, POLL_MS[ui.state?.phase === "ready" ? ui.state.mode : "preparing"]);
+  const idle = Date.now() - lastTouch > IDLE_MS;
+  const due = ui.state || ui.offline ? waitFor() : 0;
+  if (due !== null && !document.hidden && !idle && !ui.busy) await act("look");
+  setTimeout(follow, (ui.state || ui.offline ? waitFor() : null) ?? 500);
 }
 render();
 follow();

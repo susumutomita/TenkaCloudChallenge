@@ -13,3 +13,4 @@ agent-gate: validate
 	node --test runtimes/stackstack/names.test.mjs
 	node --test challenges/stackstack-defend/intro/*.test.mjs
 	node --test challenges/kintone-aruaru/test/*.test.mjs
+	python3 -m unittest discover -s challenges/kintone-aruaru/test
