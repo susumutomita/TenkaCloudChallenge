@@ -79,7 +79,7 @@ export class KintoneClient {
     return this.request("POST", "records.json", { body: { app, records } });
   }
   deleteRecords(app, ids) {
-    return this.request("DELETE", "records.json", { query: { app, ids } });
+    return this.request("DELETE", "records.json", { body: { app, ids } });
   }
 
   // ---- settings: changed on a preview copy, seen by people only after publish() ------------------

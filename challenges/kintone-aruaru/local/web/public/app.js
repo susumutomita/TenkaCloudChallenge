@@ -13,6 +13,7 @@ const ui = {
   offline: false,
   settings: null,
   busy: false,
+  focus: null,
   error: null,
 };
 let lastTouch = Date.now();
@@ -88,19 +89,22 @@ async function refresh() {
     render();
   }
 }
-/** Run one change, show that it is running, then look again. */
-async function act(change) {
-  ui.busy = true;
-  ui.error = null;
-  render();
-  try {
-    await change();
-  } catch (error) {
-    ui.error = error.message;
-  }
-  ui.busy = false;
-  await refresh();
-  render();
+/** Run one change, then look again. One at a time: each builds on what the one before it saved. */
+let queue = Promise.resolve();
+function act(change, { quiet = false } = {}) {
+  queue = queue.then(async () => {
+    ui.busy = true;
+    ui.error = null;
+    if (!quiet) render();
+    try {
+      await change();
+    } catch (error) {
+      ui.error = error.message;
+    }
+    ui.busy = false;
+    await refresh();
+    render();
+  });
 }
 /** The visitor's kintone window takes the left of the screen, so the faces on the right stay in view. */
 function openKintone() {
@@ -221,9 +225,8 @@ const changeApp = (flag, on) => {
   const rights = structuredClone(ui.settings.app);
   const row = everyoneRow(rights);
   row[flag] = on;
-  // As in kintone: changing or deleting needs viewing.
+  // Changing or deleting a record needs viewing it.
   if (on && flag !== "recordAddable") row.recordViewable = true;
-  if (!row.recordViewable) row.recordEditable = row.recordDeletable = false;
   return practice("PUT", "preview/app/acl.json", { app: ui.state.app, rights });
 };
 const fieldAccess = (code) => {
@@ -252,8 +255,7 @@ function check(label, checked, change) {
       type: "checkbox",
       "aria-label": label.full,
       checked,
-      disabled: ui.busy,
-      onchange: (event) => act(() => change(event.target.checked)),
+      onchange: ({ target: { checked: on } }) => act(() => change(on), { quiet: true }),
     }),
     label.short,
   );
@@ -263,6 +265,10 @@ function practiceSettings() {
   const { settings } = ui;
   if (!settings) return null;
   const everyone = everyoneRow(settings.app) ?? {};
+  const untouched =
+    everyone.recordDeletable && fieldAccess("お名前") === "NONE" && fieldAccess("電話番号") === "NONE";
+  let status = t.saved;
+  if (settings.pending) status = untouched ? t.forgotten : t.pending;
   const update = () =>
     act(() => practice("POST", "preview/app/deploy.json", { apps: [{ app: ui.state.app }] }));
   return h(
@@ -272,10 +278,10 @@ function practiceSettings() {
       "header",
       { class: settings.pending ? "waiting" : undefined },
       h("h2", {}, t.heading),
-      h("span", {}, settings.pending ? t.pending : t.saved),
+      h("span", {}, status),
       h(
         "button",
-        { type: "button", class: "primary", disabled: ui.busy, onclick: update },
+        { type: "button", class: "primary", "aria-label": t.update, disabled: ui.busy, onclick: update },
         ui.busy ? t.updating : t.update,
       ),
     ),
@@ -287,8 +293,12 @@ function practiceSettings() {
         "div",
         { class: "row" },
         h("strong", {}, t.everyone),
-        Object.entries(t.rights).map(([flag, name]) =>
-          check({ full: name, short: name }, Boolean(everyone[flag]), (on) => changeApp(flag, on)),
+        h(
+          "div",
+          {},
+          Object.entries(t.rights).map(([flag, name]) =>
+            check({ full: name, short: name }, Boolean(everyone[flag]), (on) => changeApp(flag, on)),
+          ),
         ),
       ),
     ),
@@ -303,11 +313,15 @@ function practiceSettings() {
           "div",
           { class: "row" },
           h("strong", {}, name),
-          check({ full: `${name} ${t.view}`, short: t.view }, access !== "NONE", (on) =>
-            changeField(code, on ? "READ" : "NONE"),
-          ),
-          check({ full: `${name} ${t.edit}`, short: t.edit }, access === "WRITE", (on) =>
-            changeField(code, on ? "WRITE" : "READ"),
+          h(
+            "div",
+            {},
+            check({ full: `${name} ${t.view}`, short: t.view }, access !== "NONE", (on) =>
+              changeField(code, on ? "READ" : "NONE"),
+            ),
+            check({ full: `${name} ${t.edit}`, short: t.edit }, access === "WRITE", (on) =>
+              changeField(code, on ? "WRITE" : "READ"),
+            ),
           ),
         );
       }),
@@ -341,11 +355,13 @@ function result() {
       type: "button",
       class: "primary",
       onclick: async () => {
-        // Browsers offer the clipboard on localhost and HTTPS only; elsewhere, select the text.
-        if (navigator.clipboard) {
+        try {
           await navigator.clipboard.writeText(code);
           copy.textContent = t.copied;
-        } else getSelection().selectAllChildren(copy.previousElementSibling);
+        } catch {
+          // Not offered over plain HTTP from another machine, or not allowed: select it instead.
+          getSelection().selectAllChildren(copy.previousElementSibling);
+        }
       },
     },
     t.copy,
@@ -406,7 +422,8 @@ function announce() {
 function render() {
   const t = text();
   const { state } = ui;
-  const label = document.activeElement?.getAttribute?.("aria-label");
+  // The page is rebuilt on every change, so keep the keyboard where it was.
+  ui.focus = document.activeElement?.getAttribute?.("aria-label") ?? ui.focus;
   document.documentElement.lang = ui.language;
   document.title = t.title;
   document.getElementById("title").textContent = t.title;
@@ -426,7 +443,8 @@ function render() {
     .replaceChildren(...[state.phase === "ready" ? ready() : waiting()].flat());
   showClock();
   announce();
-  if (label) document.querySelector(`[aria-label="${CSS.escape(label)}"]`)?.focus({ preventScroll: true });
+  if (ui.focus && document.activeElement === document.body)
+    document.querySelector(`[aria-label="${CSS.escape(ui.focus)}"]`)?.focus({ preventScroll: true });
 }
 
 document.getElementById("language").addEventListener("click", () => {
@@ -437,6 +455,7 @@ document.getElementById("language").addEventListener("click", () => {
 document.getElementById("reset").addEventListener("click", startOver);
 for (const event of ["pointerdown", "pointermove", "keydown", "focus"])
   window.addEventListener(event, () => (lastTouch = Date.now()), { passive: true });
+window.addEventListener("pointerdown", () => (ui.focus = null), { capture: true });
 setInterval(showClock, 500);
 
 async function follow() {

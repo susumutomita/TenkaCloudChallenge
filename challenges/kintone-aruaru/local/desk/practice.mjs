@@ -375,8 +375,7 @@ export function practiceServer(practice) {
     try {
       const url = new URL(request.url ?? "/", "http://practice.invalid");
       const user = practice.authenticate(request.headers["x-cybozu-authorization"]);
-      const inQuery = request.method === "GET" || request.method === "DELETE";
-      const input = inQuery ? queryInput(url.searchParams) : await bodyInput(request);
+      const input = request.method === "GET" ? queryInput(url.searchParams) : await bodyInput(request);
       body = practice.handle(request.method, url.pathname, input, user);
     } catch (error) {
       if (!(error instanceof ApiError)) console.error("practice server:", error);

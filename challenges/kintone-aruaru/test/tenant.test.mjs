@@ -35,6 +35,8 @@ function fakeTenant(t, { failOnce } = {}) {
   });
   globalThis.fetch = async (url, init) => {
     assert.equal(url.origin, ENV.KINTONE_BASE_URL);
+    // kintone's description takes everything but a GET, deleting included, as a JSON body.
+    assert.ok(init.method === "GET" || url.search === "", `${init.method} ${url}`);
     const call = `${init.method} ${url.pathname}`;
     calls.push(call);
     if (failure === call) {

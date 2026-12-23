@@ -323,15 +323,17 @@ td.hidden {
   color: var(--soft);
 }
 .row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 9em 1fr;
   align-items: center;
-  gap: 4px 20px;
+  gap: 4px 12px;
   padding: 5px 0;
   border-top: 1px solid var(--line);
 }
-.row strong {
-  min-width: 9.5em;
+.row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 .check {
   display: inline-flex;
