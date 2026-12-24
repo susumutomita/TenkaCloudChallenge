@@ -496,7 +496,24 @@ function checkAc26PremiseSection(dir: string, meta: Metadata): ValidationError[]
   return errors;
 }
 
-function checkCompositeRefs(dir: string, meta: Metadata): CrossRefResult {
+/** 以下の検査は YAML の記法を前提にするので、 target の template も YAML に限る。 */
+const TARGET_TEMPLATE = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.ya?ml$/;
+
+/**
+ * 参加者がログインする role はどれか 1 つの stack にあればよく、 内部だけの stack には要らない。
+ * role を持つ template はすべて baseline を満たすこと。 どれも持たなければ全 template を報告する。
+ */
+function checkCompositeParticipantBaseline(
+  templates: ReadonlyMap<string, string>,
+): ValidationError[] {
+  const all = [...templates];
+  const withRole = all.filter(([, yaml]) => /^\s*ParticipantViewerRole:\s*$/m.test(yaml));
+  return (withRole.length > 0 ? withRole : all).flatMap(([entry, yaml]) =>
+    checkParticipantBaseline(yaml, entry),
+  );
+}
+
+export function checkCompositeRefs(dir: string, meta: Metadata): CrossRefResult {
   const errors: ValidationError[] = [
     ...checkInstructionsPresent(meta),
     ...checkWriteupTranslations(meta),
@@ -520,6 +537,7 @@ function checkCompositeRefs(dir: string, meta: Metadata): CrossRefResult {
   }
 
   const targetIds = new Set<string>();
+  const templates = new Map<string, string>();
   for (const t of targets) {
     const id = typeof t.id === "string" ? t.id : "?";
     targetIds.add(id);
@@ -533,22 +551,21 @@ function checkCompositeRefs(dir: string, meta: Metadata): CrossRefResult {
       errors.push(...checkCompositeAppRunDescriptor(dir, id, entry));
     }
     if (t.provider === "aws" && t.engine === "cloudformation") {
-      // ライブ CFn 経路 (CodeBuild deploy-battles.sh) は常に <problemDir>/template.yaml を
-      // deploy し target entry を読まないため、 AWS target の entry は root 固定。
-      if (entry !== "template.yaml") {
+      if (!TARGET_TEMPLATE.test(entry)) {
         errors.push(
-          `runtime.targets[${id}].entry must be "template.yaml" (the live CFn path always deploys the problem-root template.yaml)`,
+          `runtime.targets[${id}].entry must be a YAML template inside the problem directory`,
         );
         continue;
       }
       const yaml = readFileSync(join(dir, entry), "utf8");
+      templates.set(entry, yaml);
       errors.push(
-        ...checkParticipantBaseline(yaml, entry),
         ...checkResourceTagging(yaml, entry),
         ...checkCompositeProbeOutputRefs(scoring, id, yaml, entry),
       );
     }
   }
+  errors.push(...checkCompositeParticipantBaseline(templates));
 
   // 採点対象の targetId が runtime.targets に実在すること (typo / drift を deploy 前に止める)。
   if (scoring?.kind === "composite-probe" && Array.isArray(scoring.targets)) {
