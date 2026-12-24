@@ -69,11 +69,24 @@ VPC、サーバー、データベース、バケット、ロググループは�
 | 同じ配布コードで削除 | スタック、関数、API がすべて消え、URL は 404 |
 | TenkaCloud の開催者画面と参加者画面で、大会を1回分通す（作成、配置、開始、クリア、提出、撤去。配置先は Simulator） | 2チーム分の配置は約4秒。自分のチームの合言葉で +100、ほかのチームの合言葉で −5。撤去後、この問題の資源は残らない |
 | Terraform 1.14（`aws_cloudformation_stack`、AWS プロバイダー 6.75）で作成と破棄 | 作成後に動き、破棄後は何も残らない |
+| 下の「この問題だけを AWS で試す」の手順（配置先は Simulator） | 配置、クリア、削除、もう一度配置まで動いた。変更セットに未対応の Simulator に合わせ、配置の命令だけスタックの作成に置き換えた |
 | 接続情報の読み込み（Simulator の SecureString） | 項目が欠けていると、理由を画面に出して止まる。練習モードには切り替わらない |
 
 Simulator では、参加者のブラウザが URL を直接開けません。そのため、確認には中継を1つ挟みました。大会を1回分通した確認には `make local` を使いました。`make local` はこの問題を出題できないため、TenkaCloud に一時的な変更（問題の一覧への追加と、Simulator 用ロールへの API Gateway の権限）を入れています。リリースには含まれません。クラウド用の両画面には、変更なしでこの問題が載ります。Terraform での確認には、`GetTemplate` に対応した Simulator が必要です。
 
 **実際の AWS と、本物の kintone では、まだ動かしていません。** 本物の kintone の処理で確かめたのは、公式の [OpenAPI 定義](https://github.com/kintone/openapi-spec) に合わせた模擬環境でのテストまでです。使う前に、下の点検を必ず通してください。
+
+## この問題だけを AWS で試す
+
+大会を開く前に、スタック1つだけを配置して遊べます。提出と採点は確かめられません。`TenkaCloud` のフォルダで、配置先のアカウントにログインした AWS CLI バージョン2と `jq` を使って実行します。CloudFormation、Lambda、API Gateway、IAM ロールを作れる権限が必要です。
+
+```bash
+make catalog-download catalog-prepare
+AWS_REGION=ap-northeast-1 make deploy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
+WAIT_FOR_DELETE=true AWS_REGION=ap-northeast-1 make destroy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
+```
+
+2行目のあとに出る `PlayUrl` をブラウザで開きます。3人が笑うと出る合言葉が、同じところに出る `SmileCode` と一致すれば成功です。3行目で削除します。バージョン1の CLI は `AWS_REGION` を読まないので、`AWS_DEFAULT_REGION` も指定します。
 
 ## 本物の kintone で動かす
 

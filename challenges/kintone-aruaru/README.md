@@ -69,11 +69,24 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 | Delete with the same deployment code | Stacks, functions and APIs were gone and the address answered 404 |
 | Run a whole event on TenkaCloud's organizer and participant screens, against the simulator: create, deploy, start, solve, submit, tear down | Two teams were ready in about 4 seconds. A team's own code scored +100, another team's code cost 5 points. No resource of the problem was left |
 | Create and destroy with Terraform 1.14 (`aws_cloudformation_stack`, AWS provider 6.75) | It worked after creation; nothing was left after destruction |
+| The steps under "Try only this problem on AWS", against the simulator | Deploy, solve, delete and deploy again worked. The simulator has no change sets, so the deploy command alone was replaced with a stack creation |
 | Read the login from a SecureString in the simulator | With a field missing, the page stops and says why. It does not turn into practice mode |
 
 A participant's browser cannot open the simulator's address directly, so these checks used a small relay. The whole-event run used `make local`, which does not offer this problem; a temporary change to TenkaCloud, not part of any release, added it to the lists and gave the simulator role the API Gateway permissions. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
 
 **It has not yet run on real AWS or against a real kintone.** For a real kintone, only tests against a stand-in built from the official [OpenAPI description](https://github.com/kintone/openapi-spec) have passed. Pass the check below before you rely on it.
+
+## Try only this problem on AWS
+
+Before you hold an event, you can deploy a single stack and play it. This does not check submission and scoring. Run it in the `TenkaCloud` folder, with `jq` and AWS CLI version 2 signed in to the target account. The login must be allowed to create CloudFormation stacks, Lambda functions, API Gateway APIs and IAM roles.
+
+```bash
+make catalog-download catalog-prepare
+AWS_REGION=ap-northeast-1 make deploy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
+WAIT_FOR_DELETE=true AWS_REGION=ap-northeast-1 make destroy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
+```
+
+Open the `PlayUrl` that the second line prints. It works if the code that appears when all three smile equals the `SmileCode` printed next to it. The third line deletes the stack. Version 1 of the CLI does not read `AWS_REGION`; set `AWS_DEFAULT_REGION` as well.
 
 ## Run it on a real kintone
 
