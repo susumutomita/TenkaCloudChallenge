@@ -67,14 +67,44 @@ VPC、サーバー、データベース、バケット、ロググループは�
 | TenkaCloud のクラウド用配布コードで、TenkaCloudSimulator に2チーム分を配置 | 8つのリソースが全部 `CREATE_COMPLETE`。参加者に見える Output に答えは無い |
 | 配置した URL をブラウザで開き、クリアまで | 出た合言葉が `SmileCode` と一致。ほかのチームの答えとしては不一致 |
 | 同じ配布コードで削除 | スタック、関数、API がすべて消え、URL は 404 |
-| TenkaCloud の開催者画面と参加者画面で、大会を1回分通す（作成、配置、開始、クリア、提出、撤去。配置先は Simulator） | 2チーム分の配置は約4秒。自分のチームの合言葉で +100、ほかのチームの合言葉で −5。撤去後、この問題の資源は残らない |
+| TenkaCloud の開催者画面と参加者画面で、大会を1回分通す（作成、配置、開始、クリア、提出、撤去。配置先は Simulator） | 2チームとも約10秒で準備完了。自分のチームの合言葉で +100、ほかのチームの合言葉で −5。ほかのチームのページは開けない。撤去後、この問題の資源は残らない |
 | Terraform 1.14（`aws_cloudformation_stack`、AWS プロバイダー 6.75）で作成と破棄 | 作成後に動き、破棄後は何も残らない |
 | 下の「この問題だけを AWS で試す」の手順（配置先は Simulator） | 配置、クリア、削除、もう一度配置まで動いた。変更セットに未対応の Simulator に合わせ、配置の命令だけスタックの作成に置き換えた |
 | 接続情報の読み込み（Simulator の SecureString） | 項目が欠けていると、理由を画面に出して止まる。練習モードには切り替わらない |
 
-Simulator では、参加者のブラウザが URL を直接開けません。そのため、確認には中継を1つ挟みました。大会を1回分通した確認には `make local` を使いました。`make local` はこの問題を出題できないため、TenkaCloud に一時的な変更（問題の一覧への追加と、Simulator 用ロールへの API Gateway の権限）を入れています。リリースには含まれません。クラウド用の両画面には、変更なしでこの問題が載ります。Terraform での確認には、`GetTemplate` に対応した Simulator が必要です。
+大会を1回分通した確認には、[TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695) の `make local` と、公開版の Simulator v0.2.0 を使いました。ほかの Simulator の行では、テスト用の中継を挟んでブラウザから URL を開いています。クラウド用の両画面には、変更なしでこの問題が載ります。Terraform での確認には、`GetTemplate` に対応した Simulator が必要です。
 
 **実際の AWS と、本物の kintone では、まだ動かしていません。** 本物の kintone の処理で確かめたのは、公式の [OpenAPI 定義](https://github.com/kintone/openapi-spec) に合わせた模擬環境でのテストまでです。使う前に、下の点検を必ず通してください。
+
+## シミュレーターで大会を開く
+
+AWS のアカウントは要りません。手元の PC だけで、作成から採点、撤去まで動きます。[TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695) を含む TenkaCloud が必要です。`TenkaCloud` のフォルダで実行します。
+
+```bash
+make install
+make local
+```
+
+1. 開催者画面 `http://127.0.0.1:5174` を開き、ターミナルに出た Organizer key で入ります。
+2. 「クラウド連携」→ **連携を追加** → **追加**。アカウント `000000000000` は入力済みです。続けて **Verify** を押します。
+3. **新規 Event 作成** で `kintone` を検索して選び、配置して、開始します。
+4. 参加者画面 `http://127.0.0.1:5175` にチームのキーで入り、問題のページの下のほうにある **環境を開く** を押します。
+
+この問題がカタログの `main` に入る前は、次の内容の `kintone.json` を作り、`make local CATALOG_SOURCES=kintone.json` で起動します。
+
+```json
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "url": "https://github.com/susumutomita/TenkaCloudChallenge.git",
+      "ref": "claude/gallant-cannon-jnoh5e"
+    }
+  ]
+}
+```
+
+動くのは練習モードだけです。Simulator の Python は TLS を使えないので、本物の kintone にはつながりません。参加者画面を開けるのも、起動した PC のブラウザだけです。
 
 ## この問題だけを AWS で試す
 

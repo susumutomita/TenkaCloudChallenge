@@ -67,14 +67,44 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 | Deploy two teams to TenkaCloudSimulator with TenkaCloud's own cloud deployment code | All 8 resources reached `CREATE_COMPLETE`; the answer is not among the outputs participants see |
 | Open the deployed address in a browser and solve it | The code matched `SmileCode`, and did not match the other team's |
 | Delete with the same deployment code | Stacks, functions and APIs were gone and the address answered 404 |
-| Run a whole event on TenkaCloud's organizer and participant screens, against the simulator: create, deploy, start, solve, submit, tear down | Two teams were ready in about 4 seconds. A team's own code scored +100, another team's code cost 5 points. No resource of the problem was left |
+| Run a whole event on TenkaCloud's organizer and participant screens, against the simulator: create, deploy, start, solve, submit, tear down | Both teams were ready in about 10 seconds. A team's own code scored +100, another team's code cost 5 points, and one team could not open the other's page. No resource of the problem was left |
 | Create and destroy with Terraform 1.14 (`aws_cloudformation_stack`, AWS provider 6.75) | It worked after creation; nothing was left after destruction |
 | The steps under "Try only this problem on AWS", against the simulator | Deploy, solve, delete and deploy again worked. The simulator has no change sets, so the deploy command alone was replaced with a stack creation |
 | Read the login from a SecureString in the simulator | With a field missing, the page stops and says why. It does not turn into practice mode |
 
-A participant's browser cannot open the simulator's address directly, so these checks used a small relay. The whole-event run used `make local`, which does not offer this problem; a temporary change to TenkaCloud, not part of any release, added it to the lists and gave the simulator role the API Gateway permissions. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
+The whole-event run used `make local` from [TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695) and the released simulator v0.2.0. In the other simulator rows a small test relay let the browser open the address. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
 
 **It has not yet run on real AWS or against a real kintone.** For a real kintone, only tests against a stand-in built from the official [OpenAPI description](https://github.com/kintone/openapi-spec) have passed. Pass the check below before you rely on it.
+
+## Hold an event on the simulator
+
+This needs no AWS account. One computer covers everything from creating the event to scoring and teardown. It needs a TenkaCloud that includes [TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695). Run it in the `TenkaCloud` folder.
+
+```bash
+make install
+make local
+```
+
+1. Open the organizer screen, `http://127.0.0.1:5174`, and enter the Organizer key printed in the terminal.
+2. Open **Cloud connections** and press **Add connection**. Account `000000000000` is already filled in. Then press **Verify**.
+3. Create an event, search for `kintone`, select the problem, deploy it and start the event.
+4. Open the participant screen, `http://127.0.0.1:5175`, enter a team key, and press **Open environment** near the bottom of the problem page.
+
+Until this problem is on the catalog's `main`, create `kintone.json` with this content and start with `make local CATALOG_SOURCES=kintone.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "url": "https://github.com/susumutomita/TenkaCloudChallenge.git",
+      "ref": "claude/gallant-cannon-jnoh5e"
+    }
+  ]
+}
+```
+
+Only practice mode works there. The simulator's Python has no TLS, so it cannot reach a real kintone. Only a browser on the same computer can open the screens.
 
 ## Try only this problem on AWS
 
