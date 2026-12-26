@@ -3,19 +3,16 @@ Description: >
   TenkaCloud Challenge (wp2shell-friday-night-patch). The AWS incident-response half
   of a training pair with wp2shell-local-lab (the safe local rehearsal). It is 17:30
   on a Friday; monitoring reports suspicious REST API traffic against your
-  production WordPress-like site, and the business requires the site to stay
-  online through the response.
+  production WordPress-like site, and the site must stay online.
 
   This is a from-scratch simulator, not real WordPress: one Lambda (Python) serves
   a small mock REST surface behind a REGIONAL API Gateway, fronted by a WAFv2
-  WebACL whose one custom rule currently only COUNTS (detect/log) the exact
-  attack pattern found in the evidence. The same Lambda's underlying batch-routing
-  and query-construction logic is genuinely fixable (both root causes, exactly
-  like wp2shell-local-lab), and a "grade" invocation replays the live attack /
-  legitimate traffic to decide each flag -- never a submitted string taken at
-  face value. All fixes are settings changes (ssm:PutParameter + wafv2:UpdateWebACL
-  on resources this template already created) -- nothing is created or destroyed
-  by the player, so delete-stack removes everything cleanly.
+  WebACL whose one custom rule currently only COUNTS the attack pattern found in
+  the evidence. The routing and query logic of the same Lambda is genuinely
+  fixable, and a "grade" invocation replays live attack and legitimate traffic to
+  decide each flag. All fixes are settings changes (ssm:PutParameter and
+  wafv2:UpdateWebACL) on resources of this template; the player creates and
+  destroys nothing, so delete-stack removes everything cleanly.
 
 Parameters:
   NamePrefix:
@@ -339,7 +336,8 @@ Resources:
               qs = event.get("queryStringParameters") or {}
               headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
 
-              if method == "GET" and path == "/wp-json/":
+              # {proxy+} may arrive without the trailing "/" of the request path.
+              if method == "GET" and path.rstrip("/") == "/wp-json":
                   return reply(200, {"name": "Example Co", "namespaces": ["wp/v2", "batch/v1", "wp2shell-lab/v1"]})
               if method == "GET" and path == "/wp-json/wp/v2/posts":
                   return reply(200, {"posts": POSTS})
