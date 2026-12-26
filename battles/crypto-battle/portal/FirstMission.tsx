@@ -12,18 +12,22 @@ export default function FirstMission({ locale, onLearn, onDone }: { locale: "ja"
   const [right, setRight] = useState("");
   const [result, setResult] = useState<boolean | null>(null);
   return <>
-    <p><strong>{ja ? "練習専用：時間制限・得点・減点なし。何度でもやり直せます。" : "Practice only: no deadline, points or penalties. Unlimited retries."}</strong></p>
+    <p><strong>{ja ? "練習：時間制限なし・得点は変わりません。" : "Practice: no deadline and no score changes."}</strong></p>
     <EncryptedCargo locale={locale} inputs={[{ r: 2, y: 4 }, { r: 3, y: 5 }]} prime={7} left={left} right={right}
       onLeft={value => { setLeft(value); setResult(null); }} onRight={value => { setRight(value); setResult(null); }} />
     <button type="button" className="tc-help-control tc-first-submit" disabled={!left.trim() || !right.trim()} onClick={() => setResult(checkFirstMission(left, right))}>
       {ja ? "2つの答えを確認する（練習）" : "Check both answers (practice)"}
     </button>
-    <div role="status">{result === false && <p>{ja ? "まだ一致していません。左どうし・右どうしを足し、7以上なら7を引きます。減点はありません。" : "Not quite. Add each column separately, then subtract 7 if the total is at least 7. No penalty."}</p>}
-      {result === true && <><h3>{ja ? "配送完了！中身を開けずに、合計の暗号文を作れました。" : "Delivered! You combined the ciphertexts without opening them."}</h3>
-        <p>{ja ? "これは中身の合計ではなく、合計を隠した数の組です。競技でも同じ手順で計算しますが、締切と減点があります。" : "This pair keeps the sum of the numbers inside hidden. Competition uses the same operation, with deadlines and penalties."}</p>
-        <button type="button" className="tc-help-control" onClick={onLearn}>{ja ? "なぜ開けずに計算できる？図で見る" : "How did that work? View the diagrams"}</button>{" "}
-        <button type="button" className="tc-help-control" onClick={onDone}>{ja ? "体験を終えてお題へ戻る" : "Finish practice and return to Orders"}</button>
-      </>}
+    <div role="status">{result === false && <p>{ja ? "まだ一致していません。左と右を分けて計算し、入力欄の上の式を確かめてください。減点はありません。" : "Not quite. Keep the left and right calculations separate and check the equations above the inputs. No penalty."}</p>}
+      {result === true && <div className="tc-first-receipt">
+        <h3>{ja ? "配送完了！" : "Delivered!"}</h3>
+        <div className="tc-first-receipt-pair"><strong><span aria-hidden="true">🔒</span> {ja ? "合計を隠した荷物" : "Sealed total"}</strong><span>{BigInt(left.trim()).toString()}</span><span>{BigInt(right.trim()).toString()}</span></div>
+        <p>{ja ? "二つの荷物を一つにまとめました。中身の合計は見えないままです。" : "You combined two packages into one without revealing the total inside."}</p>
+      </div>}
     </div>
+    {result === true && <div className="tc-help-contents">
+      <button type="button" className="tc-help-control" onClick={onLearn}>{ja ? "なぜ開けずに計算できる？図で見る" : "How did that work? View the diagrams"}</button>
+      <button type="button" className="tc-help-control" onClick={onDone}>{ja ? "体験を終える" : "Finish practice"}</button>
+    </div>}
   </>;
 }

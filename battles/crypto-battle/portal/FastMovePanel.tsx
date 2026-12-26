@@ -1,3 +1,4 @@
+import type { BattleHelpControls } from "./BattleHelp.tsx";
 import EncryptedCargo from "./EncryptedCargo.tsx";
 import HintContent from "./HintContent.tsx";
 import { ScoreItemOrder, ScoreItemInventory } from "./ScoreSteal.tsx";
@@ -235,7 +236,7 @@ export const FAST_MOVE_COPY = {
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
-      "Nothing is running yet. The match begins once every team says it is ready — Orders start arriving then, and the clock starts with them. A match set up ahead of time costs you nothing while it waits.",
+      "Solve incoming puzzles to earn points. When every team is ready, the first puzzles arrive and the timer starts.",
     waitingNote: (minutes: number) => `Once started, the match runs ${minutes} minutes.`,
     ready: "I'M READY",
     readyDone: "READY — waiting for the others",
@@ -394,7 +395,7 @@ export const FAST_MOVE_COPY = {
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
-      "まだ何も動いていません。全チームが準備完了になった時点で始まり、そこから ORDER が届き、時計も動きはじめます。先に用意しておいた試合が、待っているあいだに減点されることはありません。",
+      "届くお題を解いて得点を競います。全チームが準備完了になると、お題が届き、試合の時計が動きます。",
     waitingNote: (minutes: number) => `始めると ${minutes} 分の試合になります。`,
     ready: "準備完了",
     readyDone: "準備完了 — 相手を待っています",
@@ -1104,7 +1105,7 @@ export function EndedView({ locale, reason }: { readonly locale: Locale; readonl
   );
 }
 
-export default function FastMovePanel(props: PortalSlotProps) {
+export default function FastMovePanel(props: PortalSlotProps & { readonly onboarding?: BattleHelpControls }) {
   const locale: Locale = props.locale === "ja" ? "ja" : "en";
   const copy = FAST_MOVE_COPY[locale];
   const client = props.coordinationClient;
@@ -1281,11 +1282,12 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const runOrder = (task: () => Promise<PortalCoordinationOutcome>, success: (next: CryptoBattleProjection | undefined) => FeedbackDraft | null) =>
     run(task, success, selectedOrder);
 
-  if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
+  const offlinePractice = props.onboarding && <div className="tc-help-entry">{props.onboarding.first}{props.onboarding.help}</div>;
+  if (!client) return <>{offlinePractice}<p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p></>;
   // Before the waiting room: a team that never readied must not keep a READY button after the event ends.
   const closed = closedReason(projection, eventOver);
-  if (closed) return <EndedView locale={locale} reason={closed} />;
-  if (!projection) return <section className="tc-move-shell"><style>{CSS}</style><div role="status">{polled.status === null ? (locale === "ja" ? "最初の更新を待っています" : "Waiting for the first match update") : copy.unavailable}</div></section>;
+  if (closed) return <><EndedView locale={locale} reason={closed} />{offlinePractice}</>;
+  if (!projection) return <section className="tc-move-shell"><style>{CSS}</style><div role="status">{polled.status === null ? (locale === "ja" ? "最初の更新を待っています" : "Waiting for the first match update") : copy.unavailable}</div>{offlinePractice}</section>;
   {/*
     [Issue #677] Two dead ends used to look identical: a match that had not
     started and a match that was over both rendered the words MATCH ENDED
@@ -1309,6 +1311,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
             START stays, because a team that never arrives would otherwise hold
             the room forever. It is the second button and it says what it does.
           */}
+          <div className="tc-help-entry">
           <button
             type="button"
             className="tc-start-button"
@@ -1318,6 +1321,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
               (next) => readyFeedback(next, locale),
             )}
           >{submitting ? copy.starting : projection.ready.me ? copy.readyDone : copy.ready}</button>
+          {props.onboarding?.first}
+          </div>
           <p className="tc-gate-note">
             {copy.readyCount(projection.ready.count, projection.ready.total)}
             {" · "}
@@ -1335,6 +1340,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
             >{copy.startAnyway}</button>
           ) : null}
           {feedback ? <p className="tc-gate-note">{feedback.body}</p> : null}
+          {props.onboarding?.help}
         </div>
       </section>
     );
@@ -1856,6 +1862,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
 
       </div>
       </div>
+      {props.onboarding?.help}
       <MatchRecords projection={projection} locale={locale} />
     </section>
   );

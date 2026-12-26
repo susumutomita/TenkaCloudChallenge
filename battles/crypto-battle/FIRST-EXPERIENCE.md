@@ -6,9 +6,9 @@ No cryptography, programming or AWS prerequisite. Bring paper, a pen and a brows
 
 ## 体験 / Try it
 
-問題画面の **「まず1問体験」** を押します。左どうし・右どうしを足して2欄に入力し、正解なら配送完了です。練習には時間制限・得点・減点がなく、再挑戦できます。開始済みの本戦の時計は練習中も進むので、開始前に試してください。
+試合の待機画面で **「まず1問体験」** を押します。本戦中は「遊び方と練習」からも開けます。左どうし・右どうしを足して2欄に入力し、正解なら配送完了です。練習には時間制限・得点・減点がなく、再挑戦できます。開始済みの本戦の時計は練習中も進むので、開始前に試してください。
 
-Choose **Try your first mission** on the problem page. Add each column separately and submit both remainders. Practice has no deadline, score or penalty, with unlimited retries. An ongoing competition keeps running in the background; practice before it starts.
+Choose **Try your first mission** in the waiting room, or open **Help and practice** during a match. Add each column separately and submit both remainders. Practice has no deadline, score or penalty, with unlimited retries. An ongoing competition keeps running in the background; practice before it starts.
 
 イベントへの招待がない場合は [ローカルプレビュー](dev/README.md)を使えます。Bun が必要です。自分の端末専用で、認証や公式得点の保存はありません。公開サービスではありません。
 
@@ -21,7 +21,7 @@ Without an invitation, follow the [local preview](dev/README.md). It requires Bu
 ## 次の一歩 / Next steps
 
 1. 完了画面から「なぜ開けずに計算できる？図で見る」へ。中身の合計と、その合計を隠した暗号文を比べます。
-2. 「一桁の穴埋めで練習」で別の仕組みへ。本戦では締切と減点があります。
+2. 「遊び方と練習」から「一桁の穴埋めで練習」を開くと、別の仕組みも試せます。本戦では締切と減点があります。
 3. [問題集](../../README.md)で次の問題を探す。
 4. 参加日程や会場は招待元の運営者に確認してください。ここに募集中イベントの一覧はありません。
 

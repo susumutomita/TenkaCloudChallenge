@@ -26,10 +26,8 @@ export * from "./StatusPanelCore.tsx";
 
 export default function StatusPanel(props: PortalSlotProps) {
   return (
-    <>
-      <BattleHelp key={`${props.team.eventId}:${props.jobId}:${props.team.teamId}`} {...props} />
-      <BattleSurface {...props} />
-
-    </>
+    <BattleHelp key={`${props.team.eventId}:${props.jobId}:${props.team.teamId}`} {...props}>
+      {(onboarding) => <BattleSurface {...props} onboarding={onboarding} />}
+    </BattleHelp>
   );
 }
