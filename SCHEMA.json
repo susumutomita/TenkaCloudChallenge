@@ -1687,7 +1687,7 @@
         "plugin": {
           "type": "string",
           "pattern": "^coordination/[A-Za-z0-9._-]+\\.ts$",
-          "description": "問題 dir からの相対 path で CoordinationPlugin module (.ts) を指す。 dashboard.slots の `portal/*.tsx` 規約と同形で、 `coordination/` サブディレクトリに置く。 default export が `CoordinationPlugin<State, Op, Projection>` (SDK の contract)。 dispatcher が S3 から動的 load する想定。"
+          "description": "問題 dir からの相対 path で、plugin のソース (.ts) を指す。 default export が `CoordinationPlugin<State, Op, Projection>`。 本体が実行するのは、`make build` が隣に書く完成品 `coordination/plugin.js`。"
         },
         "name": {
           "type": "string",
@@ -1727,14 +1727,14 @@
     "dashboard": {
       "type": "object",
       "additionalProperties": false,
-      "description": "[ADR-012 Phase 5 future-facing] Battle 固有の portal UI plugin slot 宣言。 participant-portal の plugin loader が dashboard.slots の path を S3 から React.lazy で動的 load する予定。 Challenge 系は通常省略 (= generic flag form 流用)。 aiContext: Battle 問題で「自チームの状態を可視化する panel」を作る時に使う。 ファイル path は同一 problem dir 内 (portal/ サブディレクトリ規約)。",
+      "description": "Battle 固有の参加者画面の宣言。 参加者ポータルは、ここで宣言した部品を問題の画面に表示する。 本体が読むのはソースではなく、`make build` が隣に書く完成品 `portal/panels.js` (slot 名ごとに 1 つの export)。 Challenge 系は通常省略する。 aiContext: Battle 問題で「自チームの状態を可視化する panel」を作る時に使う。",
       "properties": {
         "slots": {
           "type": "object",
           "additionalProperties": {
             "type": "string",
             "pattern": "^portal/[A-Za-z0-9._-]+\\.tsx$",
-            "description": "問題 dir からの相対 path で portal component (.tsx) を指す。 plugin loader (= apps/participant-portal/src/plugins/loader.ts) の glob が `problems/<category>/<id>/portal/*.tsx` のみ discover するため、 `portal/<file>.tsx` 形式に限定する。"
+            "description": "問題 dir からの相対 path で、部品のソース (.tsx) を指す。 `portal/<file>.tsx` 形式に限定する。"
           },
           "propertyNames": {
             "enum": [
