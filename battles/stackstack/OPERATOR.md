@@ -96,12 +96,14 @@ The expected path (after `source /etc/tenkacloud-vibe/runtime.env`):
 
 ### How the red team fires
 
+Five disruptions fire by themselves at the minute in the table, counted from the start of the event. You can also fire them by hand from the organizer's page. `anonymous-spam` does not: it is a script that you run yourself.
+
 Five disruptions are real-fault `action` deliveries (ADR-031) with mandatory revert (ADR-029); `anonymous-spam` is an HTTP attack probe (`redteam/probes/anon-spam.sh`) with no server-side revert — a correctly authenticated board rejects it (401), so hardening is what neutralizes it. No effect-only penalties.
 
-| Default fire | id                      | Delivery                        | Revert |
+| Minute       | id                      | Delivery                        | Revert |
 | ------------ | ----------------------- | ------------------------------- | ------ |
 | 35 min       | `ai-wipes-database`     | SSM command runs wipe script    | 300 s  |
-| 45 min       | `anonymous-spam`        | HTTP probe posts marker spam    | none (auth repels it; delete `author=redteam-spam` posts) |
+| by hand (about 45 min) | `anonymous-spam` | HTTP probe posts marker spam    | none (auth repels it; delete `author=redteam-spam` posts) |
 | 50 min       | `auth-setting-removed`  | SSM command edits config        | 300 s  |
 | 55 min       | `site-defaced`          | SSM command defaces the board   | 300 s  |
 | 65 min       | `vibe-app-stopped`      | SSM command stops app service   | 180 s  |

@@ -187,6 +187,12 @@
       "name": "AI が DB を再 wipe",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 35,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 35
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -221,6 +227,12 @@
       "name": "認証設定が剥がされた",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 50,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 50
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -254,6 +266,12 @@
       "name": "vibe app service 停止",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 65,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 65
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -284,6 +302,12 @@
       "name": "サイトが改ざんされた",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 55,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 55
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -314,6 +338,12 @@
       "name": "サプライチェーン攻撃でバックドア混入",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 70,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 70
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
