@@ -7,9 +7,9 @@
   "visibility": "public",
   "difficulty": 4,
   "estimatedDuration": "90〜120 分",
-  "shortDescription": "動くけれど本番品質ではない掲示板を、用意済みの AWS リソースだけで安全にします。最初は app host で `vibe-status` を実行し、`AppUrlHint` を Portal に登録します。以後は画面が示す次の1項目を直します。",
-  "instructions": "> **この問題は実 AWS アカウントが必要です。** local play (`make local`) では起動しません。参加するには、TenkaCloud に自チームの AWS アカウントが登録されている必要があります。\n\n## はじめに\n\n天下クラウド株式会社 Platform Team、月初の朝会。前任の担当者が辞めた直後で、AI が自動生成した社内掲示板アプリが「公開待ち」のまま置かれています。動くことは動きます。ただし、中のデータは空、ログインの仕組みなし、アクセスが集中しても止める仕組みなし、誰が何をしたかの記録なし、データベースはお試し用のまま。\n\nCTO 曰く「ホスティングしただけじゃ公開できない。**すでに用意してある部品を使って**、今日中に本番品質まで持っていって」。この Battle で新しいトップレベル AWS リソースを作る必要はありません。必要な部品は Stack (AWS が一括で作った部品一式) が用意済みで、あなたの仕事は**設定でつなぎ直す**ことです。\n\n## 用意されている部品\n\n- **app host** — アプリ本体が動くサーバ (EC2) 1 台。\n- **ALB** — 外からのアクセスを最初に受け取り、サーバへ渡す入口。\n- **WAF** — 怪しいリクエストや来すぎたリクエストをふるいにかける関所。用意されているだけで、まだ入口につながっていません。\n- **S3 のバケット 2 つ** — ファイルを置いておく倉庫。片方には初期データの控えが、もう片方は記録の保管先として置いてあります。\n- **RDS PostgreSQL** — AWS が管理してくれる本格的なデータベース。まだ使われていません。いまアプリが使っているのは SQLite (ファイル 1 個で完結する、お試し向けの簡易データベース) です。\n\n## 最初の一手\n\n1. Stack Output (ポータルの「デプロイ出力 (詳細)」に出る、Stack が作った部品の一覧) の `SsmStartSessionCommand` を手元の端末に貼り付けて実行し、app host に入ります。SSH も秘密鍵も使いません — AWS が用意している SSM Session Manager という仕組みが、手元の端末をサーバの中のコマンド入力画面につなぎます。\n2. `sudo /opt/tenkacloud/vibe/deploy_app.sh` を実行し、続けて `vibe-status` を実行します。本番公開に必要な **6 つの gate (関門)** が「済 / 未」で一覧になり、未達なら何をすればよいか (目的) が出ます。コマンドそのものは出ません — そこは自分で組み立てます。\n3. Stack Output の `AppUrlHint` を、上の **Vibe app URL** 欄に登録します。**登録するまで 1 点も入りません。** デプロイが終わっただけでは採点は始まらず、あなたが URL を登録してはじめて採点係が動き出します。\n\n登録後は下の **「次の一手」** に、いま直す項目が 1 つだけ表示されます。変更するたびに `vibe-status` を再実行して確認してください。gate は自己申告ではなく実測です。\n\n## 得点の入り方\n\n登録が済むと、採点係が **1 分ごと**にアプリを叩き、そのとき 6 つの gate のうち何個を満たしているかを確認します。満たしている gate 1 個につき 1 分あたり +100 点 (6 個すべてで +600 点) で、gate はどれも同じ重み、取りかかる順番は自由です。6 つすべてを満たした状態に到達すると、1 回だけ大きなボーナスが入ります。アプリが応答しなかったサイクルは −100 点、応答に 5 秒以上かかったサイクルは −25 点です。\n\n## 途中で起きること\n\n長い勝負です。競技中、いったん満たした gate が外から壊されることがあります。壊れた状態のまま気づかないと、その間ずっと低い配点で走り続けます。一度直して終わりではなく、直した状態を保ち続けたチームが勝ちます。`vibe-status` を定期的に見る習慣をつけてください。\n\n## ゴール\n\n6 個の gate をすべて OK にし、改ざん・バックドア・スパムのない状態を最後まで保つこと。新しいトップレベル AWS リソースは作らず、Stack が用意したものを使います。\n",
-  "description": "## 概要\n\n天下クラウド社 Platform Team として、 AI Builder が量産した 1 つの vibe-coded 掲示板アプリを **ホスティングから本番品質まで** 持ち上げる Battle。 速く作る競争ではなく、 既存リソースの設定変更とデータ操作だけで安全に公開できる状態へ持っていく Platform 運用力の競争。\n\n## 初期状態\n\nCloudFormation stack は ALB / EC2 app host / WAF WebACL / S3 backup bucket / S3 audit bucket / RDS PostgreSQL をすべて作成する。 参加者が Lambda / ECS / App Runner / API Gateway / CloudFront 等を新規作成する必要はない。 ただしアプリ本体はまだ起動しておらず、 ローカルビルドが host の `~/vibe-app` に置かれているだけ。 まず `/opt/tenkacloud/vibe/deploy_app.sh` でデプロイして稼働させる。\n\nDeploy 直後は `RegisteredUrl` Output が空なので加点は始まらない。 `AppUrlHint` を Participant Portal の endpoint override に登録して初めて score engine が `/meta` と `/score` を probe する。\n\n## Production gates\n\nアプリは `/posture` で実状態を返す。 自己申告 toggle ではなく、 app が実際の DB・認証ロジック・WAF association・S3 audit write・RDS 接続を検査する。\n\n| posture key | 初期状態 | hardened state |\n|-------------|----------|----------------|\n| `db_present` | SQLite は空 | S3 backup dump から既存 DB に復元 |\n| `auth_enabled` | anonymous POST 可 | app auth flag + non-default token で anonymous POST を拒否 |\n| `rate_limited` | ALB に WAF 未紐付け | 既存 WAF WebACL を既存 ALB に associate |\n| `audit_on` | audit write なし | app が既存 S3 audit bucket に audit event を実書き込み |\n| `on_rds` | SQLite | 既存 RDS PostgreSQL へデータ移行し app 接続先を切替 |\n| `ssh_closed` | tcp/22 が 0.0.0.0/0 に公開 | 前任の SRE が残した public SSH ルールを発見して revoke |\n\n`/meta` はこの posture から `posture-0`〜`posture-5` / `production` を算出する。 各 gate が harden されるたびに 1 分ごとの加点が上がり、 全 gate が true になると production bonus が入る。\n\n## 競技フロー\n\napp host に入ったら、 まず `vibe-status` を実行すると 6 つの production gate の現状 (済 / 未) と、 未達 gate の目的・関連リソースが表示される (具体的なコマンドは出さない ── 自分で組み立てる。 詰まったらポータルのヒントに減点付きで用意してある)。 各操作のあとに `vibe-status` を再実行して進める。 用意された 1 ボタンの解法スクリプトは無く、 実際の aws / sqlite / psql / config 操作で gate を満たす。\n\n1. SSM で app host に入り `/opt/tenkacloud/vibe/deploy_app.sh` で `~/vibe-app` のローカルビルドをデプロイ (サービス起動)。 `AppUrlHint` を portal override に登録して採点開始。 以降の操作は `. /etc/tenkacloud-vibe/runtime.env` で $BACKUP_BUCKET / $WAF_WEB_ACL_ARN / $ALB_ARN / $DB_ENDPOINT / $APP_SG_ID などを読み込んでから行う。\n2. S3 backup の seed dump を app DB に復元する (`aws s3 cp` + `sqlite3`、 復元後にサービス再起動)。\n3. app config (`/etc/tenkacloud-vibe/config.json`) で `auth_required=true` と既定値でない `auth_token` を設定して再起動し、 anonymous submit が 401 になることを確認。\n4. 既存 WAF WebACL を既存 ALB に `aws wafv2 associate-web-acl` で紐付ける (新規 WAF は作らない)。\n5. config で `audit_s3=true` にして再起動し、 app が監査イベントを S3 audit bucket に書くようにする。\n6. SQLite の投稿を既存 RDS PostgreSQL に移行し (変換ツール `tools/export_sqlite_to_postgres.py` + `psql`)、 config の `database` を `rds` に切替えて再起動。\n7. app host の Security Group を点検し、 前任の SRE が残した public SSH (tcp/22 from 0.0.0.0/0) ルールを `aws ec2 revoke-security-group-ingress` で閉じる。 接続は SSM Session Manager 経由なので、 閉じても作業は continue できる。\n\n## レッドチーム\n\n運営は reversible な障害だけを fire する。 さらに、 正しく構成すれば防げる HTTP 攻撃も飛んでくる: auth を有効化済みなら匿名スパム (anonymous-spam) は 401 で弾かれ、 board_clean を維持＝加点が止まらない (堅牢さが報われる)。 auth 未設定だと board_clean が false になり production から転落するので、 auth 有効化＋スパム削除で復旧する。 どれも stack-owned EC2 上のデータや設定を変更し、 metadata の `action.revert` で自動復旧を宣言する。 参加者は再診断して同じ手順で再修復する。\n\n- `ai-wipes-database`: SQLite / RDS の投稿を空にする。 revert は backup から再復元。\n- `auth-setting-removed`: app config の auth flag を一時的に false に戻す。 revert は直前 config を戻す。\n- `vibe-app-stopped`: app service を停止する。 revert は service start。\n- `site-defaced`: 掲示板を改ざんする (おもちゃ化)。 posture の site_intact が false になり production から転落。 revert は改ざんマーカー除去。\n- `supply-chain-backdoor`: サプライチェーン経由でバックドアを仕込む。 posture の no_backdoor が false になり production から転落。 revert はバックドア成果物除去。\n\n## クリーンアップ\n\n参加者の解法は既存リソースの設定変更とデータ操作だけなので、 競技後は `aws cloudformation delete-stack` だけで ALB / EC2 / WAF / S3 / RDS / IAM が削除される。 追加の cleanup pass は不要。",
+  "shortDescription": "AI が作った社内掲示板が、もう AWS で動いています。ただし、投稿は空、だれでも書き込める、記録も残らない。用意済みの部品を設定でつなぎ、足りない 6 つを直してください。1 つ直すごとに 1 分あたり +100 点が入ります。",
+  "instructions": "## あなたの仕事\n\nAI が作った社内掲示板が、もう AWS で動いています。まだ公開できません。足りないものが 6 つあります。\n\n必要な部品は全部そろっています。設定でつないで、6 つとも直してください。新しい AWS のリソースは作りません。\n\n## 1. 採点を始める\n\nページの上の「採点を始める」を押します。最初は 0 点です。1 つ直すと、1 分ごとに点が入り始めます。\n\n| その 1 分の状態 | 得点 |\n| --- | --- |\n| 直した項目 1 つにつき | +100 点 |\n| 6 つ全部が直っている | +600 点。初めて達したときは、さらに +30,000 点 |\n| 掲示板が応答しない | -100 点 |\n| 応答に 5 秒より長くかかる | -25 点 |\n\n競技の後半は、直した項目が 2 つ以下だと点が半分になります。\n\n掲示板は「Endpoint 登録」の URL で見られます。\n\n## 2. サーバーの中に入る\n\n1. 「アクセス先 URL」の `CloudShellConsoleUrl` を開きます。ブラウザーの中でコマンドを打てる、CloudShell という AWS の画面が出ます。\n2. 「デプロイ出力 (詳細)」の `SsmStartSessionCommand` にあるコマンドをコピーし、CloudShell に貼り付けて Enter を押します。\n3. 行の先頭が `sh-5.2$` のように変わったら、サーバーの中です。`vibe-status` と打ちます。\n\n6 つの項目が並びます。`[x]` は直っている印です。`[ ]` の項目には、何が必要かが英語で出ます。\n\n## 3. 1 つずつ直す\n\n順番は自由です。\n\n| 項目 | いまの状態 | 直し方 |\n| --- | --- | --- |\n| データベース (`db_present`) | 投稿が空 | S3 (ファイルの倉庫) にある控えを入れる |\n| ログイン必須化 (`auth_enabled`) | だれでも書き込める | アプリの設定で、合言葉を必須にする |\n| アクセス制限 (`rate_limited`) | 来すぎたアクセスを止められない | 用意済みの WAF (関所) を、ALB (入口) につなぐ |\n| 監査ログ (`audit_on`) | だれが何をしたか残らない | アプリの設定で、記録を S3 に残す |\n| マネージド DB (`on_rds`) | お試し用の SQLite を使っている | 用意済みの PostgreSQL (RDS) へ投稿を移し、つなぎ先を変える |\n| SSH を閉じる (`ssh_closed`) | 使っていない入口 (22 番) が開いている | セキュリティグループ (サーバーの壁) の許可を消す |\n\n直すたびに `vibe-status` で確かめます。申告ではなく、実際の状態を測っています。\n\nSSH を閉じる操作だけは、サーバーの中ではなく CloudShell で行います。サーバーには、自分の壁を変える権限がありません。\n\n## 途中で起きること\n\n直したものが、外から壊されることがあります。気づくまで低い点のまま進みます。`vibe-status` とこのページをときどき見てください。最後まで保ったチームが勝ちます。",
+  "description": "AI が作った掲示板アプリを、用意済みの AWS の部品だけで公開できる状態にする Battle です。\n\nテンプレートは、ALB、EC2、WAF、S3 のバケット 2 つ、RDS PostgreSQL を作ります。アプリは起動した状態で始まります。参加者が新しい AWS のリソースを作る場面はありません。\n\n採点係は 1 分ごとに、アプリが測った 6 つの項目 (`db_present`、`auth_enabled`、`rate_limited`、`audit_on`、`on_rds`、`ssh_closed`) を読みます。1 つにつき +100 点です。チームが「採点を始める」を押すまでは何も採点しません。\n\n障害は 6 種類です。`anonymous-spam` は匿名の投稿で、ログインを必須にしたチームには効きません。残りの 5 つはサーバーの中の状態を変え、決まった時間のあとに元へ戻します。\n\n30 分後に、直した項目が 2 つ以下のチームの点が半分になります。75 分後からは、6 つそろっていないチームの応答が遅くなり、減点されます。時刻は参加者に見せません。\n\n終わったら環境を撤去してください。ALB と RDS は、動いている時間だけ料金がかかります。",
   "tags": [
     "platform-engineering",
     "ai-native",
@@ -25,9 +25,9 @@
     }
   ],
   "learningGoals": [
-    "ローカルで動く AI 製アプリを本物のクラウドにデプロイし、 新規トップレベルリソース作成なしで本番化する判断と順序付けを体験する",
-    "URL 登録ゲート、 backup restore、 WAF association、 audit write、 RDS PostgreSQL migration、 public SSH 閉鎖を実状態チェックで検証する",
-    "revert 付き disruption 下で再診断・再修復する incident response のリズムを訓練する"
+    "動いているだけのアプリを、公開できる状態にするまでに何が足りないかを見分ける",
+    "用意済みの AWS の部品 (S3、WAF、RDS、セキュリティグループ) を、設定でつなぐ",
+    "直した状態を保ち、壊されたら気づいて戻す"
   ],
   "cfnTemplate": "template.yaml",
   "cfnParameters": {
@@ -36,26 +36,26 @@
   "i18n": {
     "en": {
       "name": "StackStack — Vibe to Production",
-      "shortDescription": "Take a working but unsafe message board to production using only the AWS resources already provided. Start by running `vibe-status` on the app host and registering `AppUrlHint` in the Portal; after that, the screen shows one next task at a time.",
-      "instructions": "> **This problem needs a real AWS account.** It does not start under local play (`make local`). To take part, your team's AWS account must be registered with TenkaCloud.\n\n## Where you are\n\nMonday standup, TenkaCloud Inc. Platform Team. The previous engineer has just left, and an AI-generated internal message-board app sits there \"waiting for launch\". It runs. But its data is empty, there is no way to log in, nothing throttles a burst of traffic, nothing records who did what, and the database is still the toy one.\n\nThe CTO: \"Hosting it is not launching it. **Use the parts we already provisioned** and get it to production quality today.\" You create no new top-level AWS resources in this Battle. The parts are already provisioned by the Stack (the set of AWS resources created for you in one go); your job is to **wire them up through settings**.\n\n## The parts you have\n\n- **app host** — the one server (EC2) the app runs on.\n- **ALB** — the front door that receives outside traffic first and hands it to the server.\n- **WAF** — a checkpoint that filters suspicious or excessive requests. It exists, but is not yet attached to the front door.\n- **Two S3 buckets** — storage for files. One holds a copy of the seed data; the other is where records are meant to be kept.\n- **RDS PostgreSQL** — a full database managed by AWS. Not in use yet. The app currently uses SQLite (a single-file database meant for trying things out).\n\n## Your first move\n\n1. Take `SsmStartSessionCommand` from the Stack Output (the list of what the Stack created, shown in the portal's deployment output details), paste it into your terminal, and run it to enter the app host. No SSH and no private key: SSM Session Manager, a facility AWS provides, connects your terminal to a command prompt inside the server.\n2. Run `sudo /opt/tenkacloud/vibe/deploy_app.sh`, then run `vibe-status`. It lists the **six gates** production requires, each marked done or not, and for each unmet gate what it needs (the purpose). It does not print the commands — you assemble those yourself.\n3. Register the Stack Output `AppUrlHint` in the **Vibe app URL** field above. **Nothing scores until you do.** A finished deployment does not start grading; the grader starts only when you register the URL.\n\nAfter registration, **Next step** below shows one item to fix. Run `vibe-status` again after every change. Gates are measured, not self-reported.\n\n## How points come in\n\nOnce registered, the grader probes the app **every minute** and counts how many of the six gates are met at that moment. Each met gate is worth +100 points per minute (+600 with all six); every gate weighs the same, and you may take them in any order. Reaching all six earns a one-time large bonus. A cycle in which the app does not respond costs −100 points, and a response slower than 5 seconds costs −25.\n\n## What happens along the way\n\nThis is a long match. During the competition, a gate you already closed can be broken from outside. If you do not notice, you keep running at the lower rate the whole time. Fixing once is not the job; the team that keeps things fixed wins. Make a habit of checking `vibe-status`.\n\n## Goal\n\nMake all six gates OK and keep the board free of tampering, backdoors, and spam until the end. Use the resources already created by the Stack; do not create new top-level AWS resources.\n",
-      "description": "## Overview\n\nYou are the TenkaCloud Platform Team taking one AI-generated message-board app from **hosted** to **production-ready**. The contest is not about creating more infrastructure. It is about using existing, governed resources safely: restore data, enforce auth, associate WAF, turn on audit, and migrate to RDS PostgreSQL.\n\n## Initial state\n\nThe CloudFormation stack creates the ALB, EC2 app host, WAF WebACL, S3 backup bucket, S3 audit bucket, and RDS PostgreSQL database. Competitors do not need to create Lambda, ECS, App Runner, API Gateway, CloudFront, or any other top-level resources.\n\nThe app is not running yet — deploy the local build in `~/vibe-app` with `deploy_app.sh` first. `RegisteredUrl` is intentionally empty; paste `AppUrlHint` into the Participant Portal endpoint override before scoring starts. Once on the app host, run `vibe-status` at any time: it prints each of the 6 production gates (done / not) and, for each unmet gate, its objective and related resources — it does not print the exact commands (you assemble them yourself; the penalty-gated hints have them if you get stuck). Re-run it after each action.\n\n## Production gates\n\nThe app exposes `/posture`. The values are measured from real state: DB contents, app auth behavior, WAF association, S3 audit writes, and RDS connectivity.\n\n- `db_present`: restore the stack-owned S3 backup dump into the existing DB.\n- `auth_enabled`: enable app auth with a non-default token so anonymous submit is rejected.\n- `rate_limited`: associate the existing WAF WebACL with the existing ALB.\n- `audit_on`: write audit events to the existing S3 audit bucket.\n- `on_rds`: migrate SQLite data to the existing RDS PostgreSQL database and switch the app connection.\n- `ssh_closed`: discover the leftover public SSH rule (tcp/22 from 0.0.0.0/0) on the app host SG and revoke it. Access is SSM-only, so closing it breaks nothing.\n\n`/meta` maps the measured posture to `posture-0` through `posture-5` or `production`; scoring increases as gates become true.\n\n## Red team\n\nSome attacks are repelled by correct configuration: with auth enabled, the anonymous-spam HTTP probe is rejected (401) and `board_clean` holds, so a hardened team keeps scoring -- robustness is rewarded. Without auth, spam lands, `board_clean` goes false, and the team drops out of production until auth is enabled and the spam is deleted.\n\nOperators can also fire reversible disruptions: wipe the DB, strip the auth flag, stop the app service, deface the board, or plant a supply-chain backdoor. Each action carries a required revert in metadata, so `delete-stack` cleanup and game recovery stay bounded.",
+      "shortDescription": "A message board written by an AI already runs on AWS. But it is empty, anyone can post, and nothing is recorded. Connect the parts that are already there and fix the six things that are missing. Each one adds +100 points per minute.",
+      "instructions": "## Your job\n\nA message board written by an AI already runs on AWS. It cannot go live yet: six things are missing.\n\nEvery part you need is there. Connect the parts through settings and fix all six. You create no new AWS resources.\n\n## 1. Start scoring\n\nPress \"Start scoring\" at the top of this page. You begin with 0 points. Once you fix the first thing, points come in every minute.\n\n| That minute | Points |\n| --- | --- |\n| Each thing that is fixed | +100 |\n| All six are fixed | +600, and +30,000 more the first time |\n| The board does not answer | -100 |\n| The answer takes longer than 5 seconds | -25 |\n\nLater in the round, points are halved while only one or two things are fixed.\n\nYou can see the board at the URL under \"Endpoint registration\".\n\n## 2. Get into the server\n\n1. Open `CloudShellConsoleUrl` under \"Access URLs\". This is CloudShell, a page of AWS where you type commands in your browser.\n2. Copy the command `SsmStartSessionCommand` from \"Deployment outputs (details)\", paste it into CloudShell and press Enter.\n3. When the line starts with something like `sh-5.2$`, you are inside the server. Type `vibe-status`.\n\nIt lists the six things. `[x]` means fixed. Below each `[ ]` it says what is needed.\n\n## 3. Fix one thing at a time\n\nThe order is up to you.\n\n| Item | Now | How to fix it |\n| --- | --- | --- |\n| Database (`db_present`) | There are no posts | Load the copy that is kept in S3, the storage for files |\n| Sign-in required (`auth_enabled`) | Anyone can post | Require a secret word in the app's settings |\n| Rate limiting (`rate_limited`) | Nothing stops too many requests | Connect the WAF (a checkpoint) that exists to the ALB (the front door) |\n| Audit logging (`audit_on`) | Nobody knows who did what | Keep the records in S3, through the app's settings |\n| Managed database (`on_rds`) | It uses SQLite, made for trying things out | Move the posts to the PostgreSQL (RDS) that exists, and connect the app to it |\n| SSH closed (`ssh_closed`) | An unused entrance (port 22) is open | Remove the rule from the security group, the wall around the server |\n\nRun `vibe-status` after every change. It measures the real state.\n\nClose SSH from CloudShell, not from inside the server. The server may not change its own wall.\n\n## What happens along the way\n\nSomething you fixed can be broken from outside. Until you notice, you earn less. Look at `vibe-status` and this page from time to time. The team that keeps everything fixed until the end wins.",
+      "description": "A Battle about making a message board written by an AI ready to go live, using only AWS parts that already exist.\n\nThe template creates an ALB, an EC2 server, a WAF, two S3 buckets and an RDS PostgreSQL database. The app is running from the start. Participants never create new AWS resources.\n\nEvery minute the scorer reads six items that the app measures (`db_present`, `auth_enabled`, `rate_limited`, `audit_on`, `on_rds`, `ssh_closed`). Each is worth +100. Nothing is scored before the team presses \"Start scoring\".\n\nThere are six disruptions. `anonymous-spam` posts without a sign-in and fails against teams that require one. The other five change the state of the server and undo it after a fixed time.\n\nAfter 30 minutes, teams with two fixed items or fewer earn half. After 75 minutes, the app of a team without all six answers slowly and loses points. Participants do not see these times.\n\nRemove the environment afterwards. The ALB and RDS cost money while they run.",
       "learningGoals": [
-        "Practice taking an AI-generated app to production without creating unmanaged top-level resources",
-        "Verify URL registration, backup restore, WAF association, audit writes, RDS PostgreSQL migration, and public SSH closure through real posture checks",
-        "Practice incident response against reversible disruptions"
+        "Tell what an app that merely runs still lacks before it can go live",
+        "Connect existing AWS parts (S3, WAF, RDS, security groups) through settings",
+        "Keep things fixed, and notice and repair what breaks"
       ],
       "hints": [
         {
           "id": "hint-1",
-          "content": "The app is not running yet. SSM into the app host with Session Manager, deploy the local build with `/opt/tenkacloud/vibe/deploy_app.sh`, and register the Stack Output `AppUrlHint` in the `app` endpoint override to start polling of `/meta` and `/score`. As soon as you connect, run `vibe-status`: it shows the current state of the 6 production gates (done / not) and, for each unmet gate, its purpose and related resources ($BACKUP_BUCKET / $WAF_WEB_ACL_ARN / $DB_ENDPOINT, etc.) (it does not print the exact commands ── you assemble them yourself. If you get stuck, hint-2 / hint-3 provide them with a point penalty). Re-run `vibe-status` after each action to make progress."
+          "content": "The `need:` lines of `vibe-status` name the part to use next and the tool for it (`aws`, `sqlite3`, `psql`). Run `. /etc/tenkacloud-vibe/runtime.env` first, and you can use names like `$BACKUP_BUCKET` and `$CONFIG_FILE` in your commands. After you change the settings, `sudo systemctl restart tenkacloud-vibe` applies them. `db_present` and `auth_enabled` are the shortest to begin with."
         },
         {
           "id": "hint-2",
-          "content": "Concrete commands (run in the app host's SSM session; first run `. /etc/tenkacloud-vibe/runtime.env`). DB restore: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql /tmp/ && sqlite3 $SQLITE_DB < /tmp/seed-sqlite.sql && sudo systemctl restart tenkacloud-vibe`. Auth: in `$CONFIG_FILE`, set `auth_required` to true and change `auth_token` to something other than `change-me`, then restart (e.g. `tmp=$(mktemp); jq '.auth_required=true|.auth_token=\"my-secret-42\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`). Audit: likewise rewrite with `jq '.audit_s3=true' $CONFIG_FILE` and restart. Verify the real state with `curl -s localhost/posture | jq` (gates are measured, not self-reported)."
+          "content": "Concrete commands (run in the app host's SSM session; first run `. /etc/tenkacloud-vibe/runtime.env`). DB restore: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql ~/seed.sql && sqlite3 $SQLITE_DB < ~/seed.sql && sudo systemctl restart tenkacloud-vibe`. Auth: in `$CONFIG_FILE`, set `auth_required` to true and change `auth_token` to something other than `change-me`, then restart (e.g. `tmp=$(mktemp); jq '.auth_required=true|.auth_token=\"my-secret-42\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`). Audit: likewise rewrite with `jq '.audit_s3=true' $CONFIG_FILE` and restart. Verify the real state with `curl -s localhost/posture | jq` (gates are measured, not self-reported)."
         },
         {
           "id": "hint-3",
-          "content": "Concrete commands for the remaining 3 gates (do not create new resources). WAF: `aws wafv2 associate-web-acl --web-acl-arn $WAF_WEB_ACL_ARN --resource-arn $ALB_ARN --region $AWS_REGION` (associate the existing WebACL with the existing ALB). RDS migration: `python3 /opt/tenkacloud/vibe/tools/export_sqlite_to_postgres.py > /tmp/m.sql && PGPASSWORD=$DB_PASSWORD psql -h $DB_ENDPOINT -U $DB_USER -d $DB_NAME -f /tmp/m.sql`, then `tmp=$(mktemp); jq '.database=\"rds\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`. SSH closure: `aws ec2 revoke-security-group-ingress --group-id $APP_SG_ID --protocol tcp --port 22 --cidr 0.0.0.0/0 --region $AWS_REGION`."
+          "content": "Concrete commands for the remaining three (do not create new resources). Run WAF and RDS inside the server, and SSH in CloudShell. WAF: `aws wafv2 associate-web-acl --web-acl-arn $WAF_WEB_ACL_ARN --resource-arn $ALB_ARN --region $AWS_REGION` (associate the existing WebACL with the existing ALB). RDS migration: `python3 /opt/tenkacloud/vibe/tools/export_sqlite_to_postgres.py > /tmp/m.sql && PGPASSWORD=$DB_PASSWORD psql -h $DB_ENDPOINT -U $DB_USER -d $DB_NAME -f /tmp/m.sql`, then `tmp=$(mktemp); jq '.database=\"rds\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`. SSH closure: `aws ec2 revoke-security-group-ingress --group-id <sg-...> --protocol tcp --port 22 --cidr 0.0.0.0/0 --region $AWS_REGION`. For `<sg-...>` use the ID in the `ssh_closed` line of `vibe-status`."
         }
       ]
     }
@@ -68,8 +68,7 @@
         "key": "RegisteredUrl"
       },
       "overridable": true,
-      "label": "Vibe app",
-      "description": "Deploy 後は空。 Stack Output の AppUrlHint を貼ると score engine が /meta + /score を probe し始める。"
+      "label": "掲示板 (StackStack)"
     }
   ],
   "scoring": {
@@ -130,17 +129,17 @@
     "hints": [
       {
         "id": "hint-1",
-        "content": "アプリはまだ起動していません。 SSM Session Manager で app host に入り `/opt/tenkacloud/vibe/deploy_app.sh` でローカルビルドをデプロイし、 Stack Output の `AppUrlHint` を `app` endpoint override に登録すると `/meta` と `/score` の polling が始まります。 入った直後に `vibe-status` を実行すると、 6 つの production gate の現状 (済 / 未) と、 未達 gate の目的・関連リソース ($BACKUP_BUCKET / $WAF_WEB_ACL_ARN / $DB_ENDPOINT 等) が表示されます (具体的なコマンドは出ません ── 自分で組み立てます。 詰まったら hint-2 / hint-3 に減点付きで用意してあります)。 各操作のあとに `vibe-status` を再実行して進めてください。",
+        "content": "`vibe-status` の `need:` の行に、次に使う部品の名前と、そのための道具 (`aws`、`sqlite3`、`psql`) が出ています。先に `. /etc/tenkacloud-vibe/runtime.env` を実行すると、`$BACKUP_BUCKET` や `$CONFIG_FILE` のような名前を、そのままコマンドで使えます。設定ファイルを変えたら `sudo systemctl restart tenkacloud-vibe` で反映します。最初は `db_present` か `auth_enabled` が短く済みます。",
         "penalty": 0
       },
       {
         "id": "hint-2",
-        "content": "具体コマンド (app host の SSM セッションで実行。 先に `. /etc/tenkacloud-vibe/runtime.env`)。 DB 復元: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql /tmp/ && sqlite3 $SQLITE_DB < /tmp/seed-sqlite.sql && sudo systemctl restart tenkacloud-vibe`。 認証: `$CONFIG_FILE` の `auth_required` を true、 `auth_token` を `change-me` 以外に変えて再起動 (例 `tmp=$(mktemp); jq '.auth_required=true|.auth_token=\"my-secret-42\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`)。 監査: 同様に `jq '.audit_s3=true' $CONFIG_FILE` に書き換えて再起動。 `curl -s localhost/posture | jq` で実状態を確認 (gate は自己申告ではなく実測)。",
+        "content": "具体コマンド (app host の SSM セッションで実行。 先に `. /etc/tenkacloud-vibe/runtime.env`)。 DB 復元: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql ~/seed.sql && sqlite3 $SQLITE_DB < ~/seed.sql && sudo systemctl restart tenkacloud-vibe`。 認証: `$CONFIG_FILE` の `auth_required` を true、 `auth_token` を `change-me` 以外に変えて再起動 (例 `tmp=$(mktemp); jq '.auth_required=true|.auth_token=\"my-secret-42\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`)。 監査: 同様に `jq '.audit_s3=true' $CONFIG_FILE` に書き換えて再起動。 `curl -s localhost/posture | jq` で実状態を確認 (gate は自己申告ではなく実測)。",
         "penalty": 100
       },
       {
         "id": "hint-3",
-        "content": "残り 3 gate の具体コマンド (新規リソースは作らない)。 WAF: `aws wafv2 associate-web-acl --web-acl-arn $WAF_WEB_ACL_ARN --resource-arn $ALB_ARN --region $AWS_REGION` (既存 WebACL を既存 ALB に紐付け)。 RDS 移行: `python3 /opt/tenkacloud/vibe/tools/export_sqlite_to_postgres.py > /tmp/m.sql && PGPASSWORD=$DB_PASSWORD psql -h $DB_ENDPOINT -U $DB_USER -d $DB_NAME -f /tmp/m.sql`、 続けて `tmp=$(mktemp); jq '.database=\"rds\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`。 SSH 閉鎖: `aws ec2 revoke-security-group-ingress --group-id $APP_SG_ID --protocol tcp --port 22 --cidr 0.0.0.0/0 --region $AWS_REGION`。",
+        "content": "残り 3 つの具体コマンド (新規リソースは作らない)。 WAF と RDS はサーバーの中で、 SSH は CloudShell で実行。 WAF: `aws wafv2 associate-web-acl --web-acl-arn $WAF_WEB_ACL_ARN --resource-arn $ALB_ARN --region $AWS_REGION` (既存 WebACL を既存 ALB に紐付け)。 RDS 移行: `python3 /opt/tenkacloud/vibe/tools/export_sqlite_to_postgres.py > /tmp/m.sql && PGPASSWORD=$DB_PASSWORD psql -h $DB_ENDPOINT -U $DB_USER -d $DB_NAME -f /tmp/m.sql`、 続けて `tmp=$(mktemp); jq '.database=\"rds\"' $CONFIG_FILE > \"$tmp\" && sudo mv \"$tmp\" $CONFIG_FILE && sudo systemctl restart tenkacloud-vibe`。 SSH 閉鎖: `aws ec2 revoke-security-group-ingress --group-id <sg-...> --protocol tcp --port 22 --cidr 0.0.0.0/0 --region $AWS_REGION`。 `<sg-...>` には `vibe-status` の `ssh_closed` の行に出る ID を入れる。",
         "penalty": 200
       }
     ]
@@ -188,6 +187,12 @@
       "name": "AI が DB を再 wipe",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 35,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 35
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -222,6 +227,12 @@
       "name": "認証設定が剥がされた",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 50,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 50
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -255,6 +266,12 @@
       "name": "vibe app service 停止",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 65,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 65
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -285,6 +302,12 @@
       "name": "サイトが改ざんされた",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 55,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 55
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],
@@ -315,6 +338,12 @@
       "name": "サプライチェーン攻撃でバックドア混入",
       "eventDetailType": "StackStackDisruptionFired",
       "defaultAfterMinutes": 70,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 70
+        }
+      ],
       "operatorEditable": [
         "afterMinutes"
       ],

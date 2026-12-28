@@ -2,7 +2,7 @@
 
 > Operator-facing. Reading this as a player spoils the disruption schedule. **Not for unauthorized use against systems you do not own.**
 
-StackStack's pressure comes from reversible operational drift against a single stack-owned app host. Most disruptions are fired from the admin console: the platform executor AssumeRoles into the team account and runs the `action` declared in `../metadata.json` through SSM Run Command. One disruption (`anonymous-spam`) is instead an operator-run **HTTP attack probe** (`redteam/probes/anon-spam.sh`) — it is repelled by the `auth_enabled` gate, so a hardened team is immune and keeps scoring (robustness is rewarded). No participant-created resources to discover.
+StackStack's pressure comes from reversible operational drift against a single stack-owned app host. Five disruptions fire by themselves at their minute after the start of the event, or by hand from the admin console: the platform executor AssumeRoles into the team account and runs the `action` declared in `../metadata.json` through SSM Run Command. One disruption (`anonymous-spam`) is instead an operator-run **HTTP attack probe** (`redteam/probes/anon-spam.sh`) — it is repelled by the `auth_enabled` gate, so a hardened team is immune and keeps scoring (robustness is rewarded). No participant-created resources to discover.
 
 ## Catalog
 
@@ -31,7 +31,7 @@ aws ssm start-session --target <InstanceId>
 vibe-status                      # shows which gate regressed + the objective
 # then run the matching real operation, e.g. DB restore:
 source /etc/tenkacloud-vibe/runtime.env
-aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql /tmp/ && sqlite3 $SQLITE_DB < /tmp/seed-sqlite.sql
+aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql ~/seed.sql && sqlite3 $SQLITE_DB < ~/seed.sql
 sudo systemctl restart tenkacloud-vibe
 ```
 
@@ -42,7 +42,7 @@ The exact command depends on which posture key regressed. Brief participants to 
 `smoke-test-attacks.sh` replays all five action/revert pairs against a throwaway team stack through `aws ssm send-command` (and separately exercises the `anonymous-spam` HTTP probe), then checks the app-visible result:
 
 ```bash
-INSTANCE_ID=<InstanceId output> BASE_URL=<AppUrlHint output> bash redteam/smoke-test-attacks.sh
+INSTANCE_ID=<InstanceId output> BASE_URL=<RegisteredUrlHint output> bash redteam/smoke-test-attacks.sh
 ```
 
 Requires operator-side credentials that can `ssm:SendCommand` against the team account instance.
