@@ -100,29 +100,3 @@ export function RpsResult({ projection, locale }: { readonly projection: CryptoB
     {records.map(a => a.kind === "rps-open" && <span key={a.id} style={{ marginLeft: 12 }}>{projection.teams[a.teamId]?.teamName ?? a.teamId}：{names[locale][a.hand - 1]} (r={a.randomness})</span>)}
   </div>;
 }
-
-/** Translate known judge errors; an unfamiliar rejection remains visible. */
-export function rpsRejection(error: string, locale: Locale): string {
-  if (locale !== "ja") return error;
-  const messages: Record<string, string> = {
-    "Hint penalty changed. Refresh and check the displayed penalty before opening.": "ヒントの減点が変わりました。更新後の減点を確認してから開いてください。",
-    "that is not this team's key": "暗号鍵が一致しません。同じ位置の数字で引き算を確かめてください。減点はありません。",
-    "RPS prediction requires a running match.": "予測は試合の開始後、終了前に送ってください。",
-    "Choose another team for the prediction.": "自分以外のチームを予測の対象にしてください。",
-    "The predicted hand must be 1, 2 or 3.": "予測した手をグー・チョキ・パーから選んでください。",
-    "Predict after the target seals a number and before they open it.": "相手が数字を封じたあとに予測してください。この対戦は受付を終了した可能性があります。",
-    "Predict after the target seals a number and before both hands become public.": "相手が数字を封じてから、両者の手が公開される前まで予測できます。公開済みか期限切れの対戦は受付終了です。",
-    "Your prediction for this duel was already submitted; it cannot be replaced.": "この対戦の予測は受け付け済みです。変更はできません。",
-    "Two public openings from different duels must show the same hiding number.": "異なる2回の公開記録で、相手の隠す数が同じという証拠が必要です。",
-    "No shared HUNT attempts remain for this target generation.": "この相手・世代へのHUNTの試行回数は残っていません。かけらのHUNTと共通です。",
-    "Choose your open rock-paper-scissors Order.": "自分の未回答のじゃんけんのお題を選んでください。",
-    "This duel has ended.": "この対戦は終了しています。ほかのお題を選んでください。",
-    "Your sealed number was already submitted; it cannot be replaced.": "数字はすでに封じてあります。提出後の数字は変更できません。",
-    "The sealed number must be a power of 4 after division by 23 (1–22). Check your calculation.": "封じる数字が計算の範囲に合いません。表の 2 つの値を掛け、23 で割った余りを確かめてください。",
-    "Submit your sealed number before giving the judge your opening.": "先に①で数字を封じてから、手と隠す数を審判へ渡してください。",
-    "Wait until both sealed numbers have been submitted.": "両者の数字がそろうまで待ってください。待つ間はほかのお題を進められます。",
-    "Your opening was already accepted; it cannot be replaced.": "手はすでに審判へ預けてあります。開封した手と r が受理された後は、その開封内容を変更できません。",
-    "The hand and hiding number do not reproduce your sealed number. Check your notes; no points were deducted.": "手と隠す数から計算した値が、先に封じた数字と一致しません。紙に控えた手と隠す数を確認してください。減点はありません。",
-  };
-  return messages[error] ?? error;
-}

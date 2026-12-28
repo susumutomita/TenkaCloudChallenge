@@ -32,11 +32,27 @@ test("ECDSA signatures satisfy public verification on the order-seven curve",()=
   const x=add(mul(task.hash*w%7,[0,1]),mul(r!*w%7,mul(task.d,[0,1])));expect(x?.[0]).toBe(r);
  }
 });
+const BASE={kind:"standard" as const,taskKind:"reveal-share" as const,privacyConstraint:"none" as const,requestedShareIndices:[1]};
+const topics=(seed:string,from:number,to:number)=>Array.from({length:to-from},(_,i)=>curriculumPlan(seed,from+i,BASE)).map(p=>p.rung??p.taskKind);
+const ADVANCED=["anamorphic-rejection","ec-add","ecdsa-sign","io-equivalence","snark-constraints","stark-trace"];
+test("a match opens with one shift cipher, then one free choice between LEAK and PROVE",()=>{
+ for(const seed of ["a","b","c"]){
+  const [first,second]=[curriculumPlan(seed,0,BASE),curriculumPlan(seed,1,BASE)];
+  expect([first.taskKind,first.rung,first.privacyConstraint]).toEqual(["caesar-shift","caesar","none"]);
+  expect([second.taskKind,second.privacyConstraint,second.requestedShareIndices.length]).toEqual(["reveal-share","none",1]);
+ }
+});
+test("two warm-up rounds hold back the advanced topics and never repeat a topic within a round",()=>{
+ for(const seed of ["a","b","c","d","e","f"]){
+  const first=topics(seed,2,8),second=topics(seed,8,18);
+  expect([new Set(first).size,new Set(second).size]).toEqual([6,10]);
+  expect([...first,...second].filter(topic=>ADVANCED.includes(topic))).toEqual([]);
+ }
+});
 test("shuffled curriculum covers each topic without waiting for endgame",()=>{
- const base={kind:"standard" as const,taskKind:"reveal-share" as const,privacyConstraint:"none" as const,requestedShareIndices:[1]};
- const row=(seed:string)=>Array.from({length:16},(_,i)=>curriculumPlan(seed,i+2,base)).map(p=>p.rung??p.taskKind);
+ const row=(seed:string)=>topics(seed,18,34);
  expect(new Set(row("a")).size).toBe(16);expect(row("a")).toEqual(row("a"));expect(row("a")).not.toEqual(row("b"));
- expect(row("a")).toContain("rsa-decrypt");expect(row("a")).toContain("ecdsa-sign");
+ expect(row("a")).toEqual(expect.arrayContaining([...ADVANCED,"rsa-decrypt"]));
 });
 test("configured deadlines persist and reject invalid operator inputs",()=>{
  expect(pacingConfig({...MATCH_PACING,answerSeconds:240}).contractTtlMs).toBe(240000);
@@ -48,7 +64,7 @@ test("configured deadlines persist and reject invalid operator inputs",()=>{
 test("new worksheets submit through real scoring without publishing hunt materials",()=>{
  let state=applyOp(initialState({eventId:"evo",teamIds:["a","b"],matchSecret:"evo-test"},{...STREAMING_ORDER_CONFIG,maxOpenOrdersPerTeam:undefined,orderArrivalJitterMs:0}),"a",{kind:"start"});
  const seen=new Set<string>();
- for(let t=0;t<900000;t+=30000){
+ for(let t=0;t<1_800_000;t+=30000){
   state=tick(state,t);
   const view=projectForTeam(state,"a");
   for(const c of view.myContracts){
@@ -85,7 +101,7 @@ test("issued five-symbol Caesar tasks still grade their persisted operands",()=>
 
 test("evolution mistakes charge the displayed penalty, permit retry, and deadlines reject late answers",()=>{
  let state=applyOp(initialState({eventId:"penalty",teamIds:["a","b"],matchSecret:"penalty"},{...STREAMING_ORDER_CONFIG,maxOpenOrdersPerTeam:undefined,orderArrivalJitterMs:0}),"a",{kind:"start"});
- for(let t=0;t<900000;t+=30000){
+ for(let t=0;t<1_800_000;t+=30000){
   state=tick(state,t);
   const c=state.contracts.find(c=>c.teamId==="a"&&c.status==="open"&&(c.task.kind==="enigma-encrypt"||c.task.kind==="rsa-decrypt"||c.task.kind==="ecdsa-sign"));
   if(!c||(c.task.kind!=="enigma-encrypt"&&c.task.kind!=="rsa-decrypt"&&c.task.kind!=="ecdsa-sign"))continue;
@@ -109,13 +125,13 @@ test("each shuffled Vigenere bag advances the public key position independently 
  const base={kind:"standard" as const,taskKind:"reveal-share" as const,privacyConstraint:"none" as const,requestedShareIndices:[1],keyPosition:2};
  for(const seed of ["a","b","c"]){
   const positions=Array.from({length:48},(_,i)=>curriculumPlan(seed,i+2,base)).filter(p=>p.rung==="vigenere").map(p=>p.keyPosition);
-  expect(positions).toEqual([0,1,2]);
+  expect(positions).toEqual([0,1,2,0]);
  }
 });
 
 for(const kind of ["enigma-encrypt","rsa-decrypt","ecdsa-sign"] as const)test(`${kind}: endgame projection allows arming Lightning and doubles exactly one answer`,()=>{
  let state=applyOp(initialState({eventId:"light-evo",teamIds:["a","b"],matchSecret:"light-evo"},{...STREAMING_ORDER_CONFIG,maxOpenOrdersPerTeam:undefined,orderArrivalJitterMs:0,phaseBoundaries:{buildToPressureMs:1000,pressureToEndgameMs:2000}}),"a",{kind:"start"});
- for(let t=30000;t<900000;t+=30000){
+ for(let t=30000;t<1_800_000;t+=30000){
   state=tick(state,t);
   const c=projectForTeam(state,"a").myContracts.find(c=>c.status==="open"&&c.task.kind===kind);
   if(!c||(c.task.kind!=="enigma-encrypt"&&c.task.kind!=="rsa-decrypt"&&c.task.kind!=="ecdsa-sign"))continue;

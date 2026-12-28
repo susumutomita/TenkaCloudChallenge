@@ -7,7 +7,8 @@ import { decodeLedger, encodeLedger } from "./ledger-codec.ts";
 import { applyOp, DEFAULT_CONFIG, initialState, projectForTeam, tick, validateOp } from "./reducer.ts";
 import { pairTeams } from "./rps.ts";
 import { scoreReasons } from "./score-reasons.ts";
-import RpsDuel, { POWER_FOURS, POWER_NINES, rpsRejection } from "../../portal/RpsDuel.tsx";
+import RpsDuel, { POWER_FOURS, POWER_NINES } from "../../portal/RpsDuel.tsx";
+import { rejectionMessage } from "../../portal/rejection.ts";
 import type { Contract, CryptoBattleOp, CryptoBattleState } from "./types.ts";
 
 function running(ids = ["a", "b"], batch = 6): CryptoBattleState {
@@ -174,10 +175,10 @@ test("an opening error names the correction in Japanese and preserves unfamiliar
   const s=seal(seal(running(),"a",1,1),"b",2,2);
   const result=validateOp(s,"a",{kind:"rps-open",contractId:duel(s,"a").id,hand:2,randomness:1});
   if(result.ok) throw new Error("wrong opening accepted");
-  expect(rpsRejection(result.error,"ja")).toContain("紙に控えた手と隠す数を確認");
-  expect(rpsRejection(result.error,"ja")).toContain("減点はありません");
-  expect(rpsRejection(result.error,"en")).toBe(result.error);
-  expect(rpsRejection("unexpected server rejection","ja")).toBe("unexpected server rejection");
+  expect(rejectionMessage(result.error,"ja")).toContain("紙に控えた手と隠す数を確認");
+  expect(rejectionMessage(result.error,"ja")).toContain("減点はありません");
+  expect(rejectionMessage(result.error,"en")).toBe(result.error);
+  expect(rejectionMessage("unexpected server rejection","ja")).toBe("unexpected server rejection");
 });
 
 test("no Order deadline extends beyond the match; unfinished final duels expire once", () => {

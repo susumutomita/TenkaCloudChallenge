@@ -213,11 +213,12 @@ describe("coordination/crypto-battle.ts plugin wiring (Issue #486 PR3)", () => {
 
   it("drives a full 2-team match through dispatchOp/runTick (the SDK's own validate->apply / tick composition): tick -> leak -> prove -> hunt", () => {
     let state = startedThroughPlugin(CTX);
-    state = runTick(plugin, state, 0);
+    // The second Order is the share Order that takes LEAK or PROVE.
+    state = runTick(plugin, state, 40_000);
 
-    // -- LEAK: blue completes its first open contract by revealing a share.
-    const blueContract = state.contracts.find((c) => c.teamId === "blue" && c.status === "open");
-    if (!blueContract) throw new Error("test setup: expected an open contract for blue after tick(0)");
+    // -- LEAK: blue completes its share contract by revealing a share.
+    const blueContract = state.contracts.find((c) => c.teamId === "blue" && c.status === "open" && c.task.kind === "reveal-share");
+    if (!blueContract) throw new Error("test setup: expected an open share contract for blue after tick(40_000)");
     const leakOp: CryptoBattleOp = { kind: "leak", contractId: blueContract.id };
     state = expectDispatched(dispatchOp(plugin, state, "blue", leakOp));
     const blueAfterLeak = state.teams.blue;
@@ -241,7 +242,7 @@ describe("coordination/crypto-battle.ts plugin wiring (Issue #486 PR3)", () => {
     const redContract = state.contracts.find(
       (c) => c.teamId === "red" && c.status === "open" && c.allowedMethods.includes("prove"),
     );
-    if (!redContract) throw new Error("test setup: expected an open contract for red after tick(0)");
+    if (!redContract) throw new Error("test setup: expected an open contract for red after tick(40_000)");
     const witness = plugin.projectForTeam(state, "red").myContracts.find(c => c.id === redContract.id)?.schnorr;
     if (!witness) throw new Error("expected Schnorr witness");
     state = expectDispatched(dispatchOp(plugin, state, "red", {kind: "schnorr-commit", contractId: redContract.id, y:witness.y, a: 8}));

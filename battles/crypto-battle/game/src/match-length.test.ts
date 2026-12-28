@@ -107,11 +107,11 @@ describe("the platform's match length", () => {
     }
     for (let at = 3 * MIN + 5_000; at < 4 * MIN; at += 5_000) state = tick(state, at, { matchDurationMs: 4 * MIN });
     state = tick(state, 4 * MIN - 1, { matchDurationMs: 4 * MIN });
-    expect([view(state), state.matchDurationRejection, state.teams.alpha!.score]).toEqual([["endgame", 1], undefined, 15]);
+    expect([view(state), state.matchDurationRejection, state.teams.alpha!.score]).toEqual([["endgame", 1], undefined, 70]);
     expect(state.endgameLightning).toEqual({ status: "awarded", cards: { bravo: { status: "available" } } });
-    expect(openOrders(state).map((c) => [c.id, c.expiresAtMs])).toEqual([["alpha-c3", 240_000], ["alpha-c7", 240_000], ["bravo-c7", 240_000]]);
+    expect(openOrders(state).map((c) => [c.id, c.expiresAtMs])).toEqual([["alpha-c5", 240_000], ["alpha-c7", 240_000], ["bravo-c7", 240_000]]);
     state = tick(state, 4 * MIN, { matchDurationMs: 4 * MIN });
-    expect([view(state), openOrders(state), state.teams.alpha!.score]).toEqual([["ended", 0], [], 0]);
+    expect([view(state), openOrders(state), state.teams.alpha!.score]).toEqual([["ended", 0], [], 40]);
     expect(state.endgameLightning).toEqual({ status: "awarded", cards: { bravo: { status: "unused-expired" } } });
     expect(buildReplay(state).filter((e) => e.kind === "phase-change").map((e) => [e.atMs, e.detail])).toEqual([
       [100_000, { phase: "pressure" }],
@@ -180,11 +180,11 @@ describe("the platform's match length", () => {
       state = tick(state, at, { matchDurationMs: 90 * MIN });
       if (at % (2 * MIN) === 0) state = leakAll(state, "alpha");
     }
-    expect([openOrders(state).map((c) => c.id), state.teams.alpha!.score]).toEqual([["alpha-c13", "bravo-c13", "bravo-c14", "bravo-c16"], 45]);
+    expect([openOrders(state).map((c) => c.id), state.teams.alpha!.score]).toEqual([["bravo-c13", "alpha-c14", "bravo-c14", "alpha-c15", "bravo-c16"], 55]);
     state = tick(state, 8 * MIN, { matchDurationMs: 5 * MIN });
     expect(view(state)).toEqual(["ended", 0]);
     expect(openOrders(state)).toEqual([]);
-    expect(state.teams.alpha!.score).toBe(30);
+    expect(state.teams.alpha!.score).toBe(25);
     expect(validateOp(state, "alpha", { kind: "rotate" })).toEqual({ ok: false, error: "match has ended" });
   });
 
