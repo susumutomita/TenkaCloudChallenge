@@ -69,19 +69,18 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 | Delete with the same deployment code | Stacks, functions and APIs were gone and the address answered 404 |
 | Run a whole event on TenkaCloud's organizer and participant screens, against the simulator: create, deploy, start, solve, submit, tear down | Both teams were ready in about 10 seconds. A team's own code scored +100, another team's code cost 5 points, and one team could not open the other's page. No resource of the problem was left |
 | Create and destroy with Terraform 1.14 (`aws_cloudformation_stack`, AWS provider 6.75) | It worked after creation; nothing was left after destruction |
-| The steps under "Try only this problem on AWS", against the simulator | Deploy, solve, delete and deploy again worked. The simulator has no change sets, so the deploy command alone was replaced with a stack creation |
+| The former steps of "Try only this problem on AWS", with TenkaCloud before its move to Rust, against the simulator | Deploy, solve, delete and deploy again worked. The simulator has no change sets, so the deploy command alone was replaced with a stack creation |
 | Read the login from a SecureString in the simulator | With a field missing, the page stops and says why. It does not turn into practice mode |
 
-The whole-event run used `make local` from [TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695) and the released simulator v0.2.0. In the other simulator rows a small test relay let the browser open the address. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
+The whole-event run used `make local` of TenkaCloud before its move to Rust ([TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695)) and the released simulator v0.2.0. On the Rust version, [TenkaCloud #3760](https://github.com/susumutomita/TenkaCloud/pull/3760) with simulator v0.3.7, one team was taken through creating, deploying, solving and submitting. Teardown and the separation of two teams were not checked there. In the other simulator rows a small test relay let the browser open the address. The cloud builds of both screens list the problem without any change. The Terraform check needs a simulator that supports `GetTemplate`.
 
 **It has not yet run on real AWS or against a real kintone.** For a real kintone, only tests against a stand-in built from the official [OpenAPI description](https://github.com/kintone/openapi-spec) have passed. Pass the check below before you rely on it.
 
 ## Hold an event on the simulator
 
-This needs no AWS account. One computer covers everything from creating the event to scoring and teardown. It needs a TenkaCloud that includes [TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695). Run it in the `TenkaCloud` folder.
+This needs no AWS account. One computer is enough. It needs a TenkaCloud that includes [TenkaCloud #3760](https://github.com/susumutomita/TenkaCloud/pull/3760), and [what its build needs](https://github.com/susumutomita/TenkaCloud/blob/main/docs/local-host.md), such as Rust. Run it in the `TenkaCloud` folder. The first build takes several minutes.
 
 ```bash
-make install
 make local
 ```
 
@@ -108,15 +107,18 @@ Only practice mode works there. The simulator's Python has no TLS, so it cannot 
 
 ## Try only this problem on AWS
 
-Before you hold an event, you can deploy a single stack and play it. This does not check submission and scoring. Run it in the `TenkaCloud` folder, with `jq` and AWS CLI version 2 signed in to the target account. The login must be allowed to create CloudFormation stacks, Lambda functions, API Gateway APIs and IAM roles.
+Before you hold an event, you can deploy a single stack and play it. This does not check submission and scoring. Run it in the `TenkaCloud` folder, with AWS CLI version 2 signed in to the target account. The login must be allowed to create CloudFormation stacks, Lambda functions, API Gateway APIs and IAM roles.
 
 ```bash
-make catalog-download catalog-prepare
+make local-build
+eval "$(aws configure export-credentials --format env)"
 AWS_REGION=ap-northeast-1 make deploy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
 WAIT_FOR_DELETE=true AWS_REGION=ap-northeast-1 make destroy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
 ```
 
-Open the `PlayUrl` that the second line prints. It works if the code that appears when all three smile equals the `SmileCode` printed next to it. The third line deletes the stack. Version 1 of the CLI does not read `AWS_REGION`; set `AWS_DEFAULT_REGION` as well.
+The first line takes `CATALOG_SOURCES=kintone.json` as above. The second loads the temporary key of your sign-in into this terminal. Check that the account number printed first is the one you mean to use.
+
+Open the `PlayUrl` that the third line prints. It works if the code that appears when all three smile equals the `SmileCode` printed next to it. The fourth line deletes the stack. These steps have not yet been run with the Rust version of TenkaCloud.
 
 ## Run it on a real kintone
 

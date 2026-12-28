@@ -22,14 +22,14 @@
 
 ## 前日まで
 
-TenkaCloud はクラウドで開催します。会場の PC に入れるものは、ブラウザだけです。クラウドへの配置（`make deploy`）には、[TenkaCloud #3695](https://github.com/susumutomita/TenkaCloud/pull/3695) を含む TenkaCloud が要ります。それより前の版は、AWS に触る前に止まります。この問題がカタログの `main` に入る前は、[README の `kintone.json`](README.ja.md#シミュレーターで大会を開く)を作り、`make deploy CATALOG_SOURCES=kintone.json` で配置します。
+TenkaCloud はクラウドで開催します。会場の PC に入れるものは、ブラウザだけです。クラウドへの配置（`make deploy`）に要るものと手順は、[TenkaCloud の配備ガイド](https://github.com/susumutomita/TenkaCloud/blob/main/DEPLOYMENT_GUIDE.md)にあります。Rust 版の TenkaCloud では、この問題のクラウド開催をまだ試していません。この問題がカタログの `main` に入る前は、[README の `kintone.json`](README.ja.md#シミュレーターで大会を開く)を作り、`make deploy CATALOG_SOURCES=kintone.json` で配置します。
 
 1. TenkaCloud の開催者画面で、競技者アカウントの登録と検証（Verify）が済んでいることを確かめます。
 2. **新規 Event 作成**。問題は `kintone` で検索します。チーム数は、点数まで体験してもらう人数ぶん。作成直後の画面で **すべてのキーをコピー** します。
 3. **今すぐ Deploy** → 全チームの配置が終わるのを待つ → 「スケジュール」→ **即座に開始** → **終了時刻を決めない** → **開始**。
 4. **会場で使う PC とブラウザで、最後まで1回通します。** 参加者画面にチームのキーで入り、問題のページの下のほうにある「アクセス先 URL」から **PlayUrl** を開き、クリアして、合言葉を提出するところまで。
 
-クラウドの代わりに、会場の PC 1台だけで開くこともできます。[シミュレーターで大会を開く](README.ja.md#シミュレーターで大会を開く)の手順です。動くのは練習モードだけで、参加者画面を開けるのもその PC だけです。起動にはネットが要るので、会場に入る前に起動して、1回通しておきます。
+クラウドの代わりに、会場の PC 1台だけで開くこともできます。[シミュレーターで大会を開く](README.ja.md#シミュレーターで大会を開く)の手順です。動くのは練習モードだけで、参加者画面を開けるのもその PC だけです。初めての起動にはネットとビルドの時間が要るので、会場に入る前に起動して、1回通しておきます。
 
 本物の kintone を使うときは、配置の前に [README の手順](README.ja.md#本物の-kintone-で動かす)で接続情報を入れ、点検を済ませます。
 
