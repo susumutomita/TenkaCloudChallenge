@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -130,21 +130,63 @@ async function verifyRules(app, env) {
   }
 }
 
-test("reference Worker respects memo visibility, ownership and literal search on D1", async (t) => {
+async function verifyBindings(app, env) {
+  if (Object.keys(env).join(",") !== "DB" || !env.DB) throw new Error("Expected only the D1 binding");
+  // A documentation address avoids DNS. Only an explicit policy refusal counts.
+  try {
+    await fetch("http://192.0.2.1/");
+  } catch (error) {
+    if (String(error).includes("is not allowed")) return;
+    throw error;
+  }
+  throw new Error("Outbound request was permitted");
+}
+
+async function writeData(app, { DB }) {
+  await DB.prepare("CREATE TABLE records(id INTEGER PRIMARY KEY, body TEXT)").run();
+  await DB.prepare("INSERT INTO records VALUES (1, ?)").bind("saved").run();
+  try {
+    await DB.batch([
+      DB.prepare("UPDATE records SET body = 'temporary' WHERE id = 1"),
+      DB.prepare("INSERT INTO records VALUES (1, 'duplicate')"),
+    ]);
+  } catch (error) {
+    if (String(error).includes("UNIQUE constraint failed")) return;
+    throw error;
+  }
+  throw new Error("Expected duplicate primary key to reject the entire batch");
+}
+
+async function readData(app, { DB }) {
+  const row = await DB.prepare("SELECT body FROM records WHERE id = 1").first();
+  if (row?.body !== "saved") throw new Error("Expected the last committed value after restart");
+}
+
+test("local reference Worker", async (t) => {
   if (process.platform !== "linux" || !["x64", "arm64"].includes(process.arch)) {
     return t.skip("The pinned runtime targets Linux x64 and arm64");
   }
   const cwd = await mkdtemp(join(tmpdir(), "memo-test-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const binary = await install(cwd);
+  await mkdir(join(cwd, "rows"));
   await writeFile(join(cwd, "test.capnp"), testConfig);
   await writeFile(join(cwd, "index.js"), reference);
-  await writeFile(join(cwd, "test.js"), `
-    import app from "./index.js";
-    ${verifyRules}
-    export default { test(controller, env) { return verifyRules(app, env); } };
-  `);
-  execFileSync(binary, ["test", "--experimental", "test.capnp"], {
-    cwd, env: {}, timeout: 15000, stdio: ["ignore", "inherit", "inherit"],
+
+  async function run(check) {
+    await writeFile(join(cwd, "test.js"), `
+      import app from "./index.js";
+      export default { test(controller, env) { return (${check})(app, env); } };
+    `);
+    execFileSync(binary, ["test", "--experimental", "test.capnp"], {
+      cwd, env: {}, timeout: 15000, killSignal: "SIGKILL", stdio: ["ignore", "inherit", "inherit"],
+    });
+  }
+
+  await t.test("only D1 is bound and outbound fetch is denied", () => run(verifyBindings));
+  await t.test("memo visibility, ownership and literal search", () => run(verifyRules));
+  await t.test("D1 rolls back a failed batch and keeps committed data across processes", async () => {
+    await run(writeData);
+    await run(readData);
   });
 });

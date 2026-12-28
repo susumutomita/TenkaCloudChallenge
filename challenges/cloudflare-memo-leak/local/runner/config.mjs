@@ -17,7 +17,7 @@ const config :Workerd.Config = (
       durableObjectStorage = (localDisk = "rows"),
       bindings = [(name = "DATABASE", durableObjectNamespace = "D1Database")],
     )),
-    (name = "rows", disk = (path = ".", writable = true)),
+    (name = "rows", disk = (path = "rows", writable = true)),
     (name = "internet", network = (allow = [])),
   ],
 );

@@ -22,3 +22,8 @@ The test registers two people in D1 and checks owner access, edits, deletion,
 sharing, literal search and uniform replies for unavailable records.
 It opens no listening ports. No cloud region, billable resources or session limit apply.
 Test teardown removes the temporary directory and its D1 data.
+
+The test checks that the Worker receives only D1 and that policy explicitly denies outbound requests.
+It also opens the same D1 store in a fresh process to verify that a failed batch leaves the last committed value intact.
+The expected duplicate key error appears as `UNIQUE constraint failed` in the log.
+Docker network isolation and recovery after forced termination remain unverified.
