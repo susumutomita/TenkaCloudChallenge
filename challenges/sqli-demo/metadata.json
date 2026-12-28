@@ -8,9 +8,9 @@
   "difficulty": 2,
   "estimatedDuration": "30 分",
   "shortDescription": "社内スタッフ専用のログイン画面。 admin としてサインインできれば、 管理者だけが見られる合言葉が手に入る ── だが管理者のパスワードは誰も知らない。",
-  "instructions": "## 状況\n\nあなたは、 ある会社からセキュリティ診断を頼まれた。 対象は、 社員だけが使う社内スタッフ専用のログイン画面。 管理者 (admin) としてサインインできれば、 管理者だけが見られる合言葉 (`TC{...}` という形の文字列) が画面に表示される。 だが、 管理者の本当のパスワードは誰も知らない。\n\nこの画面は前任のエンジニアが急いで作ったもので、 入力の扱いがどこか雑だという噂がある。 正しいパスワードを知らないまま、 admin としてサインインする方法を見つけよう。\n\n## 最初の一手\n\nParticipant Portal (この文章が出ている画面) で 「起動」 を押すと、 あなた専用の実行環境が立ち上がる (コンテナ = あなた専用に用意される、 プログラムを動かす小さなコンピュータ。 画面の中で動くので、 何かをインストールする必要はない)。 しばらくすると 「アクセス先 URL」 の欄に Web という項目が現れるので、 そのリンクを開く。\n\n出てくるのは、 ユーザー名とパスワードを入力するだけの、 ごく普通のログイン画面。 まずは何か適当な値でサインインを試し、 失敗したときの表示を確かめておこう。 そこから、 入力欄に何を混ぜると画面の反応が変わるかを調べていくのが、 この問題でやることのすべてだ。\n\n## 提出するもの\n\nadmin としてサインインに成功すると、 画面に `TC{...}` の形の合言葉が表示される。 その文字列をそのまま、 この問題の 「Flag 提出」 欄に貼り付けて送信する。 間違った値を提出すると 1 回につき 5 点が引かれる (得点はマイナスになることがある)。 手がかりが欲しくなったら下のヒントを開こう。 ヒントにもそれぞれ点数のペナルティが付く。\n\n## ゴール\n\nadmin だけが見られる合言葉を手に入れ、 それを正しく提出できたら終わり。",
+  "instructions": "## はじめに\n\nある会社から、社員用のサインイン画面を調べてほしいと頼まれた。管理者 (`admin`) としてサインインできる人は、管理者用の合言葉を見られる。`TC{` で始まり `}` で終わる文字だ。\n\n管理者のパスワードは、あなたも依頼した人も知らない。それでも管理者として入れてしまうなら、この画面には穴がある。本当に入れるかどうかを確かめるのが、あなたの仕事だ。\n\nサインインのとき、画面の裏ではプログラムがデータベースに問い合わせている。データベースは、利用者の一覧などをしまっておく場所だ。問い合わせは、SQL という言葉の 1 つの文で書かれる。「利用者の一覧から、この名前で、このパスワードの人を探せ」という文だ。\n\n## 最初の一手\n\n1. **「起動・再開」** を押す。少し待つと **「環境を開く」** が出るので、押してサインイン画面を開こう。\n2. 調査用に、一般の社員のアカウントをもらっている。ユーザー名もパスワードも `guest` だ。これで入り、正しく入れたときの画面を見る。\n3. 戻って、ユーザー名を `admin` にし、パスワードはでたらめにして入ってみる。断られたときの画面を見る。\n4. ここからが調査だ。ユーザー名に、文字のほかに記号も混ぜてみよう。画面の答えが今までと変わる記号を見つけたら、その答えをよく読む。\n\n## 答え方\n\n管理者として入れると、合言葉が画面に出る。それを下の欄に貼り付けて、**「Flag 提出」** を押す。正しければ 100 点だ。間違えると 1 回ごとに 5 点引かれる。\n\n手が止まったらヒントを開こう。開くと点が引かれ、後のヒントほど答えに近い。\n\n## ゴール\n\n管理者用の合言葉を提出すること。解き終えたら **「解説と対策」** を読み、なぜパスワードなしで入れたのかを、自分の言葉で言えるようにしておこう。",
   "description": "あなたは、 ある会社のセキュリティ診断を任された。 対象は、 スタッフだけが使う社内ログイン画面。\n\n管理者 (admin) としてサインインできれば、 管理者だけが見られる合言葉 (`TC{...}`) が表示される。 だが、 管理者のパスワードは誰も知らない。\n\nこのログイン画面は前任のエンジニアが急ごしらえで作ったもので、 入力の扱いがどこか雑だという噂がある。 正規のパスワードを知らないまま、 admin としてサインインする方法を見つけ出せ。",
-  "writeup": "## 何が起きていたか\n\nログイン処理は、入力されたユーザー名とパスワードをSQL文へ直接文字列連結していた。ユーザー名に `admin' --` を入れると、クオートで文字列を閉じ、`--` 以降のパスワード条件をコメント化できる。その結果、正しいパスワードを知らなくても admin の行が一致した。\n\nこれは SQL インジェクションであり、入力値が「データ」ではなくSQL構文として解釈されたことが根本原因である。入力のエスケープだけでは、DBや文字コード、将来のクエリ変更で抜け道が生まれやすい。\n\n## 直し方\n\nSQL文と値を分離し、プレースホルダーを使ったパラメータ化クエリにする。たとえば `WHERE username = ? AND password_hash = ?` の値をDBドライバへ別引数で渡す。パスワードは平文で保存せず、Argon2idやbcrypt等でハッシュ化し、一般利用のDBユーザーには必要最小限の権限だけを与える。あわせて、異常なログイン試行の監視と回帰テストを追加する。",
+  "writeup": "## 何が起きていたか\n\nこのプログラムは、入力された文字をそのままつなげて SQL の文を作っていた。だから、ユーザー名に `admin' --` と入れると、入力した文字の一部が SQL の命令として読まれた。`'` で名前が終わり、`--` から後ろはメモになる。パスワードを調べる部分もメモになったので、`admin` の行がそのまま見つかった。\n\n```sql\n-- プログラムを書いた人が考えていた文\nSELECT username, role FROM users WHERE username = 'admin' AND password = '...'\n-- 実際に読まれた文 (-- から後ろは読まれない)\nSELECT username, role FROM users WHERE username = 'admin' --' AND password = ''\n```\n\nこのように、入力した文字を SQL の命令として読ませる攻撃を、SQL インジェクションと呼ぶ。壊れた SQL の文を画面に出していたことも、入り込む人を助けた。\n\n## 直し方\n\n- SQL の文と、入力された文字を分けて渡す。文には `WHERE username = ? AND password_hash = ?` のように `?` だけを書き、入力された文字は別に渡す。`?` に入ったものは必ずただの文字として扱われるので、`'` が混ざっても命令にならない。この書き方をプレースホルダーと呼ぶ。\n- 入力から危ない記号を取りのぞく方法だけに頼らない。データベースの種類や文の形が変わると、抜け道ができやすい。\n- パスワードはそのまましまわない。Argon2id や bcrypt のような、元に戻せない形に変える方法でしまう。\n- エラーの中身は記録にだけ残す。画面には「サインインできません」とだけ出す。\n- 直したあと、`admin' --` では入れないことを確かめるテストを残す。",
   "tags": [
     "web-security",
     "sql-injection",
@@ -38,9 +38,9 @@
     "en": {
       "name": "Staff-Only Login",
       "shortDescription": "An internal staff-only login screen. Sign in as the administrator and you get a passphrase only admins can see — but nobody knows the admin's password.",
-      "instructions": "## The situation\n\nA company has asked you to run a security assessment. The target is an internal login screen used only by staff. If you can sign in as the administrator (`admin`), the screen reveals a passphrase only admins can see — a string shaped like `TC{...}`. But nobody knows the administrator's real password.\n\nThe screen was thrown together in a hurry by a previous engineer, and rumor has it that it is careless about how it handles input. Find a way to sign in as `admin` without ever learning the real password.\n\n## First move\n\nIn Participant Portal (the site showing this statement), select **起動 (Start)**. Your own private runtime starts — a container, a small computer set up just for you that runs inside the page, so there is nothing to install. After a moment, an entry named `Web` appears under **Access URLs**; open that link.\n\nWhat loads is an ordinary-looking login screen: a username field, a password field, and a sign-in button. Start by signing in with any values and see what the failure looks like. From there, the whole problem is finding what you can mix into those fields to change how the screen responds.\n\n## What you submit\n\nOnce you sign in as `admin`, the screen shows a passphrase shaped like `TC{...}`. Paste that string, unchanged, into this problem's flag field and submit it. Each wrong submission costs 5 points, and your score can become negative. If you get stuck, open the hints below — each one carries its own point penalty.\n\n## Goal\n\nYou are done once you hold the passphrase only `admin` can see and have submitted it correctly.",
+      "instructions": "## Introduction\n\nA company asks you to examine the sign-in screen for its staff. Whoever signs in as the administrator (`admin`) sees the administrator's passphrase. It starts with `TC{` and ends with `}`.\n\nNeither you nor the person who asked you knows the administrator's password. If you can get in as the administrator all the same, the screen has a hole. Your job is to find out whether you can.\n\nWhen somebody signs in, a program behind the screen asks the database. The database is the place where things such as the list of users are kept. The question is one sentence in a language called SQL: \"find the person with this name and this password in the list of users\".\n\n## First move\n\n1. Select **Start / resume**. After a moment **Open environment** appears. Select it to open the sign-in screen.\n2. You were given an account of an ordinary member of staff for this job. Both the username and the password are `guest`. Sign in with it, and see what the screen shows when it lets somebody in.\n3. Go back, enter `admin` as the username and any password, and see how the screen turns you away.\n4. Now the examination starts. Mix symbols into the username, not only letters. When a symbol changes the answer of the screen, read that answer closely.\n\n## How to answer\n\nOnce you are in as the administrator, the screen shows the passphrase. Paste it into the field below and select **Submit flag**. The right one earns 100 points. Each wrong one costs 5 points.\n\nOpen a hint when you are stuck. Hints cost points, and each one is closer to the answer than the one before.\n\n## Goal\n\nSubmit the administrator's passphrase. Then read **Explanation and prevention**, and make sure that you can say in your own words why it worked without a password.",
       "description": "You have been asked to do a security assessment of a company. The target is an internal login screen used only by staff.\n\nIf you can sign in as the administrator (admin), a passphrase only admins can see is revealed (`TC{...}`). But nobody knows the admin's password.\n\nThe login was thrown together in a hurry by a previous engineer, and rumor has it that it is careless about how it handles input. Find a way to sign in as admin without knowing the real password.",
-      "writeup": "## What happened\n\nThe login handler concatenated the supplied username and password directly into an SQL statement. Entering `admin' --` as the username closes the quoted value and turns the password predicate into a comment. The admin row therefore matches without the real password.\n\nThis is SQL injection: untrusted input was interpreted as SQL syntax instead of data. Escaping alone is brittle because database dialects, encodings, and later query changes can reopen bypasses.\n\n## How to fix it\n\nSeparate SQL from values by using a parameterized query, such as `WHERE username = ? AND password_hash = ?`, and pass values through the database driver. Store passwords with a modern password hash such as Argon2id or bcrypt, give the application database user least privilege, monitor anomalous login attempts, and keep a regression test for this bypass.",
+      "writeup": "## What happened\n\nThe program made its SQL sentence by joining what was typed to the rest of the sentence. With the username `admin' --`, a part of the typed text was read as SQL. The `'` ended the name, and everything after `--` became a note. The part that checks the password became a note, too, so the row of `admin` was found as it is.\n\n```sql\n-- the sentence that the author of the program had in mind\nSELECT username, role FROM users WHERE username = 'admin' AND password = '...'\n-- the sentence that was read (everything after -- is ignored)\nSELECT username, role FROM users WHERE username = 'admin' --' AND password = ''\n```\n\nAn attack that gets typed text read as SQL is called SQL injection. Showing the broken SQL sentence on the screen helped the intruder as well.\n\n## How to fix it\n\n- Hand over the SQL sentence and the typed text separately. The sentence has only a `?` in each place, as in `WHERE username = ? AND password_hash = ?`, and the typed text is handed over beside it. What goes into a `?` is always plain text, so a `'` in it is never a command. This is called a placeholder.\n- Do not rely only on removing dangerous symbols from the input. With another database or another sentence, a way around it opens easily.\n- Do not store passwords as they are. Store them with a method that cannot be reversed, such as Argon2id or bcrypt.\n- Keep the details of an error in the log. Show only that the sign-in failed.\n- After the repair, keep a test which checks that `admin' --` does not get in.",
       "learningGoals": [
         "Learn to discover, yourself, a classic hole that lets you bypass a login without valid credentials",
         "Understand why concatenating user input straight into a back-end query is dangerous",
@@ -49,11 +49,15 @@
       "hints": [
         {
           "id": "hint-1",
-          "content": "Guessing the real password is a waste of time. Instead, suspect how the characters you type are handled behind the screen. Try slipping a symbol — a single quote (') — into the username and see if the behavior changes."
+          "content": "The program puts what you type straight into the SQL sentence. In SQL a `'` (single quote) marks where a text starts and where it ends. So what happens if the text that you type has a `'` in it? Try the username `admin'`."
         },
         {
           "id": "hint-2",
-          "content": "The screen concatenates your input straight into a back-end SQL query (SQL injection). Set the username to `admin' --` (the trailing `--` is a comment) with any password: it voids the password check and signs you in as admin."
+          "content": "The red box shows the SQL sentence that was made. Up to `username = 'admin'` it is correct. What gets in the way is the rest, `' AND password = …`. In SQL everything after `--` is a note and is not read. Where should the `--` go?"
+        },
+        {
+          "id": "hint-3",
+          "content": "Enter `admin' --` as the username and leave the password empty. The sentence is read only up to `… WHERE username = 'admin' --`, so nobody checks the password."
         }
       ]
     }
@@ -77,13 +81,18 @@
     "hints": [
       {
         "id": "hint-1",
-        "content": "正規のパスワードを当てようとしても無駄だ。 むしろ、 あなたが入力した文字が画面の裏側でどう扱われているかを疑ってみよう。 ユーザー名に記号 ── たとえば `'` (シングルクオート) ── を 1 つ混ぜると、 挙動が変わるかもしれない。",
-        "penalty": 20
+        "content": "プログラムは、あなたが入力した文字を、そのまま SQL の文の中に入れている。SQL では、文字の始まりと終わりを `'` (シングルクオート) で示す。では、入力した文字の中に `'` があったら、どうなるだろう。ユーザー名を `admin'` にして試そう。",
+        "penalty": 10
       },
       {
         "id": "hint-2",
-        "content": "この画面は、 あなたの入力を裏側の SQL 問い合わせ文にそのまま文字列連結している (SQL インジェクション)。 ユーザー名を `admin' --` (末尾はコメント) にし、 パスワードは任意にして送信すると、 パスワード照合が無効化され admin としてサインインできる。",
-        "penalty": 30
+        "content": "赤い枠に、作られた SQL の文が出ている。`username = 'admin'` までは、正しい文になっている。じゃまなのは、その後ろに残った `' AND password = …` だ。SQL では、`--` から後ろはメモとして扱われ、読まれない。`--` をどこに入れればよいだろう。",
+        "penalty": 15
+      },
+      {
+        "id": "hint-3",
+        "content": "ユーザー名に `admin' --` と入力する。パスワードは空でよい。文は `… WHERE username = 'admin' --` までしか読まれず、パスワードは調べられない。",
+        "penalty": 25
       }
     ]
   },
