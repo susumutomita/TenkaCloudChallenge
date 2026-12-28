@@ -12,6 +12,10 @@
 #   orphan-plugin   an abandoned plugin's world-readable readme              (/wp-content/plugins/legacy-contact-form/readme.txt)
 #   spam-post       the intruder's SEO-spam post in the content feed         (/wp-json/wp/v2/posts) [planted by wpinit]
 #
+# Each signal has a lead that starts on a page of the site, so nobody has to guess an
+# address: the name of the author under a post, the public robots.txt, the style sheet in
+# the page source, and the list of posts on the front page.
+#
 # This script plants the two FILE signals (access log, orphan plugin readme). The
 # two WordPress-content signals (the rogue admin's bio and the spam post) are
 # planted by wpinit/init.sh once WordPress is installed. Each signal carries its own
@@ -97,11 +101,22 @@ cat >> "${DOCROOT}/server-logs/access.log" <<LOG
 # [tripwire] admin login SUCCEEDED from 203.0.113.66 after 217 failures — audit token: ${FLAG_LOGIN_TRAIL}
 LOG
 
+# The lead to it: somebody asked search engines to stay away from the log, which tells
+# everybody else where it is. robots.txt is not access control.
+cat > "${DOCROOT}/robots.txt" <<'ROBOTS'
+User-agent: *
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+Disallow: /server-logs/access.log
+ROBOTS
+
 # --- checkpoint: orphan-plugin ------------------------------------------------
-# An abandoned plugin left installed. Its readme.txt is world-readable by design (a
-# real recon/inventory signal) and its header shows an ancient Stable tag / Tested
-# up to. No active PHP is added — the presence + readable readme is the finding. The
-# literal header has no expansions; only the ops NOTE carries the flag.
+# An abandoned plugin that the site still uses for its contact page. Its readme.txt is
+# world-readable by design (a real recon/inventory signal) and its header shows an
+# ancient Stable tag / Tested up to. The plugin itself is harmless; that nobody looks
+# after it is the finding. The lead to it is its style sheet in the source of every
+# page. The literal header has no expansions; only the ops NOTE carries the flag.
+cp /usr/src/legacy-contact-form/* "${DOCROOT}/wp-content/plugins/legacy-contact-form/"
 cat > "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt" <<'README'
 === Legacy Contact Form ===
 Contributors: oldvendor
@@ -120,10 +135,9 @@ ops audit token (do not ship to production): ${FLAG_ORPHAN_PLUGIN}
 README
 
 # Make the two file signals world-readable the way a misconfigured host would leave
-# them (a direct GET of the known path is the intended find; directory listing is
-# NOT enabled — that is a different problem's lesson).
+# them. Directory listing is NOT enabled — that is a different problem's lesson.
 chmod -R a+rX "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
-chmod a+r "${DOCROOT}/server-logs/access.log" \
+chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/server-logs/access.log" \
   "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt"
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then

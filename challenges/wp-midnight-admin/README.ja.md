@@ -24,12 +24,15 @@ WordPress の運用不備を外から見つける問題 (`wp-exposed-backup`) �
 (`POST /verify` に `checkpointId` を付けて委譲)、プラットフォームは答えを持たず点数だけを
 保持します。
 
-| チェックポイント | シグナル (見つけ方) | 配点 |
-| --- | --- | ---: |
-| `rogue-admin` | REST の利用者列挙 `GET /wp-json/wp/v2/users` (既定では未認証で可) に、誰も追加していない管理者 `media-sync` が並ぶ。その bio (`description`) に合言葉。 | 50 |
-| `login-trail` | 公開領域のアクセスログ `/server-logs/access.log` に、`203.0.113.66` からの `POST /wp-login.php` 失敗の山と 1 回の成功。直後の `[tripwire]` 注記に合言葉。 | 50 |
-| `orphan-plugin` | 放置プラグインの世界公開 `readme.txt` (`/wp-content/plugins/legacy-contact-form/readme.txt`) が古い `Tested up to` を露呈。運用 NOTE 行に合言葉。 | 50 |
-| `spam-post` | 侵入者の SEO スパム投稿がコンテンツ一覧 `GET /wp-json/wp/v2/posts` に現れ、本文の HTML コメントに合言葉が隠れている。 | 50 |
+問題文は手がかりの場所を書かず、参加者がサイトの中の糸口から自分で探します。糸口は下の表の「糸口」
+の列にあり、ヒントは探し方 (無料) → 場所の見つけ方 → 場所、の順に明かします。
+
+| チェックポイント | 糸口 | シグナル | 配点 |
+| --- | --- | --- | ---: |
+| `rogue-admin` | 投稿の題名の下に出る著者名と、ページのソースにある REST API の住所。 | REST の利用者列挙 `GET /wp-json/wp/v2/users` (既定では未認証で可) に、誰も追加していない管理者 `media-sync` が並ぶ。その bio (`description`) に合言葉。 | 50 |
+| `login-trail` | `robots.txt` の `Disallow`。 | 公開領域のアクセスログ `/server-logs/access.log` に、`203.0.113.66` からの `POST /wp-login.php` 失敗の山と 1 回の成功。直後の `[tripwire]` 注記に合言葉。 | 50 |
+| `orphan-plugin` | 全ページのソースにあるプラグインの CSS。お問い合わせページのフォームもこのプラグインのもの。 | 放置プラグインの世界公開 `readme.txt` (`/wp-content/plugins/legacy-contact-form/readme.txt`) が古い `Tested up to` を露呈。`Notes` に合言葉。 | 50 |
+| `spam-post` | トップページの投稿。 | 侵入者の SEO スパム投稿がコンテンツ一覧 `GET /wp-json/wp/v2/posts` に現れ、本文の HTML コメントに合言葉が隠れている。 | 50 |
 
 4 つはインシデントの流れに対応します ── **誰が** (`rogue-admin`) → **どうやって**
 (`login-trail`) → 調査中に見つかる別のリスク (`orphan-plugin`) → **何を残したか**
@@ -48,7 +51,7 @@ Compose は MariaDB・WordPress・初期化用 WP-CLI・採点サービスの 4 
 
 - **`db`** — 実際の MariaDB (ダミーデータのみ)。
 - **`wordpress`** — 実際の現行 WordPress (Apache + PHP)。ラッパーの entrypoint が、Apache 起動
-  **前**に 2 つの**ファイル**シグナル (アクセスログ・放置プラグインの readme) を投入し、
+  **前**に 2 つの**ファイル**シグナル (アクセスログ・放置プラグインの readme) を投入し、`robots.txt` と放置プラグイン本体を置き、
   `/wp-json/` が応答するよう標準の WordPress rewrite を有効化します。
 - **`wpinit`** — WordPress をインストールしコンテンツを投入する一発 WP-CLI。2 つの
   **WordPress コンテンツ**シグナル (身に覚えのない管理者の bio・スパム投稿) も投入します。
@@ -70,7 +73,7 @@ Compose は MariaDB・WordPress・初期化用 WP-CLI・採点サービスの 4 
    ```bash
    curl http://127.0.0.1:18080/wp-json/wp/v2/users                                   # rogue-admin (media-sync の description を読む)
    curl http://127.0.0.1:18080/server-logs/access.log                                # login-trail (失敗の山 + 1 回の成功 + [tripwire] 行)
-   curl http://127.0.0.1:18080/wp-content/plugins/legacy-contact-form/readme.txt      # orphan-plugin (NOTE 行)
+   curl http://127.0.0.1:18080/wp-content/plugins/legacy-contact-form/readme.txt      # orphan-plugin (Notes)
    curl http://127.0.0.1:18080/wp-json/wp/v2/posts                                   # spam-post (content.rendered の HTML コメント)
    ```
 
@@ -96,8 +99,8 @@ WordPress 本体のコードに欠陥は見つかりません。弱い / 使い�
   (追加の防御として) 不要なら REST の利用者一覧の外部公開を制限・監視する。
 - **`login-trail`** → 弱い / 使い回しのパスワードをやめる。ログイン試行を監視・制限する
   (回数・IP 制限)。破られた資格情報をローテーションする。ログを docroot の外に出す。
-- **`orphan-plugin`** → 使っていない / 放置されたプラグインを削除し、残すものは最新に保つ。
-  放置プラグインは idle でも攻撃面になる。
+- **`orphan-plugin`** → 放置されたプラグインは、更新されている別のものに替えて削除し、残すものは
+  最新に保つ。
 - **`spam-post`** → 不正な投稿を削除し、管理者乗っ取り後は資格情報をローテーションして
   MFA + 最小権限を徹底する。
 - **予期しない管理者アカウントはインシデントの最重要シグナル**であり、その多くは、ログイン
