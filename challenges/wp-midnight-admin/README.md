@@ -26,12 +26,15 @@ own checkpoint and earn partial credit; clearing all four gives full marks. The 
 container judges each checkpoint (`POST /verify` with a `checkpointId`) — the platform never
 learns the answers, it only holds the points.
 
-| Checkpoint | Signal (how it is found) | Points |
-| --- | --- | ---: |
-| `rogue-admin` | REST user enumeration `GET /wp-json/wp/v2/users` (unauthenticated by default) lists an administrator `media-sync` nobody added; its bio (`description`) carries the passphrase. | 50 |
-| `login-trail` | A served access log `/server-logs/access.log` shows a brute-force burst of failed `POST /wp-login.php` from `203.0.113.66`, then one success; a `[tripwire]` annotation carries the passphrase. | 50 |
-| `orphan-plugin` | An abandoned plugin's world-readable `readme.txt` (`/wp-content/plugins/legacy-contact-form/readme.txt`) shows an ancient `Tested up to`; an ops NOTE carries the passphrase. | 50 |
-| `spam-post` | The intruder's SEO-spam post in the content feed `GET /wp-json/wp/v2/posts` hides the passphrase in an HTML comment in the body. | 50 |
+The instructions do not say where the signals are. Participants find them from a lead that the
+site itself gives. The hints go from how to look (free) to how to find the place to the place.
+
+| Checkpoint | Lead | Signal | Points |
+| --- | --- | --- | ---: |
+| `rogue-admin` | The author's name under a post, and the address of the REST API in the page source. | REST user enumeration `GET /wp-json/wp/v2/users` (unauthenticated by default) lists an administrator `media-sync` nobody added; its bio (`description`) carries the passphrase. | 50 |
+| `login-trail` | A `Disallow` line of `robots.txt`. | A served access log `/server-logs/access.log` shows a brute-force burst of failed `POST /wp-login.php` from `203.0.113.66`, then one success; a `[tripwire]` annotation carries the passphrase. | 50 |
+| `orphan-plugin` | The plugin's style sheet in the source of every page. The form of the contact page comes from it, too. | An abandoned plugin's world-readable `readme.txt` (`/wp-content/plugins/legacy-contact-form/readme.txt`) shows an ancient `Tested up to`; its Notes carry the passphrase. | 50 |
+| `spam-post` | The posts on the front page. | The intruder's SEO-spam post in the content feed `GET /wp-json/wp/v2/posts` hides the passphrase in an HTML comment in the body. | 50 |
 
 The four map onto the incident arc — **WHO** (`rogue-admin`) → **HOW** (`login-trail`) → a
 contributing risk found during triage (`orphan-plugin`) → **WHAT they left behind**
@@ -50,8 +53,9 @@ ports:
 
 - **`db`** — real MariaDB, dummy data only.
 - **`wordpress`** — real, current WordPress (Apache + PHP). A wrapper entrypoint plants the
-  two **file** signals (the access log and the orphan plugin readme) and enables the standard
-  WordPress rewrite (so `/wp-json/` answers) *before* Apache starts.
+  two **file** signals (the access log and the orphan plugin readme), puts `robots.txt` and the
+  plugin itself in place, and enables the standard WordPress rewrite (so `/wp-json/` answers)
+  *before* Apache starts.
 - **`wpinit`** — one-shot WP-CLI that installs WordPress, seeds content, and plants the two
   **WordPress-content** signals (the rogue admin's bio and the spam post), so you audit a
   working site.
@@ -73,7 +77,7 @@ values to judge), so no answer is stored in this repo. Nothing is exposed off lo
    ```
    curl http://127.0.0.1:18080/wp-json/wp/v2/users                                   # rogue-admin (read media-sync's description)
    curl http://127.0.0.1:18080/server-logs/access.log                                # login-trail (the burst + the one success + the [tripwire] line)
-   curl http://127.0.0.1:18080/wp-content/plugins/legacy-contact-form/readme.txt      # orphan-plugin (the NOTE line)
+   curl http://127.0.0.1:18080/wp-content/plugins/legacy-contact-form/readme.txt      # orphan-plugin (the Notes)
    curl http://127.0.0.1:18080/wp-json/wp/v2/posts                                   # spam-post (the HTML comment in content.rendered)
    ```
    If pretty permalinks aren't available in your setup, the REST calls also work as
@@ -98,8 +102,8 @@ signals that told the whole story. The fixes are all operational, and none of th
 - **`login-trail` →** stop using weak / reused passwords; monitor and rate-limit login
   attempts (attempt / IP limits); rotate the compromised credential; keep logs out of the web
   root.
-- **`orphan-plugin` →** remove unused / abandoned plugins and keep the ones you keep up to
-  date. An un-maintained plugin is attack surface even when idle.
+- **`orphan-plugin` →** replace an abandoned plugin with one that somebody maintains, delete it,
+  and keep the others up to date.
 - **`spam-post` →** delete the malicious post, and after any admin takeover rotate credentials
   and enforce MFA + least privilege.
 - **An unexpected admin account is a top incident signal**, and most of it you can spot from
