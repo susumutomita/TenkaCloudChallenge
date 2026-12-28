@@ -555,7 +555,7 @@ function shipyardPage() {
 ${artifactRows}</table>
 
 <h2>releases</h2>
-<table border="1" cellpadding="6" cellspacing="0"><tr><th>id</th><th>state</th><th>artifact</th><th>key</th><th>title</th><th>receipt</th><th>failure</th></tr>
+<table border="1" cellpadding="6" cellspacing="0"><tr><th>id</th><th>state</th><th>artifact</th><th>keyBinding</th><th>title</th><th>receipt</th><th>failure</th></tr>
 ${rows}</table>
 <p>live: <code>${escapeHtml(liveId ?? "none")}</code> / generation: <code>${generation}</code></p>
 
