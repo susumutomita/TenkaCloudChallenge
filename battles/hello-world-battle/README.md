@@ -31,7 +31,7 @@ On AWS nginx may need a few minutes after the environment is ready. Starting ear
 
 ## What the organizer does
 
-Fire the disruption `frontend-down` once the teams have settled in. The default is after 10 minutes. TenkaCloud stops nginx on the server of that team and starts it again after 10 minutes. Only the server of the chosen team is affected.
+Nothing. The disruption `frontend-down` hits every team 10 minutes after the start of the event. TenkaCloud stops nginx on the servers and starts it again after 10 minutes. You can also fire it again at a chosen team from the organizer's page.
 
 ## Local competitions
 
