@@ -1,16 +1,16 @@
 # Local-play problem stack for wp-exposed-backup.
 #
 # A REAL WordPress + MariaDB, run in a local Docker stack for teaching. The
-# problem is NOT vulnerable code — it is an operational-neglect scenario: a
-# database backup the previous operator left in the public web root.
+# problem is NOT vulnerable code — it is an operational-neglect scenario: four
+# files that the previous operator left in the public web root.
 # Published ports bind to 127.0.0.1 only. This limits inbound access to those ports;
 # it does not block container egress to the host or LAN. Outbound reachability
 # depends on Docker and host routing unless an external isolation policy applies.
 #
 # Services:
 #   db          real MariaDB (dummy data only)
-#   wordpress   real WordPress (Apache). A wrapper entrypoint drops the neglected
-#               backup file into the docroot before Apache starts, so the challenge
+#   wordpress   real WordPress (Apache). A wrapper entrypoint drops the four
+#               leftovers into the docroot before Apache starts, so the challenge
 #               surface exists the moment the site is reachable.
 #   wpinit       one-shot WP-CLI: installs WordPress and seeds a little content so
 #               the site is a working install, not the setup wizard.
@@ -114,6 +114,10 @@ services:
     build:
       context: ./verify
       dockerfile: Dockerfile
+    # Nobody gets the site before it is complete: TenkaCloud offers it once this answers.
+    depends_on:
+      wpinit:
+        condition: service_completed_successfully
     environment:
       FLAG_SEED: "${FLAG_SEED:-local-dev-seed}"
     ports:

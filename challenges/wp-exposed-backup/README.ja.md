@@ -18,22 +18,23 @@ internal ネットワークを宣言せず、ホストの firewall も設定し�
 ## チェックポイント (multi-verify)
 
 前任者が残した忘れ物は**4 つ**あり、それぞれ別々のよくある設定ミスで、別々の合言葉が
-入っています。合言葉を対応するチェックポイントに個別に提出し、部分点を得ます。4 つすべてを
+入っています。1 つ見つけると次の手がかりが読めるので、ファイル名を当てる必要はありません。
+合言葉を対応するチェックポイントに個別に提出し、部分点を得ます。4 つすべてを
 提出すると満点です。正誤は**問題コンテナ**が判定し (`POST /verify` に `checkpointId` を付けて
 委譲)、プラットフォームは答えを持たず点数だけを保持します。
 
 | チェックポイント | 攻撃面 (見つけ方) | 配点 |
 | --- | --- | ---: |
-| `public-backup` | 公開フォルダに残った DB ダンプ `/wp-content/backups/db-backup.sql` (`robots.txt` が案内)。 | 30 |
-| `exposed-config` | エディタの控え `wp-config.php.bak` が**平文で配信** (PHP は `.php` しか実行しない)。DB 接続情報と ops token が漏れる。 | 30 |
-| `debug-log` | 本番で `WP_DEBUG_LOG` が付けっぱなし。`wp-content/debug.log` が誰でも読め、内部メモが記録されている。 | 20 |
-| `dir-listing` | `/internal/` に Apache のディレクトリ一覧 (Indexes) が残り、引き継ぎメモが一覧表示される。 | 20 |
+| `dir-listing` | `/internal/` に Apache のディレクトリ一覧 (Indexes) が残り、`handover.txt` が一覧に出る。場所は `robots.txt` が案内。 | 20 |
+| `public-backup` | 公開フォルダに残った DB ダンプ `/wp-content/backups/db-backup.sql`。フォルダは `robots.txt`、ファイル名は引き継ぎメモが案内。 | 30 |
+| `exposed-config` | エディタの控え `wp-config.php.bak` が**平文で配信** (PHP は `.php` しか実行しない)。DB のパスワードが漏れる。場所は DB ダンプの最後の行が案内。 | 30 |
+| `debug-log` | 本番で `WP_DEBUG_LOG` が付けっぱなし。`wp-content/debug.log` が誰でも読める。場所は設定の控えが案内。 | 20 |
 
 4 つとも「公開領域に置き忘れる」という同じ習慣から生まれます。ここが学びどころで、
 1 つのバグを 4 分割したものではなく、**別々の対策**が必要な別々の不備です。
 
 これは TenkaCloud の**最初の実問題**として設計された入門問題です。各チェックポイントの
-ヒントは「観察 → 仮説 → 確認と対策」の 3 段構成で、**どれを開いても減点はありません**
+ヒントは「考え方 → 見つけ方 → 場所」の 3 段構成で、**どれを開いても減点はありません**
 ── ヒントは罰ではなく学習用の足場です。
 
 ## 起動するもの
@@ -64,23 +65,18 @@ Apache 起動**前**に 4 つの忘れ物を docroot へ投入するので、サ
 3. <http://127.0.0.1:18080/> が通常の WordPress サイトとして動くことを確認します。
    WordPress 本体は攻めません。<http://127.0.0.1:18080/robots.txt> は
    `/wp-content/backups/` と `/internal/` を「隠したつもり」で案内しています。
-4. 各忘れ物を見つけ、合言葉を対応するチェックポイントへ提出します。
-
-   ```bash
-   curl http://127.0.0.1:18080/wp-content/backups/db-backup.sql   # public-backup
-   curl http://127.0.0.1:18080/wp-config.php.bak                  # exposed-config
-   curl http://127.0.0.1:18080/wp-content/debug.log               # debug-log
-   curl http://127.0.0.1:18080/internal/                          # dir-listing (一覧から handover.txt を開く)
-   ```
+4. 忘れ物に書かれた手がかりを順に追い、合言葉を同じ名前のチェックポイントへ提出します。
+   ブラウザだけで進められます。
 
 | リクエスト | 結果 |
 | --- | --- |
 | `GET /` | 通常の WordPress サイトを `200` で返す |
-| `GET /robots.txt` | `/wp-content/backups/` と `/internal/` を広告してしまう ← 手がかり |
-| `GET /wp-content/backups/db-backup.sql` | DB ダンプと `public-backup` のフラグ |
-| `GET /wp-config.php.bak` | 設定ファイルの控えが平文で、`exposed-config` のフラグ |
+| `GET /robots.txt` | `/wp-content/backups/` と `/internal/` を広告してしまう ← 最初の手がかり |
+| `GET /internal/` | ディレクトリ一覧 → `handover.txt` に `dir-listing` のフラグと、ダンプの名前 |
+| `GET /wp-content/backups/` | `403`。ここは一覧が出ない |
+| `GET /wp-content/backups/db-backup.sql` | DB ダンプと `public-backup` のフラグ、設定の控えの名前 |
+| `GET /wp-config.php.bak` | 設定ファイルの控えが平文で、`exposed-config` のフラグと、ログの場所 |
 | `GET /wp-content/debug.log` | デバッグログと `debug-log` のフラグ |
-| `GET /internal/` | ディレクトリ一覧 → `handover.txt` に `dir-listing` のフラグ |
 
 ## 根本原因と対策、そして採点境界
 

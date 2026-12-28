@@ -33,6 +33,8 @@ wp core install --allow-root \
   --admin_email="admin@aoi-corp.example" \
   --skip-email
 
+# The site of a company does not show the samples of WordPress.
+wp post delete 1 2 --force --allow-root
 wp option update blogdescription "デザインと印刷のご相談承ります" --allow-root
 wp post create --allow-root --post_status=publish \
   --post_title="ごあいさつ" \
