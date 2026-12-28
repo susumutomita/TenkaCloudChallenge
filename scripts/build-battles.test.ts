@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createRequire } from "node:module";
-import { assertForBrowsers, finishedFiles } from "./build-battles";
+import { assertForBrowsers, finishedFiles, withFunctions } from "./build-battles";
 
-const files = await finishedFiles();
+const files = (await finishedFiles()).filter(({ path }) => path.endsWith(".js"));
 const battle = "battles/crypto-battle";
 
 test("a panel takes only what participants may read", () => {
@@ -36,4 +36,13 @@ test("a finished plugin has the rules of its match", () => {
     for (const hook of ["initialState", "validateOp", "applyOp", "projectForTeam"])
       expect(typeof module.exports.default?.[hook]).toBe("function");
   }
+});
+
+test("a function in a template is its own file, in ASCII", () => {
+  const before = "      Code:\n        # Written by `make build` from desk.py.\n        ZipFile: |\n          old\n\n          old\n  Next:\n";
+  const after = withFunctions(before, (name) => (name === "desk.py" ? 'A = "窓口 𠮷"\n\nB = 1\n' : ""));
+  expect(after).toBe(
+    before.replace("          old\n\n          old\n", '          A = "\\u7a93\\u53e3 \\U00020bb7"\n\n          B = 1\n'),
+  );
+  expect(withFunctions(after.replaceAll("make build", "hand"), () => "")).toContain("u7a93");
 });

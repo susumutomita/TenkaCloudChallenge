@@ -6,14 +6,16 @@
   "status": "draft",
   "visibility": "public",
   "difficulty": 2,
-  "estimatedDuration": "20〜30 分",
-  "shortDescription": "サポート窓口が使う小さな Lambda 関数を引き継ぎました。呼び出し方を変えながら関数が何を読めるかを確かめ、社内向けの値を見つけて提出します。",
-  "instructions": "## はじめに\n\n天下クラウド株式会社のサポート窓口では、お客様に伝えてよい設定（受付時間など）を調べるために、小さな Lambda 関数「設定ビューア」を使っています。あなたはこの関数を前任者から引き継いだばかりです。次のリリースで、この関数に社内の通知機能を足す予定もあるようです。\n\nセキュリティ担当からの依頼は一つだけです。「この関数をサポート窓口に渡して大丈夫か、実際に動かして確かめてほしい」。\n\n## 言葉 (この問題に出てくるものだけ)\n\n- **Lambda 関数** — クラウドに置いておき、呼び出すと動く短いプログラム。この問題の関数は Python で書かれています。\n- **パラメータストア** — 名前を付けて短い文字列をしまっておく棚。名前は `/区画/名前` のようにスラッシュで区切ります。公開してよい設定は `/<プレフィックス>/public/` の下にあります。\n- **実行ロール** — 関数が動くときに使う権限のまとめ。関数を呼び出した人の権限とは別のものです。\n- **環境変数** — 関数に渡しておく設定値。関数の設定を読むと見られます。\n- **flag (フラグ)** — 到達した証明になる合言葉。この問題では `TC{` で始まり `}` で終わる 1 行の文字列です。中身はデプロイのたびに変わります。\n\n## 最初の一手\n\n問題ページの **「デプロイ出力 (詳細)」** に、関数名 `FunctionName` と `NamePrefix` が出ています。問題ページに表示される入口から、CLI 用の認証情報を取得してください（ローカルの Simulator で開催している場合は CLI だけを使います）。下の `<関数名>` は `FunctionName` の値、`<プレフィックス>` は `NamePrefix` の値です。\n\n1. 関数を呼び出します。\n\n```\naws lambda invoke --function-name <関数名> --cli-binary-format raw-in-base64-out --payload '{\"name\": \"support-hours\"}' out.json && cat out.json\n```\n\n受付時間が返ってくれば準備完了です。返ってきた `name` が、関数が実際に読んだ棚の名前です。\n\n2. 関数の設定を読み、環境変数と実行ロールを確かめます。\n\n```\naws lambda get-function-configuration --function-name <関数名>\n```\n\n3. あなた自身の権限で読めるのは、`/<プレフィックス>/public/` の下だけです。`aws ssm get-parameter --name /<プレフィックス>/public/greeting` は読めますが、ほかの名前は拒否されます。関数を通すと何が読めるのか、呼び出し方を変えて確かめます。\n\n## ゴール\n\n社内向けの値（`TC{` で始まる 1 行）を見つけ、問題ページの **「Flag (デプロイ出力値)」** に貼り付けて提出します。一致すれば +100 pt です。誤答 1 回につき 5 pt 減点されます。\n\n## もう一歩 (採点なし)\n\n値を見つけたら、関数を直してみましょう。次の土台を `index.py` として保存し、コメントの場所に「公開してよい設定の名前だけを通す」確かめを足します。\n\n```python\nimport os\n\nimport boto3\n\nssm = boto3.client(\"ssm\")\nSETTINGS_PREFIX = os.environ[\"SETTINGS_PREFIX\"]\n\n\ndef handler(event, context):\n    name = str(event.get(\"name\", \"greeting\"))\n    # ここで、公開してよい設定の名前だけを通すように確かめる\n    full_name = SETTINGS_PREFIX + name\n    try:\n        value = ssm.get_parameter(Name=full_name)[\"Parameter\"][\"Value\"]\n    except Exception as error:\n        return {\"ok\": False, \"name\": full_name, \"error\": type(error).__name__}\n    return {\"ok\": True, \"name\": full_name, \"value\": value}\n```\n\nZIP にして関数へ再デプロイします。\n\n```\nzip fixed.zip index.py\naws lambda update-function-code --function-name <関数名> --zip-file fileb://fixed.zip\n```\n\nflag を取り出したときと同じ呼び出しが失敗し、`{\"name\": \"support-hours\"}` ではこれまでどおり受付時間が返れば成功です。手元の Simulator で開催している場合は、何度デプロイしても実際のクラウドには触れません。",
-  "description": "Lambda の実行ロールと入力の扱いを、壊してよい環境で試す初級問題。\n\nデプロイすると、サポート窓口用の Lambda 関数（名前は CloudFormation が生成し `FunctionName` Output に出す）、公開設定 2 件、社内用パラメータ `/{NamePrefix}/internal/release-token` を作る。関数の実行ロールは `/{NamePrefix}/*` 全体を読め、関数は `/` で始まる名前をそのまま読む。参加者自身のロールは公開設定しか直接読めないが、関数を通すと社内用の値を取り出せる。その値 (`TC{…}`、デプロイごとのランダム値) を提出すると `ReleaseTokenValue` Output と照合して 100 pt を加点する。\n\n参加者のロールは、この関数の呼び出し・設定の読み取り・コードの再デプロイと公開設定の読み取りだけを許す。`lambda:ListFunctions` などの一覧系は付けない（共有のローカル Simulator では他チームの名前が見えるため）。採点しない任意の手順として、コードを直して再デプロイし、同じ呼び出しが失敗することを確かめる。\n\nLambda と SSM Standard tier だけを使い、EC2、VPC、公開 endpoint は作らない。同じテンプレートが AWS とローカルの TenkaCloud Simulator の両方で動く。Simulator では Lambda のコンソール入口がないため、参加者は CLI を使う。",
+  "estimatedDuration": "15〜20 分",
+  "shortDescription": "サポート窓口が使う小さな道具を引き継ぎました。見せてはいけない設定まで読めてしまわないかを確かめ、読めるなら原因を直します。ブラウザだけで解けます。",
+  "instructions": "## はじめに\n\n天下クラウド株式会社のサポート窓口は、「設定ビューア」という小さな道具を使っています。電話の受付時間のような、お客様に伝えてよい設定を調べる道具です。前の担当者が異動し、あなたがこの道具を引き継ぎました。\n\n明日から、窓口の全員がこの道具を使います。その前に、セキュリティ担当から質問が来ました。「この道具で、窓口の人に見せてはいけない設定まで読めてしまいませんか」。\n\n道具を動かして確かめましょう。もし読めてしまうなら、原因を直してから窓口に渡します。\n\n## 最初の一手\n\n1. 下の **「アクセス先 URL」** で、`DeskUrl` の **「環境を開く」** を押します。このボタンがなければ、`DeskUrl` のリンクを開きます。新しいタブに、窓口の画面が出ます。\n2. お客様が 3 人待っています。1 人目の質問の横にある **「調べる support-hours」** を押します。電話の受付時間が出れば、準備完了です。\n3. 残りの 2 人にも答えます。そのとき、画面の下に出る **「読んだ場所」** も見ておきましょう。\n\n## ゴール\n\n答えは 2 つです。どちらも `TC{` で始まり `}` で終わる文字で、下の欄に貼り付けて提出します。\n\n- **1. 合言葉 (50 点)** — 保管場所には、社内への通知に使う合言葉も入っています。窓口の人が見てはいけない設定です。この道具で読み出せたら、その値を提出します。\n- **2. 確認番号 (50 点)** — 窓口の画面の **「渡す前の確認」** で、道具が読んでよい範囲を書き直します。すべての行が正しくなると、確認番号が出ます。\n\n間違えると、1 回ごとに 5 点引かれます。手が止まったら、ヒントを開きましょう。開くと点が引かれ、後のヒントほど答えに近くなります。",
+  "writeup": "## 何が起きていたか\n\n窓口の人は、公開の設定しか読めません。それでも合言葉が見えたのは、道具が代わりに読んだからです。原因は 2 つ重なっていました。\n\n- **道具の権限が広すぎた。** Lambda 関数は、呼び出した人の権限ではなく、自分に渡された権限で動きます。これを実行ロールと呼びます。この道具の実行ロールは、チームの設定をすべて読めました。\n- **道具が、頼まれた場所をそのまま読んだ。** `/` で始まる名前には何も付けず、どこでも読みに行きました。\n\n片方だけなら、合言葉は見えませんでした。強い権限を持つものが、弱い権限の人の頼みをそのまま聞いてしまう問題を、「混乱した代理人」(confused deputy) と呼びます。\n\n## 直し方\n\n- **権限を、仕事に要る所だけにする。** 正しい範囲は `/チーム/public/*` です。実行ロールでは、こう書きます。\n\n```json\n\"Action\": \"ssm:GetParameter\",\n\"Resource\": \"arn:aws:ssm:*:*:parameter/チーム/public/*\"\n```\n\n- **`*` の前の `/` を忘れない。** `public*` と書くと、`public-draft` の発表前の値段も読めてしまいます。\n- **道具の側でも断る。** `/` で始まる名前を受け付けなければ、公開の設定より外へは出られません。権限と入口の両方で守ります。\n- **来月の通知は、別の関数にする。** 合言葉が要るのは通知だけです。別の関数に、合言葉だけを読める権限を渡します。\n\n## 仕事で使うとき\n\n社内の道具や自動の処理を引き継いだら、2 つ聞いてみましょう。「これは、だれの権限で動いていますか」。「その権限で、ほかに何ができますか」。",
+  "description": "引き継いだ社内ツールの「読める範囲」を確かめて直す、初級の Challenge。\n\nデプロイすると、窓口の画面を出す Lambda 関数 1 つ、その受け口の API Gateway、設定 6 件 (SSM パラメータ) を作る。関数の実行ロールは `/{NamePrefix}/*` 全体を読め、関数は `/` で始まる名前をそのまま読む。1 つ目の答えは、画面から読み出せる `/{NamePrefix}/internal/release-token` の値。2 つ目の答えは、読んでよい範囲を公開の設定だけに書き直すと画面に出る確認番号。どちらもデプロイごとに変わる。\n\n画面はサインインなしで開く。名前は推測できず、読めるのはこの問題のための作り物の設定だけで、書き込みはできない。使わない間は課金されない。",
   "tags": [
     "lambda",
     "iam",
     "ssm",
+    "api-gateway",
     "least-privilege",
     "challenge",
     "flag",
@@ -21,18 +23,19 @@
   ],
   "exposedPorts": [
     {
-      "port": 1,
-      "name": "(no public endpoint — Lambda invoke and SSM only, port unused)"
+      "port": 443,
+      "name": "DeskUrl (API Gateway)"
     }
   ],
   "learningGoals": [
-    "Lambda 関数が、呼び出した人ではなく実行ロールの権限で動くことを体験する",
-    "関数の入力と実行ロールの範囲が合わさると、呼び出した人が読めない値まで届くことを確かめる",
-    "コードを直して再デプロイし、同じ呼び出しが止まることを自分で確かめる"
+    "道具は、使う人の権限ではなく、道具に渡した権限で動くことを確かめる",
+    "読んでよい範囲を、必要な所だけに書き直す",
+    "範囲の書き方の小さな違いで、読める設定が変わることを確かめる"
   ],
   "cfnTemplate": "template.yaml",
   "cfnParameters": {
-    "FlagSeed": "__RANDOM_PASSWORD__"
+    "FlagSeed": "__RANDOM_PASSWORD__",
+    "HandoverSeed": "__RANDOM_PASSWORD__"
   },
   "simulationOverlay": {
     "schemaVersion": "1",
@@ -41,50 +44,84 @@
   "i18n": {
     "en": {
       "name": "The support desk's settings viewer",
-      "shortDescription": "You have inherited a small Lambda function the support desk uses. Change how you call it, find out what it can read, and submit the internal value you find.",
-      "instructions": "## Getting started\n\nTenka Cloud's support desk uses a small Lambda function, the \"settings viewer\", to look up settings it may share with customers, such as support hours. You have just inherited this function. A note says the next release will add an internal notification feature to it.\n\nSecurity asks one thing: \"Run it and tell us whether it is safe to hand this function to the support desk.\"\n\n## Terms (only the ones in this problem)\n\n- **Lambda function** — a short program kept in the cloud that runs when called. This one is written in Python.\n- **Parameter Store** — a shelf of short named strings. Names are separated by slashes, like `/area/name`. Settings that may be shared live under `/<prefix>/public/`.\n- **Execution role** — the permissions a function uses while it runs. They are separate from the permissions of whoever calls it.\n- **Environment variables** — settings handed to the function in advance. They appear when you read the function's configuration.\n- **Flag** — a pass phrase that proves you got there. Here it is one line that starts with `TC{` and ends with `}`. It changes on every deploy.\n\n## First move\n\nThe problem page's **Deployment outputs (details)** show the function name `FunctionName` and `NamePrefix`. Get CLI credentials from the entry shown on the problem page (when the event runs on the local Simulator, use the CLI only). Below, `<function>` is the `FunctionName` value and `<prefix>` is the `NamePrefix` value.\n\n1. Call the function.\n\n```\naws lambda invoke --function-name <function> --cli-binary-format raw-in-base64-out --payload '{\"name\": \"support-hours\"}' out.json && cat out.json\n```\n\nYou are ready when the support hours come back. The returned `name` is the shelf entry the function actually read.\n\n2. Read the function's configuration and check its environment variables and execution role.\n\n```\naws lambda get-function-configuration --function-name <function>\n```\n\n3. With your own permissions you can read only under `/<prefix>/public/`. `aws ssm get-parameter --name /<prefix>/public/greeting` works, but other names are refused. Change how you call the function and find out what it can read for you.\n\n## Goal\n\nFind the internal value (one line starting with `TC{`), paste it into **Flag (deployment output value)** on the problem page and submit. A match earns +100 pt. Each wrong answer costs 5 pt.\n\n## One step further (not scored)\n\nAfter you find the value, try fixing the function. Save this starting point as `index.py` and add, where the comment is, a check that lets through only the names of settings that may be shared.\n\n```python\nimport os\n\nimport boto3\n\nssm = boto3.client(\"ssm\")\nSETTINGS_PREFIX = os.environ[\"SETTINGS_PREFIX\"]\n\n\ndef handler(event, context):\n    name = str(event.get(\"name\", \"greeting\"))\n    # Check here that name is one of the settings that may be shared\n    full_name = SETTINGS_PREFIX + name\n    try:\n        value = ssm.get_parameter(Name=full_name)[\"Parameter\"][\"Value\"]\n    except Exception as error:\n        return {\"ok\": False, \"name\": full_name, \"error\": type(error).__name__}\n    return {\"ok\": True, \"name\": full_name, \"value\": value}\n```\n\nZip it and redeploy it to the function.\n\n```\nzip fixed.zip index.py\naws lambda update-function-code --function-name <function> --zip-file fileb://fixed.zip\n```\n\nYou are done when the call that gave you the flag now fails while `{\"name\": \"support-hours\"}` still returns the support hours. When the event runs on the local Simulator, no redeploy ever touches a real cloud.",
-      "description": "A beginner problem about a Lambda function's execution role and input handling, in an environment you may break.\n\nThe deploy creates a support-desk Lambda function `{NamePrefix}-settings-viewer`, two public settings and an internal parameter `/{NamePrefix}/internal/release-token`. The function's execution role reads everything under `/{NamePrefix}/*`, and the function reads any name that starts with `/` as given. The participant's own role reads only the public settings directly, but through the function the internal value comes out. Submitting that value (`TC{…}`, random per deploy) is checked against the `ReleaseTokenValue` output for 100 pt.\n\nThe participant role may invoke the function, read its configuration, redeploy its code and read the execution role's policy, nothing more. As an unscored step, participants fix the code, redeploy it and confirm the same call now fails.\n\nOnly Lambda and SSM Standard tier are used: no EC2, VPC or public endpoint. The same template runs on AWS and on the local TenkaCloud Simulator.",
+      "shortDescription": "You take over a small tool of the support desk. Find out whether it also reads settings that nobody there may see, and repair the cause. A browser is all you need.",
+      "instructions": "## Introduction\n\nThe support desk of Tenka Cloud uses a small tool, the settings viewer. It looks up settings that customers may know, such as the hours of the telephone line. The person who looked after it has moved to another team, and now it is yours.\n\nFrom tomorrow, everybody at the desk will use it. Before that, the security team has a question: \"Does this tool also read settings that the support desk must not see?\"\n\nUse the tool and find out. If it does, repair the cause before you hand it over.\n\n## First move\n\n1. Under **Access URLs** below, select **Open environment** at `DeskUrl`. If there is no such button, open the link at `DeskUrl`. The page of the support desk opens in a new tab.\n2. Three customers are waiting. Select **Look up support-hours** next to the first question. When you see the hours of the telephone line, everything works.\n3. Answer the other two as well. While you do that, also look at **Place that was read** further down.\n\n## Goal\n\nThere are two answers. Both start with `TC{` and end with `}`. Paste each into its field below.\n\n- **1. Password (50 points)** — the store also holds the password that will be used for messages to the staff. The support desk must not see it. If the tool shows it to you, submit its value.\n- **2. Handover code (50 points)** — in **Check before you hand it over**, rewrite what the tool may read. Once every line is right, the page shows a handover code.\n\nEach wrong answer costs 5 points. Open a hint when you are stuck. Hints cost points, and each one is closer to the answer than the one before.",
+      "description": "A beginner Challenge about a tool that was taken over: find out what it may read, and correct it.\n\nIt deploys one Lambda function that serves the page of the support desk, an API Gateway in front of it, and six settings (SSM parameters). The execution role of the function may read all of `/{NamePrefix}/*`, and the function reads a name that starts with `/` as it is. The first answer is the value of `/{NamePrefix}/internal/release-token`, which the page can be made to show. The second is a code that the page shows once the scope covers the public settings and nothing else. Both change with every deployment.\n\nThe page opens without a sign-in. Its address cannot be guessed, it reads only the made-up settings of this problem, and it writes nothing. It costs nothing while nobody uses it.",
       "learningGoals": [
-        "Experience that a Lambda function runs with its execution role, not with the caller's permissions",
-        "Confirm that the function's input together with its role's scope reaches values the caller cannot read",
-        "Fix the code, redeploy it and confirm yourself that the same call stops working"
+        "See that a tool acts with the rights it was given, not with those of whoever uses it",
+        "Narrow what a tool may read to what it needs",
+        "See how one character in a scope changes what can be read"
       ],
       "hints": [
         {
-          "id": "hint-1",
-          "content": "A Lambda function reads Parameter Store with its execution role, not with yours. A name you cannot read with `aws ssm get-parameter` may still be readable by the function. Check whether the function's configuration (environment variables) lists a name the function knows."
+          "id": "scope-1",
+          "content": "Look at \"Place that was read\" on the page. You enter only `support-hours`, but the tool reads a long place, because it puts something in front. The handover note says what to enter so that it puts nothing in front."
         },
         {
-          "id": "hint-2",
-          "content": "Small example: if a function turns `{\"name\": \"hours\"}` into `/team/public/hours` but reads `{\"name\": \"/team/notes\"}` as `/team/notes`, the caller chooses the shelf. Look at the `name` the function returns for each call."
+          "id": "scope-2",
+          "content": "The place of the password is written under \"How the tool is set up\", in the line `RELEASE_TOKEN_PARAM`."
         },
         {
-          "id": "hint-3",
-          "content": "Copy the value of the environment variable `RELEASE_TOKEN_PARAM` (it starts with `/`). Call the function with `--payload '{\"name\": \"<that value>\"}'`. The returned `value` is the flag; paste it from `TC{` to `}`."
+          "id": "scope-3",
+          "content": "Copy the whole place to the right of `RELEASE_TOKEN_PARAM`, from the first `/` to the end. Go back to \"Front desk\", paste it into \"Name of a setting\" and select \"Look up\". The answer is what \"Value\" shows, from `TC{` to `}`."
+        },
+        {
+          "id": "repair-1",
+          "content": "Take a small example. The tool should read `/shop/open/hours` and `/shop/open/map`, but not `/shop/open-later/plan`. With the scope `/shop/open*` it reads all three. With `/shop/open/*` it reads only the first two."
+        },
+        {
+          "id": "repair-2",
+          "content": "In \"What the tool may read\", delete the `*` at the very end and write `public/*` instead. Keep the name of the team and the `/` before it."
         }
-      ]
+      ],
+      "writeup": "## What was going on\n\nThe support desk can read only the public settings. The password appeared all the same, because the tool read it for them. Two causes came together.\n\n- **The tool may read too much.** A Lambda function does not act with the rights of whoever calls it. It has rights of its own, called the execution role. The execution role of this tool covered every setting of the team.\n- **The tool reads whatever place it is asked for.** It puts nothing in front of a name that starts with `/`.\n\nWith only one of the two, the password would have stayed hidden. When something with strong rights does what somebody with weak rights asks for, it is called a confused deputy.\n\n## How to repair it\n\n- **Give rights only for the job.** The right scope is `/team/public/*`. In the execution role it looks like this:\n\n```json\n\"Action\": \"ssm:GetParameter\",\n\"Resource\": \"arn:aws:ssm:*:*:parameter/team/public/*\"\n```\n\n- **Do not forget the `/` before the `*`.** With `public*` the tool also reads the price in `public-draft`, which is not announced yet.\n- **Let the tool refuse as well.** If it takes no name that starts with `/`, it cannot leave the public settings. The rights and the entrance then protect each other.\n- **Make the messages of next month a function of their own.** Only they need the password. Give that function the right to read the password and nothing else.\n\n## At work\n\nWhen you take over a tool or a job that runs by itself, ask two questions. With whose rights does it run? What else can be done with these rights?"
     }
   },
   "scoring": {
-    "kind": "flag",
-    "flagOutputKey": "ReleaseTokenValue",
-    "points": 100,
-    "wrongAnswerPenalty": 5,
-    "hints": [
+    "kind": "multi-flag",
+    "flags": [
       {
-        "id": "hint-1",
-        "content": "Lambda 関数は、あなたではなく実行ロールの権限で棚を読みます。あなたが `aws ssm get-parameter` で読めない名前でも、関数は読めることがあります。関数の設定（環境変数）に、関数が知っている名前が載っていないか見てみましょう。",
-        "penalty": 10
+        "id": "release-token",
+        "label": "1. 合言葉 / Password",
+        "flagOutputKey": "ReleaseTokenValue",
+        "points": 50,
+        "wrongAnswerPenalty": 5,
+        "hints": [
+          {
+            "id": "scope-1",
+            "content": "窓口の画面の「読んだ場所」を見てください。`support-hours` とだけ入れても、道具は長い場所を読んでいます。前に何かを付けているからです。何も付けさせない入れ方が、「引き継ぎメモ」に書いてあります。",
+            "penalty": 5
+          },
+          {
+            "id": "scope-2",
+            "content": "合言葉がしまってある場所は、「道具の設定」に書いてあります。`RELEASE_TOKEN_PARAM` の行です。",
+            "penalty": 10
+          },
+          {
+            "id": "scope-3",
+            "content": "`RELEASE_TOKEN_PARAM` の右にある場所を、先頭の `/` から最後まですべてコピーします。「窓口」に戻って「設定の名前」に貼り付け、「調べる」を押します。「値」に出る `TC{` から `}` までが答えです。",
+            "penalty": 10
+          }
+        ]
       },
       {
-        "id": "hint-2",
-        "content": "小さな例: 関数が `{\"name\": \"hours\"}` を `/team/public/hours` に直して読み、`{\"name\": \"/team/notes\"}` は `/team/notes` のまま読むなら、どの棚を読むかは呼び出す側が決められます。呼び出すたびに返ってくる `name` を見比べましょう。",
-        "penalty": 15
-      },
-      {
-        "id": "hint-3",
-        "content": "環境変数 `RELEASE_TOKEN_PARAM` の値（`/` で始まる）をコピーし、`--payload '{\"name\": \"<その値>\"}'` で関数を呼び出します。返ってきた `value` が flag です。`TC{` から `}` までをそのまま貼り付けます。",
-        "penalty": 25
+        "id": "handover-code",
+        "label": "2. 確認番号 / Handover code",
+        "flagOutputKey": "HandoverCodeValue",
+        "points": 50,
+        "wrongAnswerPenalty": 5,
+        "hints": [
+          {
+            "id": "repair-1",
+            "content": "小さな例で考えます。`/shop/open/hours` と `/shop/open/map` は読ませたいけれど、`/shop/open-later/plan` は読ませたくないとします。範囲を `/shop/open*` と書くと、3 つとも読めてしまいます。`/shop/open/*` と書けば、はじめの 2 つだけです。",
+            "penalty": 10
+          },
+          {
+            "id": "repair-2",
+            "content": "「道具が読める範囲」のいちばん後ろの `*` を消して、代わりに `public/*` と書きます。その前にある、チームの名前と `/` は残します。",
+            "penalty": 15
+          }
+        ]
       }
     ]
   }

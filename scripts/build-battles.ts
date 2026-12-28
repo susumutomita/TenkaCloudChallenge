@@ -1,11 +1,15 @@
 /**
- * Builds the finished files of Battles next to their sources. TenkaCloud takes these files as they
+ * Builds the finished files of problems next to their sources. TenkaCloud takes these files as they
  * are: it has no TypeScript, no React and no bundler.
  *
  * | Declared in metadata.json                       | Finished file            |
  * | ----------------------------------------------- | ------------------------ |
  * | `dashboard.slots`, one component for each slot  | `portal/panels.js`       |
  * | `interTeamCoordination.plugin`                  | `coordination/plugin.js` |
+ *
+ * A function that is too long to be edited inside a template has a file of its own, which the
+ * template names above `ZipFile`. CloudFormation garbles characters outside ASCII in some places, so
+ * they become escapes, which Python reads as the same text.
  *
  *   bun run scripts/build-battles.ts           writes them
  *   bun run scripts/build-battles.ts --check   fails when one of them is not what it would write
@@ -110,6 +114,33 @@ async function plugin(battle: string, path: string): Promise<Finished> {
   return { path: `${battle}/coordination/plugin.js`, text: WRITTEN + text };
 }
 
+const FUNCTION = /^( +)# Written by `make build` from ([\w-]+\.py)\.\n\1ZipFile: \|\n(?:\1 {2}.*\n|\n)*/gmu;
+
+/** A template with the functions that it names. */
+export function withFunctions(template: string, read: (name: string) => string): string {
+  return template.replace(FUNCTION, (_, indent: string, name: string) => {
+    const code = read(name).replace(/[^\x00-\x7f]/gu, (sign) => {
+      const point = (sign.codePointAt(0) ?? 0).toString(16);
+      return point.length > 4 ? `\\U${point.padStart(8, "0")}` : `\\u${point.padStart(4, "0")}`;
+    });
+    const lines = code.trimEnd().split("\n").map((line) => (line ? `${indent}  ${line}` : ""));
+    return `${indent}# Written by \`make build\` from ${name}.\n${indent}ZipFile: |\n${lines.join("\n")}\n`;
+  });
+}
+
+function templates(): Finished[] {
+  const problems = ["battles", "challenges"].flatMap((kind) =>
+    readdirSync(join(ROOT, kind)).sort().map((id) => `${kind}/${id}`),
+  );
+  return problems.flatMap((problem) => {
+    const path = `${problem}/template.yaml`;
+    if (!existsSync(join(ROOT, path))) return [];
+    const before = readFileSync(join(ROOT, path), "utf8");
+    const text = withFunctions(before, (name) => readFileSync(join(ROOT, problem, name), "utf8"));
+    return before.search(FUNCTION) < 0 ? [] : [{ path, text }];
+  });
+}
+
 export async function finishedFiles(): Promise<Finished[]> {
   const files: Promise<Finished>[] = [];
   for (const id of readdirSync(join(ROOT, "battles")).sort()) {
@@ -121,7 +152,7 @@ export async function finishedFiles(): Promise<Finished[]> {
     const source = metadata.interTeamCoordination?.plugin;
     if (source) files.push(plugin(battle, source));
   }
-  return Promise.all(files);
+  return [...(await Promise.all(files)), ...templates()];
 }
 
 if (import.meta.main) {
