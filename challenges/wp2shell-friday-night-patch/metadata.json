@@ -49,6 +49,9 @@
     }
   },
   "cfnTemplate": "template.yaml",
+  "cfnParameters": {
+    "FlagSeed": "__RANDOM_PASSWORD__"
+  },
   "scoring": {
     "kind": "multi-flag",
     "flags": [
