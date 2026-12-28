@@ -1163,18 +1163,35 @@ function deriveStream(seed, label, count, p = P) {
 }
 
 // battles/crypto-battle/game/src/curriculum.ts
-var TOPICS = ["caesar", "vigenere", "rotor-encrypt", "enigma-encrypt", "rsa-encrypt", "rsa-decrypt", "ecdsa-sign", "zk-sudoku", "homomorphic-sum", "masked-total", "reveal-share", "ec-add", "snark-constraints", "stark-trace", "io-equivalence", "anamorphic-rejection"];
+var SHORT = ["caesar", "vigenere", "homomorphic-sum", "masked-total", "reveal-share", "rsa-encrypt", "rsa-decrypt"];
+var CHAINED = ["rotor-encrypt", "enigma-encrypt", "zk-sudoku"];
+var ADVANCED = ["ecdsa-sign", "ec-add", "snark-constraints", "stark-trace", "io-equivalence", "anamorphic-rejection"];
+var TOPICS = [...SHORT, ...CHAINED, ...ADVANCED];
+var WARM_UP = [SHORT.filter((topic) => topic !== "caesar"), [...SHORT, ...CHAINED]];
+var OPENING = 2;
 function curriculumPlan(seed, index, base, shareCount = 5) {
-  if (index < 2) return base;
-  const offset = index - 2, cycle = Math.floor(offset / TOPICS.length);
-  const bag = [...TOPICS];
+  if (index === 0) return { ...base, taskKind: "caesar-shift", rung: "caesar", privacyConstraint: "none", requestedShareIndices: [] };
+  if (index === 1) {
+    const share2 = 1 + Number(deriveBigInt(seed, "curriculum:opening-share", 0, BigInt(shareCount)));
+    return { ...base, taskKind: "reveal-share", rung: void 0, privacyConstraint: "none", requestedShareIndices: [share2] };
+  }
+  let offset = index - OPENING, round = 0;
+  while (offset >= (WARM_UP[round] ?? TOPICS).length) offset -= (WARM_UP[round++] ?? TOPICS).length;
+  const bag = [...WARM_UP[round] ?? TOPICS];
   for (let i = bag.length - 1; i > 0; i--) {
-    const j = Number(deriveBigInt(seed, `curriculum:${cycle}`, i, BigInt(i + 1)));
+    const j = Number(deriveBigInt(seed, `curriculum:${round}`, i, BigInt(i + 1)));
     [bag[i], bag[j]] = [bag[j], bag[i]];
   }
-  const topic = bag[offset % bag.length];
-  if (topic === "caesar" || topic === "vigenere") return { ...base, taskKind: "caesar-shift", rung: topic, keyPosition: topic === "vigenere" ? cycle % 3 : void 0, privacyConstraint: "none", requestedShareIndices: [] };
-  return { ...base, rung: void 0, taskKind: topic, privacyConstraint: topic === "reveal-share" ? "must-disclose" : topic === "rotor-encrypt" || topic === "rsa-encrypt" ? "none" : "no-raw-disclosure", requestedShareIndices: topic === "reveal-share" ? [cycle % shareCount + 1] : [] };
+  const topic = bag[offset];
+  if (topic === "caesar" || topic === "vigenere")
+    return { ...base, taskKind: "caesar-shift", rung: topic, keyPosition: topic === "vigenere" ? round % 3 : void 0, privacyConstraint: "none", requestedShareIndices: [] };
+  return {
+    ...base,
+    rung: void 0,
+    taskKind: topic,
+    privacyConstraint: topic === "reveal-share" ? "must-disclose" : topic === "rotor-encrypt" || topic === "rsa-encrypt" ? "none" : "no-raw-disclosure",
+    requestedShareIndices: topic === "reveal-share" ? [round % shareCount + 1] : []
+  };
 }
 
 // battles/crypto-battle/game/src/evolution-model.ts
