@@ -119,7 +119,7 @@ services:
     build:
       context: ./verify
       dockerfile: Dockerfile
-    # Nobody gets the site before it is complete: the environment is ready once this is healthy.
+    # Nobody gets the site before it is complete: TenkaCloud offers it once this answers.
     depends_on:
       wpinit:
         condition: service_completed_successfully
