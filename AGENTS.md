@@ -6,7 +6,7 @@ This repository is the public problem catalog for TenkaCloud. It owns problem me
 
 ```bash
 make install     # bun install --frozen-lockfile --ignore-scripts
-make build       # writes the finished files of Battles; run it after changing a panel or a plugin
+make build       # writes the finished files; run it after changing a panel, a plugin or a function that a template names
 make agent-gate  # what CI runs: metadata, bilingual READMEs, cross-references, finished files, root tests
 ```
 
