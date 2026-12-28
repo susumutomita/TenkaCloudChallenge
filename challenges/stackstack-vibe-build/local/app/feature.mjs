@@ -83,7 +83,7 @@ export function call(name, argument) {
   });
 }
 
-/** Why the code cannot be loaded, with the line of a syntax error, or null. */
+/** Why the code does not run, with the line of a syntax error, or null. */
 export async function loadError() {
   const { ok, error } = await call("renderResults", { query: "", matches: [] });
   if (ok || !error.startsWith("SyntaxError")) return ok ? null : error;
