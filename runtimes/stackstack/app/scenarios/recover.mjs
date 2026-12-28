@@ -6,6 +6,7 @@ import { addPost, validatePost } from "../board.mjs";
 import { readConfig } from "../config.mjs";
 import { log } from "../log.mjs";
 import { gateToken } from "../secrets.mjs";
+import { apiPaths } from "../openapi.mjs";
 
 /**
  * The recover scenario: last night's hardening landed, and this morning the
@@ -1293,3 +1294,17 @@ export const editableSettings = {
   example: { digest: { enabled: true } },
   read: () => readPolicy(),
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /ops/status", "実測した状態のまとめ (呼ぶと 1 周プローブします)", "the measured state (each call runs one round of probes)"],
+  ["GET /ops/incident", "その incident を開いたときの観測", "what was observed when the incident was opened", { query: { id: "inc-1" } }],
+  ["GET /ops/signature", "subsystem 集合の署名", "the signature of a set of subsystems", { query: { subsystems: "a,b" } }],
+  ["GET /ops/digest", "定期処理の直近の実行", "the last run of the scheduled job"],
+  ["POST /ops/probe", "いますぐ 1 周プローブする", "run one round of probes now"],
+  ["POST /ops/digest/run", "定期処理をいますぐ 1 回走らせる", "run the scheduled job once now"],
+  ["POST /ops/restart", "ワーカーを再起動する (設定はディスクから読み直します)", "restart the worker (it reads the settings from disk again)"],
+  ["GET /edge/healthz", "監視が叩く経路", "the path the monitor calls"],
+  ["GET /edge/board", "公開側の読み取り", "reading from the public side"],
+  ["POST /edge/posts", "公開側の書き込み", "writing from the public side", { body: { author: "you", title: "...", body: "..." } }],
+]);

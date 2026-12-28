@@ -5,6 +5,7 @@ import { allPosts } from "../board.mjs";
 import { log, recentLines } from "../log.mjs";
 import { posture } from "../posture.mjs";
 import { gateToken } from "../secrets.mjs";
+import { apiPaths } from "../openapi.mjs";
 
 /**
  * The observability scenario: the board is losing writes downstream, the
@@ -838,3 +839,11 @@ export const editableSettings = {
   example: { archiveLogging: "on" },
   read: () => readRelayConfig(),
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /metrics", "数字 (Prometheus text format)", "the numbers (Prometheus text format)"],
+  ["GET /relay/state", "relay のいまの状態", "the relay's current state"],
+  ["GET /relay/healthz", "relay の死活確認", "the relay's health check"],
+  ["GET /archive", "archive に届いた投稿", "the posts that reached the archive"],
+]);

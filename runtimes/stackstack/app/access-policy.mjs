@@ -1,6 +1,6 @@
 /** Pure data-only policy evaluator shared by Defend and its short introduction. */
-const ACTIONS = ["read", "publish"];
-const EFFECTS = ["allow", "deny"];
+export const ACTIONS = ["read", "publish"];
+export const EFFECTS = ["allow", "deny"];
 
 function badRule(index, detail) {
   return `rules[${index}]: ${detail}`;

@@ -15,5 +15,5 @@ agent-gate: validate
 	bun test scripts/build-battles.test.ts scripts/composite-targets.test.ts scripts/native-runtime.test.ts scripts/native-coordination.test.ts scripts/authors.test.ts scripts/skill-evidence.test.ts scripts/checkpoint-writeups.test.ts
 	node --test challenges/stackstack-first-request/contract.test.mjs
 	node --test battles/microservice-migration-battle/iam-boundary.test.mjs
-	node --test runtimes/stackstack/names.test.mjs
+	node --test runtimes/stackstack/names.test.mjs runtimes/stackstack/console.test.mjs
 	node --test challenges/stackstack-defend/intro/*.test.mjs

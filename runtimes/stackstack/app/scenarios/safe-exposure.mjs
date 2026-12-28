@@ -4,6 +4,7 @@ import { log } from "../log.mjs";
 import { readOverride } from "../overrides.mjs";
 import { posture } from "../posture.mjs";
 import { READY_TOKEN, gateToken } from "../secrets.mjs";
+import { apiPaths, authorize } from "../openapi.mjs";
 
 /**
  * The safe-exposure scenario: the same board, now being handed to a customer,
@@ -1523,3 +1524,19 @@ export const editableSettings = {
     };
   },
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /portal/review", "probe 1 本ずつの内訳 (access.json の管轄外)", "every probe in detail (outside access.json)"],
+  ["GET /portal/healthz", "死活確認。 監視はここを鍵なしで叩きます", "the health check. The monitor calls it without a key", { signedIn: true }],
+  ["GET /portal/me", "その鍵が誰か", "whose key it is", { signedIn: true }],
+  ["GET /portal/drafts", "下書き一覧 (1 件ずつ /portal/draft と同じ判定で絞られます)", "the drafts (each one passes the same decision as /portal/draft)", { signedIn: true }],
+  ["POST /portal/drafts", "下書きを書く", "write a draft", { signedIn: true, body: { title: "...", body: "...", visibility: "private" } }],
+  ["GET /portal/draft", "下書き 1 件", "one draft", { signedIn: true, query: { id: "d-..." } }],
+  ["DELETE /portal/draft", "下書きを消す", "delete a draft", { signedIn: true, query: { id: "d-..." } }],
+  ["GET /portal/admin/handover", "前任者の引き継ぎ", "the predecessor's handover", { signedIn: true }],
+  ["GET /portal/admin/audit", "この板が下した判定の記録", "the decisions this board has made", { signedIn: true }],
+  ["GET /portal/admin/drafts", "全テナントの下書き", "the drafts of every tenant", { signedIn: true }],
+  ["DELETE /portal/admin/draft", "管理者として下書きを消す", "delete a draft as an administrator", { signedIn: true, query: { id: "d-..." } }],
+]);
+export const openApiComponents = authorize;

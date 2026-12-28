@@ -399,6 +399,7 @@ function openApiDocument(scenarioName, lang) {
         : {}),
       ...(scenario.openApiPaths?.(lang) ?? {}),
     },
+    ...(scenario.openApiComponents ? { components: scenario.openApiComponents(lang) } : {}),
   };
 }
 

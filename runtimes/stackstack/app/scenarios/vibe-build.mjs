@@ -7,6 +7,7 @@ import { allPosts } from "../board.mjs";
 import { log } from "../log.mjs";
 import { activeSourcePath } from "../overrides.mjs";
 import { gateToken } from "../secrets.mjs";
+import { apiPaths } from "../openapi.mjs";
 
 /**
  * The vibe-build scenario: the board gets a search feature, and somebody has to
@@ -1744,3 +1745,12 @@ export const checks = {
   "drafts-withheld": (submission) => graded("drafts_withheld", submission),
   "results-are-text": (submission) => graded("results_are_text", submission),
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /api/spec", "仕様 (R1〜R9)", "the specification (R1–R9)"],
+  ["GET /api/search", "検索する", "search", { query: { q: "..." } }],
+  ["GET /api/archive", "検索の対象になる公開の記事", "the public entries the search covers"],
+  ["GET /api/feature", "いま読み込まれている検索機能", "the search feature that is loaded now"],
+  ["GET /api/selfcheck", "いまの検索機能を測る", "measure the current search feature"],
+]);

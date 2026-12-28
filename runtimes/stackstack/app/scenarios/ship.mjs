@@ -4,6 +4,7 @@ import { log } from "../log.mjs";
 import { readOverride } from "../overrides.mjs";
 import { posture } from "../posture.mjs";
 import { READY_TOKEN, gateToken } from "../secrets.mjs";
+import { apiPaths } from "../openapi.mjs";
 
 /**
  * The ship scenario: the board runs, and nothing outside the ops console can
@@ -923,3 +924,17 @@ export const editableSettings = {
       : { ok: false, value: null, error: manifest.detail };
   },
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /shipyard/artifacts", "ビルド済み artifact の一覧", "the built artifacts"],
+  ["GET /shipyard/releases", "リリース記録の一覧", "the release records"],
+  ["POST /shipyard/releases", "いまの manifest でデプロイする", "deploy the current manifest"],
+  ["GET /shipyard/release", "1 件と、 stage ごとの経過", "one release and its stages", { query: { id: "rel-1" } }],
+  ["DELETE /shipyard/release", "リリース記録を消す", "delete a release record", { query: { id: "rel-1" } }],
+  ["GET /shipyard/secrets", "secret の名前と version", "the names and versions of the secrets"],
+  ["GET /shipyard/secrets/value", "secret の中身を読む (読んだことはログに残ります)", "read a secret's value (the log records it)"],
+  ["POST /shipyard/secrets/rotate", "secret を 1 つ入れ替える", "rotate a secret"],
+  ["GET /shipyard/state", "いまの状態のまとめ", "the current state"],
+  ["GET /site/healthz", "公開側のヘルスチェック", "the public side's health check"],
+]);

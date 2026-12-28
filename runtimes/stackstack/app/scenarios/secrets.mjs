@@ -5,6 +5,7 @@ import { log } from "../log.mjs";
 import { readOverride } from "../overrides.mjs";
 import { posture } from "../posture.mjs";
 import { READY_TOKEN, gateToken } from "../secrets.mjs";
+import { apiPaths } from "../openapi.mjs";
 
 /**
  * The secrets scenario: an operations credential was published onto the board,
@@ -1166,3 +1167,17 @@ export const editableSettings = {
       : { ok: false, value: null, error: manifest.detail };
   },
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /api/ops/keys", "鍵の棚卸し (secret は出ません)", "the keys (without their secrets)"],
+  ["POST /api/ops/break-glass/reveal", "ローカル引き継ぎ票を 1 度だけ開く", "open the local handover envelope, once"],
+  ["POST /api/ops/keys", "鍵を発行する", "issue a key", { headers: { "X-Break-Glass": "credential" } }],
+  ["POST /api/ops/keys/revoke", "鍵を失効させる", "revoke a key", { query: { keyId: "keyId" }, headers: { "X-Break-Glass": "credential" } }],
+  ["GET /api/ops/whoami", "提示した鍵が何者かを返す", "which key was presented", { headers: { "X-Ops-Key": "secret" } }],
+  ["GET /api/ops/policy", "カタログと、 いまの許可・拒否", "the catalog, and what is allowed and denied now"],
+  ["POST /api/ops/act", "action を 1 つ実行する", "run one action", { query: { action: "service:action" }, headers: { "X-Ops-Key": "secret" } }],
+  ["POST /api/ops/digest/run", "夜間ダイジェストをいま走らせる", "run the nightly digest now"],
+  ["GET /api/ops/journal", "許可も拒否も残る監査ログ", "the audit log of everything allowed and denied", { query: { limit: "100" } }],
+  ["GET /api/ops/state", "いまの状態のまとめ", "the current state"],
+]);

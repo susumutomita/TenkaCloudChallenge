@@ -1,10 +1,11 @@
-import { validatePolicy, decide } from "../access-policy.mjs";
+import { ACTIONS, EFFECTS, validatePolicy, decide } from "../access-policy.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readOverride } from "../overrides.mjs";
 import { log } from "../log.mjs";
 import { posture } from "../posture.mjs";
 import { READY_TOKEN, gateToken } from "../secrets.mjs";
+import { apiPaths, authorize } from "../openapi.mjs";
 
 /**
  * The defend scenario: the board grew a drafts feature, the feature hands other
@@ -1140,3 +1141,15 @@ export const editableSettings = {
   },
   read: () => loadPolicy(),
 };
+
+/** What the API console lists besides the board itself. The pages are left out: a browser opens them. */
+export const openApiPaths = apiPaths([
+  ["GET /api/drafts", "自分に見えてよい下書きの一覧", "the drafts the sender may see", { signedIn: true }],
+  ["POST /api/drafts", "下書きを新しく書く", "write a new draft", { signedIn: true, body: { title: "...", body: "..." } }],
+  ["GET /api/draft", "下書き 1 件 (本文つき)", "one draft, with its body", { signedIn: true, query: { id: "d-..." } }],
+  ["POST /api/publish", "下書きを公開キューへ載せる", "put a draft on the public queue", { signedIn: true, query: { id: "d-..." } }],
+  ["GET /api/published", "公開キュー (本文は載りません)", "the public queue (without bodies)"],
+  ["GET /api/policy", "いま読み込まれている方針とその検証結果", "the policy in force and whether it is valid"],
+  ["GET /api/drill", "走り続けている計測の内訳", "the breakdown of the running measurement"],
+]);
+export const openApiComponents = authorize;
