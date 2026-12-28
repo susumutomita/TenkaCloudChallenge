@@ -7,10 +7,10 @@
   "visibility": "public",
   "difficulty": 2,
   "estimatedDuration": "40 分",
-  "shortDescription": "話題の「AI セキュリティ」企業を名乗る無料診断の案内が届いた。LP と転送された資料を突き合わせ、内容を確かめ、申し込みを判断する材料を証拠で示そう。",
-  "instructions": "## 状況\n\n最近、「AI セキュリティ」をうたう会社の株が、中身が確認されないまま話題だけで連日ストップ高 (1 日に上がってよい上限まで株価が上がること) になっている。そんな中、あなたの会社 (架空の「ひなた食品」) の経理部に、話題の一社「カゲロウシールド」を名乗るメールが届いた。経理部の同僚は「無料でセキュリティ診断してくれるらしい。申し込んでいい?」と聞いてきている。\n\nあなたは社内のセキュリティ担当として、その会社の LP (ランディングページ = 広告やメールのリンク先として作られた、申し込みを促すための 1 枚の Web ページ) と、同僚が転送してきた資料を調べる。申し込みを判断するため、会社についての表示や連絡先、案内の内容を資料と突き合わせる。表示や案内が資料で裏付けられるかを調べ、判断の根拠となる値を示そう。\n\n登場する会社・人物・製品・ドメイン (Web サイトやメールアドレスの `@` の後ろにある名前) はすべて架空のもの。実在の会社や銘柄とは関係ない。\n\n## 最初の一手\n\nParticipant Portal で「起動」を押すと、あなた専用の環境が立ち上がる。「アクセス先 URL」に `Web` が出たら開く。表示されるのが LP だ。ページの一番下には「会社概要」「IR 情報」(会社が投資家向けに公表する情報) と、同僚から転送された資料一覧へのリンクがある。\n\nまずは LP を上から下まで読み、「本当だろうか」と思った数字や表示をメモしよう。ブラウザの「ページのソースを表示」(Ctrl+U、Mac は ⌘+Option+U) も使ってよい。\n\nLP のフォームには実在する ID・パスワード・個人情報を絶対に入力しないこと。このフォームは訓練用で、送信しても内容は保存されないが、そもそも入力しないのが正しい対応だ。\n\n## 提出するもの\n\nチェックポイントは 6 つ。それぞれ、調査の根拠になる値 (数字、登録番号、電話番号、ドメインなど) を、そのチェックポイントの入力欄に提出する。どの値を出すかは各チェックポイントの名前と、このあとの説明で判断する。\n\n- キャンペーンの残り時間: ページを開き直すたびに表示される残り時間は何分から始まるか (分の数)\n- 導入実績の数字: 実際に有償で契約している法人は何社か\n- 認証バッジ: LP の認証表示を台帳と照合し、確認が必要と判断した登録番号\n- お客様の声: お客様の声の裏付けを調べ、確認対象と判断した顔写真の素材番号 (4 桁)\n- サポート窓口: 案内と会社資料を照合し、確認対象と判断した電話番号\n- 診断案内メール: 差出人の情報と会社資料を照合し、確認対象と判断したドメイン\n\n正解するとそのチェックポイントの点数 (15 点または 20 点、合計 100 点) が入る。間違えると 1 回につき 1 点引かれる (合計が 0 点未満になることがある)。ヒントにもそれぞれ減点がある。\n\n**答えの形:** 各欄に、画面やメールから読み取った値を入れる。表記のゆれ（全角/半角、余分な空白、大文字小文字の違いなど）は採点が吸収する場合があるので、見たまま写してよい。\n\n## ゴール\n\n6 つの値をすべて正しく提出できたら終わり。最後に、同僚へ申し込みについてどう助言するかを、見つけた証拠を使って 2〜3 文で説明できるようにしておこう (説明は自動採点されない)。",
-  "description": "AI セキュリティ銘柄の過熱 (いわゆるセキュリティ株バブル) を題材にした防御側の分析演習。架空ベンダーの LP が使う信頼の演出 (水増しした導入社数とロゴ、台帳と合わない認証バッジ、素材写真を使い回したお客様の声、開くたびにリセットされるカウントダウン、根拠のない「AI」表現、背景色に溶けた注記) と、そこからつながるソーシャルエンジニアリング (偽サポート電話への誘導、管理者パスワードとワンタイムコードを求める無料診断フォーム、紹介を装った案内メール、公式に似せたドメイン) を、資料の突き合わせで証明する。6 つの答えはすべて実行ごとの FLAG_SEED から導出される。フォームはコンテナ自身にだけ送信され、本文は読み捨てられて保存・転送されない。",
-  "writeup": "## 何が起きていたか\n\nLP は「数字」「第三者のお墨付き」「他人の評価」「時間の圧力」で信頼と焦りを作り、最後に「サポート」や「無料診断」の形で、パスワードやワンタイムコードを差し出させる流れになっていた。株価の急騰を宣伝文句に使うこと自体も、製品の中身ではなく話題性で判断させる演出だ。\n\n- **残り時間**: カウントダウンはページを開いた時刻から一定の分数を足しているだけで、開き直すたびに同じ値へ戻る。「残り 3 社」も固定の文字列。本物の締め切りは時刻で示され、開き直しても動かない。\n- **導入社数**: 「12,000 社突破」は無料診断・資料請求の登録数の累計で、注記 ※1 は背景とほぼ同じ色の小さな文字で書かれていた。IR 情報が示す有償契約数は数十社。※2 の「99.9% 遮断」も既知の検体 200 件だけの社内測定で、※3 の「AI」はルールベース判定を含む呼び名、※4 のロゴは検討中の企業を含む。\n- **認証バッジ**: マークは誰でも描ける。発行元の台帳で登録番号を引くと、1 つは別の事業者・別の種類の認証の番号だった。\n- **お客様の声**: 名前も会社も違う 2 人に、同じ素材写真 (同じ番号の画像) が使われていた。※5 は「イメージです」と書いている。\n- **サポート窓口**: チャットは「代表は混んでいる」と言って、会社が公表していない直通番号へ誘導し、電話で管理者パスワードとワンタイムコードを聞き出そうとしていた。IR 情報は「パスワードを伺うことはない」と明言している。\n- **案内メール**: 差出人の表示名は本物らしいが、ドメインは公式によく似た別物 (whois では 3 日前に登録)。「情報システム部から紹介された」「共有済みなので返信不要」という一文は、社内に確認させないための口実づくり (プリテキスティング) だ。フォームの隠しフィールドも同じドメインを指していた。ヘッダーの `spf=pass` は「そのドメインの持ち主が送った」ことしか示さず、似せたドメインを取った攻撃者なら当然 pass する。\n\n## 見抜き方と対策\n\n数字は注記と一次資料 (IR・台帳) で裏を取る。認証は発行元の台帳で番号・事業者・種類まで照合する。写真は画像の出どころ (ファイル名、画像検索) を見る。連絡先は、相手が示した番号やリンクではなく、自分で調べた公式の窓口から確かめる。メールは表示名ではなくドメインを 1 文字ずつ見る。そして「無料診断」でもパスワードとワンタイムコードは誰にも渡さない。組織としては、外部への資格情報入力を止める仕組み (パスワードマネージャーの自動入力が別ドメインで働かないこと、フィッシングに強い認証方式) と、迷ったら報告できる窓口を用意する。",
+  "shortDescription": "話題の会社から、無料診断の案内が届いた。本当に、その会社から来たのだろうか。届いたものを会社の資料と見比べて、申し込んでよいかを決めよう。",
+  "instructions": "## はじめに\n\nあなたは、食品会社「ひなた食品」のセキュリティ担当だ。経理部の同僚が、こう聞いてきた。\n\n> カゲロウシールドから、無料のセキュリティ診断の案内が来ました。申し込んでいいですか?\n\nカゲロウシールドは、AI を使ったセキュリティ製品の会社だ。このごろ大きな話題で、株は連日のストップ高になっている。ストップ高とは、1 日に上がってよい上限まで株価が上がることだ。\n\nでは、この案内は本当にカゲロウシールドから来たのだろうか。それを確かめて同僚に返事をするのが、あなたの仕事だ。\n\nここに出てくる会社も人も製品も、すべて架空のものだ。\n\n## 最初の一手\n\n1. **「起動・再開」** を押す。少し待つと **「環境を開く」** が出るので、押して案内のページを開こう。申し込んでもらうために作られた 1 枚のページで、LP (ランディングページ) と呼ばれる。\n2. いちばん上の黒い帯が、あなたの調査机だ。**「届いたもの」** と **「確かめる資料」** が並んでいる。いつでも行き来できる。\n3. 案内のページを上から下まで読む。「本当だろうか」と思った数字や連絡先をメモしよう。\n4. 「確かめる資料」を開き、メモしたことが資料と合うかを調べる。\n\n案内のページの申し込み欄には、何も入力しないこと。\n\n## 答え方\n\n調べることは 6 つある。見つけた答えを、下の同じ名前の欄に入れて提出する。\n\n- **キャンペーンの残り時間:** ページを開き直すと、残り時間は何分から始まるか。\n- **契約している会社の数:** お金を払って契約している会社は、本当は何社か。\n- **認証バッジの登録番号:** 3 つのバッジを台帳で調べる。台帳と合わないものがあれば、その番号。\n- **お客様の写真の番号:** 3 人の写真を見比べる。おかしな写真があれば、その 4 桁の番号。\n- **サポートの電話番号:** 届いたものに書かれた電話番号を、会社の資料と比べる。会社のものでなければ、その番号。\n- **メールの差出人のドメイン:** ドメインは、メールアドレスの `@` の後ろの部分だ。会社のドメインと比べる。会社のものでなければ、差出人のドメイン。\n\n正しければ 15 点か 20 点が入り、全部で 100 点になる。間違えると 1 回ごとに 1 点引かれる。手が止まったらヒントを開こう。開くと点が引かれる。\n\n## ゴール\n\n6 つの答えをそろえて、同僚に返事ができること。申し込んでよいか、そう考える理由は何か。2〜3 文で言ってみよう。そのあと **「解説と対策」** を開き、返事の例と比べよう。",
+  "description": "話題の会社の名前をかたる無料診断の案内を調べる、守る側の演習。参加者は、届いたもの (LP、メール、チャットの記録) を、確かめる資料 (会社概要、会社のお知らせ、認証の台帳、ドメインの登録情報) と見比べ、案内が本物の会社から来たのかを判断する。題材は、開くたびに戻る残り時間、水増しした社数と読みにくい注記、他社の番号を使った認証バッジ、素材写真を使い回したお客様の声、会社のものではない電話番号、よく似たドメイン。6 つの答えは、すべて実行ごとの FLAG_SEED から作られる。フォームの送信先は同じコンテナだけで、本文は読み捨てられ、保存も転送もされない。",
+  "writeup": "## 結論\n\nこの案内は、カゲロウシールドから来たものではない。だれかが会社の名前を使い、管理者のパスワードとワンタイムコードを集めようとしていた。申し込んではいけない。\n\n同僚には、たとえばこう返事をする。\n\n> 申し込まないでください。差出人のドメインも電話番号も、会社が公開しているものと違います。会社は「パスワードを聞くことはない」とも書いています。もし何か入力していたら、すぐに教えてください。\n\n## 決め手になったこと\n\n- **メールの差出人のドメイン:** 会社のドメインは `kageroshield.example` だけだ。差出人のものは、よく似た別のドメインだった。メールの 3 日前に、名前を隠して登録されていた。案内のページも同じドメインにあった。\n- **サポートの電話番号:** 会社の番号ではなかった。チャットは「代表電話は混み合っています」と言い、本物の会社に電話させないようにしていた。\n\nメールの「送信元の検査: 合格」は、安心の理由にならない。これは SPF というしくみの結果で、「そのドメインの持ち主が許したコンピューターから送られた」という意味だ。よく似たドメインの持ち主が、自分で送っても合格になる。\n\n## 信じさせ、急がせるしかけ\n\n- **認証バッジの登録番号:** 2 つは会社の本物の番号を写したもので、1 つは別の会社の番号だった。本物が混ざっていると、全部が本物に見える。\n- **お客様の写真の番号:** 別の人のはずの 2 人が、同じ写真だった。だれでも買える写真を使った、作り話だ。\n- **契約している会社の数:** 12,000 は、診断や資料請求に申し込んだ人の数だった。それは、読みにくい小さな文字でだけ書かれていた。99.9% も、自分たちで選んだ 200 件で測った数だ。\n- **キャンペーンの残り時間:** 開くたびに同じ時間から始まる。締め切りは無い。考える時間を与えないための飾りだ。\n- **メールの文:** 「情報システム部もご存じです。返信は不要です」と書けば、社内で確かめる人が減る。\n\n話題の会社の名前が使われたのも、同じ理由だ。株が上がっていることは、案内が本物かどうかと関係がない。\n\n## 自分を守るには\n\n- 連絡先は、届いたものからではなく、自分で探した会社のページから調べる。\n- アドレスは、名前ではなくドメインを 1 文字ずつ見る。\n- 認証マークは、台帳で番号、会社、種類の 3 つを確かめる。\n- パスワードとワンタイムコードは、だれにも教えない。無料の診断でも、サポートの電話でも同じだ。\n\n会社としては、パスワード管理ソフトを使うとよい。登録したページと違うドメインでは、パスワードが自動で入らないからだ。ドメインが違うと使えないサインイン方法 (パスキーなど) は、さらに強い。迷った人がすぐに聞ける窓口も決めておこう。",
   "tags": [
     "social-engineering",
     "phishing-awareness",
@@ -31,104 +31,104 @@
     }
   ],
   "learningGoals": [
-    "LP の数字・ロゴ・認証マーク・お客様の声を、注記や一次資料 (IR・発行元の台帳) と突き合わせて確かめられるようになる",
-    "カウントダウンや「残りわずか」の表示が、判断を急がせる演出かどうかを自分で確かめられるようになる",
-    "偽のサポート窓口・資格情報を求めるフォーム・紹介を装うメール・似せたドメインが、一つの誘導の流れになっていることを説明できるようになる"
+    "数字、認証マーク、お客様の声を、そのまま信じずに元の資料で確かめられるようになる",
+    "残り時間や「残りわずか」が、急がせるための演出かどうかを自分で確かめられるようになる",
+    "電話番号やドメインを、相手が教えてきたものではなく、会社が公開しているものと比べられるようになる"
   ],
   "i18n": {
     "en": {
       "name": "Question the Limit-Up Landing Page",
-      "shortDescription": "A free-diagnosis offer arrived from a hyped \"AI security\" company. Cross-check its landing page with the forwarded material and collect evidence to decide whether to sign up.",
-      "instructions": "## The situation\n\nLately, shares in companies that advertise \"AI security\" have been hitting limit-up day after day (rising by the maximum a stock is allowed to rise in one day) on hype alone, before anyone checks what the products do. In the middle of this, the accounting team at your company (the fictional \"Hinata Foods\") received an email from someone claiming to be one of those hot companies, \"Kagero Shield\". A colleague in accounting asks: \"They're offering a free security check. Should I sign up?\"\n\nAs your company's security person, you examine that company's LP (landing page: a single web page built as the target of an ad or email link, designed to get you to sign up) and the material your colleague forwarded. Compare the company claims, contact details and instructions with the material to decide whether to sign up. Submit the values that support your findings.\n\nEvery company, person, product and domain (the name in a web address, or after the `@` in an email address) in this problem is fictional and has nothing to do with any real company or stock.\n\n## First move\n\nIn Participant Portal, select **起動 (Start)**. Your own environment starts. When `Web` appears under **Access URLs**, open it: that is the LP. At the bottom of the page are links to the company profile, IR information (what the company publishes for investors) and the list of material your colleague forwarded.\n\nRead the LP from top to bottom and note every number or claim that makes you think \"is that really true?\" You may also use the browser's **View Page Source** (Ctrl+U, or Cmd+Option+U on a Mac).\n\nNever type a real ID, password or personal details into the LP's form. The form is a training form and stores nothing, but not filling it in at all is the correct response.\n\n## What you submit\n\nThere are six checkpoints. For each, submit the value that supports your investigation (a number, a registration number, a phone number, a domain and so on) in that checkpoint's field. Use each checkpoint's name and the list below to decide which value it asks for.\n\n- The campaign timer: how many minutes the countdown starts from each time the page is reopened (the number of minutes)\n- The customer count: how many companies actually hold a paid contract\n- The certification badges: the registration number you identify for follow-up after comparing the LP with the registry\n- Customer testimonials: the stock-image number (4 digits) you identify for follow-up after examining the testimonials\n- The support line: the phone number you identify for follow-up after comparing the contact details\n- The diagnosis email: the domain you identify for follow-up after comparing the sender details with company information\n\nA correct answer earns that checkpoint's points (15 or 20, 100 in total). Each wrong answer costs 1 point, and the total can go below zero. Hints also cost points.\n\n**Answer format:** paste the value as you read it. Harmless spelling variants (full-width/half-width, extra spaces, letter case) may still be accepted.\n\n## Goal\n\nYou are done when all six values are submitted correctly. Finally, be ready to explain to your colleague in two or three sentences, using the evidence you found, what you advise about signing up (the explanation is not automatically scored).",
-      "description": "A defender-side analysis exercise themed on the overheated market for \"AI security\" stocks (the so-called security-stock bubble). Participants prove, by cross-checking material, the trust tricks on a fictional vendor's LP (an inflated customer count and logo wall, certification badges the registry does not back, testimonials reusing one stock portrait, a countdown that resets on every load, vague \"AI\" claims, fine print rendered in the background colour) and the social engineering it funnels into (steering to a fake support phone line, a free-diagnosis form that asks for admin passwords and one-time codes, a pretexting email that claims an internal referral, a lookalike domain). All six answers derive from the per-run FLAG_SEED. The form posts only to the container itself, which discards the body without storing or forwarding it.",
-      "writeup": "## What was going on\n\nThe LP built trust and urgency with numbers, third-party endorsement, other people's opinions and time pressure, then funnelled visitors into handing over passwords and one-time codes under the banner of \"support\" or a \"free diagnosis\". Advertising the stock's surge is itself part of the act: it invites you to judge the company by hype instead of by its product.\n\n- **Timer**: the countdown just adds a fixed number of minutes to the moment the page loads, so it resets to the same value on every reload. \"3 slots left\" is a fixed string. A real deadline is a point in time and does not move when you reload.\n- **Customer count**: \"12,000 companies\" is the cumulative number of free-diagnosis and brochure sign-ups; footnote ※1 was tiny text nearly the same colour as the background. IR information gives a paid-customer count of a few dozen. ※2's \"99.9% blocked\" is an in-house test on 200 known samples, ※3's \"AI\" includes rule-based checks, and ※4's logos include companies only considering the product.\n- **Badges**: anyone can draw a seal. Looking the registration numbers up in the issuer's registry shows one belongs to a different company and a different kind of certification.\n- **Testimonials**: two people with different names and companies share the same stock portrait (the same image number). ※5 says the testimonials are \"for illustration\".\n- **Support line**: the chat claims the main line is busy and steers you to an unpublished direct number, where it tries to get admin passwords and one-time codes by phone. The IR page states the company never asks for passwords.\n- **Email**: the sender's display name looks genuine but the domain is a lookalike of the official one (registered three days earlier according to whois). \"Your IT department referred us\" and \"already shared with them, no need to reply\" are a pretext to stop you checking internally. The form's hidden field points at the same domain. The header's `spf=pass` only shows that the domain's owner sent it, and an attacker who registered the lookalike passes trivially.\n\n## How to spot it and defend\n\nCheck numbers against footnotes and primary sources (IR, registries). Verify certifications in the issuer's registry down to number, holder and scheme. Check where photos come from (file names, reverse image search). Confirm contacts through an official channel you looked up yourself, never the number or link you were given. Read the email domain character by character, not the display name. And never hand passwords or one-time codes to anyone, \"free diagnosis\" or not. As an organization, make credential entry on foreign sites hard (password-manager autofill that refuses other domains, phishing-resistant authentication) and give people an easy place to report when in doubt.",
+      "shortDescription": "A company that everybody talks about offers you a free security check. Does the offer really come from that company? Compare what you received with its own documents, and decide whether to sign up.",
+      "instructions": "## Introduction\n\nYou look after security at a food company called Hinata Foods. A colleague in accounting asks you:\n\n> Kagero Shield is offering us a free security check. Should I sign up?\n\nKagero Shield sells security products that use AI. Everybody is talking about it, and its shares go limit-up day after day. Limit-up means that the price has risen by the most that is allowed in one day.\n\nBut does this offer really come from Kagero Shield? Your job is to find out, and to give your colleague an answer.\n\nAll companies, people and products here are fictional.\n\n## First move\n\n1. Select **Start / resume**. After a moment **Open environment** appears. Select it to open the page with the offer. It is a single page made to get you to sign up, which is called a landing page.\n2. The black bar at the top is your desk. It holds **What you received** and **What you can check it against**. You can move between them at any time.\n3. Read the page with the offer from top to bottom. Note every number and every contact that makes you think \"is that true?\"\n4. Open the documents under \"What you can check it against\", and see whether they agree with your notes.\n\nDo not enter anything in the form on the page.\n\n## How to answer\n\nThere are six things to find out. Enter each answer in the field with the same name below, and submit it.\n\n- **Time left in the campaign:** when you open the page again, how many minutes does the time start from?\n- **Companies with a contract:** how many companies really pay for a contract?\n- **Number of a certification badge:** look up the three badges in the register. If one does not agree with it, enter its number.\n- **Number of a customer's picture:** compare the pictures of the three customers. If something is odd, enter the four digits of that picture.\n- **Telephone number of the support:** compare the telephone number in what you received with the company's documents. If it is not the company's, enter it.\n- **Domain of the sender:** a domain is the part after the `@` of an email address. Compare it with the company's domain. If it is not the company's, enter the domain of the sender.\n\nA right answer earns 15 or 20 points, 100 in total. Each wrong one costs 1 point. Open a hint when you are stuck. Hints cost points.\n\n## Goal\n\nFind all six answers, and be able to answer your colleague. Should they sign up, and why do you think so? Try to say it in two or three sentences. Then open **Explanation and prevention**, and compare it with the answer that we give there.",
+      "description": "An exercise for defenders about an offer of a free security check in the name of a company that everybody talks about. Participants compare what was received (landing page, email, record of a chat) with what it can be checked against (company profile, company news, certification register, domain records), and decide whether the offer comes from the real company. It shows a countdown that starts again on every load, an inflated number of customers with fine print that is hard to read, a certification badge with the number of another company, testimonials that share a stock picture, a telephone number that is not the company's, and a domain that looks like the real one. All six answers are derived from the FLAG_SEED of the run. The form posts only to its own container, which discards the body and neither stores nor forwards it.",
+      "writeup": "## The answer\n\nThe offer does not come from Kagero Shield. Somebody uses the company's name to collect administrator passwords and one-time codes. Your colleague must not sign up.\n\nYou could answer, for example:\n\n> Please do not sign up. The sender's domain and the telephone number are not the ones that the company publishes. The company also says that it never asks for a password. If you have entered anything, please tell me right away.\n\n## What settled it\n\n- **Domain of the sender:** the company uses only `kageroshield.example`. The sender's domain looks like it, but it is another one. Somebody registered it three days before the email, and hid their name. The page with the offer is on that same domain.\n- **Telephone number of the support:** it is not the company's number. The chat says that the main number is always busy, so that nobody calls the real company.\n\nThe line \"Sender check: pass\" in the email is no reason to trust it. It is the result of a check called SPF. It means that the email came from a computer that the owner of the domain allows. The owner of a domain that looks like the real one passes as well.\n\n## What made it look genuine and urgent\n\n- **Number of a certification badge:** two numbers are copied from the real company, and one belongs to another company. When some of it is genuine, all of it looks genuine.\n- **Number of a customer's picture:** two people who should be different have the same picture. The testimonials are made up, with a picture that anybody can buy.\n- **Companies with a contract:** 12,000 is the number of people who asked for a check or a brochure. Only small text that is hard to read says so. The 99.9% was measured with 200 samples that they chose themselves.\n- **Time left in the campaign:** it starts from the same time whenever the page is opened. There is no deadline. It is there so that you do not stop to think.\n- **The words of the email:** \"Your IT department already knows about this email. You do not need to reply\" makes fewer people ask inside the company.\n\nThe name of a company that everybody talks about does the same. That its shares go up says nothing about whether the offer is genuine.\n\n## How to protect yourself\n\n- Look up contacts on a page of the company that you found yourself, never in what you received.\n- In an address, read the domain letter by letter, not the name.\n- Check a certification mark in the register: the number, the company and the certification.\n- Never give a password or a one-time code to anybody, not for a free check and not on the telephone.\n\nIn a company, a password manager helps: it does not fill in a password on a domain that it does not know. Ways to sign in that do not work on another domain, such as passkeys, are stronger still. Also decide whom people can ask when they are not sure.",
       "learningGoals": [
-        "Check an LP's numbers, logos, certification seals and testimonials against footnotes and primary sources (IR, the issuer's registry)",
-        "Test for yourself whether a countdown or \"only a few left\" is a device to rush your decision",
-        "Explain how a fake support line, a credential-collecting form, a pretext email and a lookalike domain form one funnel"
+        "Check numbers, certification marks and testimonials against their source instead of believing them",
+        "Test for yourself whether a countdown or \"only a few left\" is there to rush you",
+        "Compare telephone numbers and domains with what the company itself publishes, not with what the sender tells you"
       ],
       "checks": [
         {
           "id": "campaign-timer",
-          "label": "The campaign timer",
+          "label": "Time left in the campaign (minutes)",
           "hints": [
             {
               "id": "campaign-timer-1",
-              "content": "[Observe] If the deadline were real, the time left would keep shrinking even when you reopen the page. Open the LP twice a few minutes apart and compare the time left."
+              "content": "If the deadline were real, the time left would keep going down even when you open the page again. Remember the time that you see now, and reload the page."
             },
             {
               "id": "campaign-timer-2",
-              "content": "[Confirm] Read the display (hours:minutes:seconds) right after a reload. If it always starts from the same value, submit just the minutes (for example, 23 for 00:23:00). The timer element in the page source shows the same value."
+              "content": "Read the time right after a reload. It shows hours, minutes and seconds. Enter only the number in the middle. For `00:23:00` that is `23`."
             }
           ]
         },
         {
           "id": "customer-count",
-          "label": "The customer count",
+          "label": "Companies with a contract",
           "hints": [
             {
               "id": "customer-count-1",
-              "content": "[Observe] The small mark next to the big number (※1) means there is a footnote somewhere. The footnotes at the very bottom are written in almost the background colour. Select all (Ctrl+A) to highlight them, or read them in the page source."
+              "content": "The small `*1` next to 12,000 means that there is an explanation somewhere. At the very bottom of the page there is small text in a pale colour. It is easier to read when you select it with the mouse. It says what the 12,000 are."
             },
             {
               "id": "customer-count-2",
-              "content": "[Confirm] Footnote ※1 says the number of paying corporate customers is published elsewhere. Open \"IR 情報\" (IR information) at the bottom of the page and submit just that number."
+              "content": "The company publishes the real number itself. Open \"Company news\" and look for the companies with a paid contract. Enter only the number."
             }
           ]
         },
         {
           "id": "cert-badges",
-          "label": "The certification badges",
+          "label": "Number of a certification badge",
           "hints": [
             {
               "id": "cert-badges-1",
-              "content": "[Observe] Anyone can draw a certification seal. The way to check one is to look its registration number up in the registry the issuer publishes. A copy of that registry is in the forwarded material."
+              "content": "Anybody can draw a mark. Whether it is genuine is in the register of the body that issued it. Open \"Certification register\"."
             },
             {
               "id": "cert-badges-2",
-              "content": "[Confirm] Look up each of the three badge numbers on the LP in the registry. Compare the company name and certification type too, then submit the number you identify for follow-up, in the form `FS-12345`."
+              "content": "Look up the numbers of the three badges in the register, one by one. It is not enough that a number is there. Are the company and the certification the same as on the badge? Enter the number that differs, in the form `FS-12345`."
             }
           ]
         },
         {
           "id": "customer-voices",
-          "label": "Customer testimonials",
+          "label": "Number of a customer's picture (4 digits)",
           "hints": [
             {
               "id": "customer-voices-1",
-              "content": "[Observe] Read footnote ※5 next to the testimonials heading. Then compare the three portraits. Different names, different companies, and yet...?"
+              "content": "The three customers have different names and different companies. What about their pictures? Compare the three."
             },
             {
               "id": "customer-voices-2",
-              "content": "[Confirm] Right-click a portrait and choose \"Open image in new tab\": the address contains a 4-digit number. Map each portrait to its named customer and decide which 4-digit image number to submit."
+              "content": "Near the bottom of each picture there is small text: `STOCK #` and four digits. That is the number of a picture that anybody can buy. Two different people have a picture with the same number. Enter those four digits."
             }
           ]
         },
         {
           "id": "support-line",
-          "label": "The support line",
+          "label": "Telephone number of the support",
           "hints": [
             {
               "id": "support-line-1",
-              "content": "[Observe] \"If it's urgent, call this number instead\" is a classic way to pull people away from the real contact point. The company profile and IR information list the contacts the company itself publishes."
+              "content": "To check a contact, do not use the number that the sender gives you. Compare it with the number that the company publishes. It is in \"Company profile\" and in \"Company news\"."
             },
             {
               "id": "support-line-2",
-              "content": "[Confirm] Compare the phone number the chat gives (bottom right of the LP and chat-log.txt) with the main number in the company profile and IR information. Use the comparison to choose which number to submit, including hyphens."
+              "content": "The page, the email and the chat all give the same telephone number. It is not the one that the company publishes. Enter the number from the page, the email and the chat."
             }
           ]
         },
         {
           "id": "mail-sender",
-          "label": "The diagnosis email",
+          "label": "Domain of the sender",
           "hints": [
             {
               "id": "mail-sender-1",
-              "content": "[Observe] The sender's display name in an email is whatever the sender types. What matters is the domain after the `@`. IR information states the domain the company uses for email."
+              "content": "Senders can write any name they like. What counts is the part of the address after the `@`. \"Company news\" says which domain the company uses."
             },
             {
               "id": "mail-sender-2",
-              "content": "[Confirm] Compare what follows the `@` on mail.eml's From line with the official domain, one character at a time (watch for 0 vs o, 1 vs l, rn vs m, swapped letters, extra hyphens or words). Check its registration date in whois.txt, then submit that domain."
+              "content": "Compare the part after the `@` of the sender with the domain of the company, letter by letter. Watch for `0` and `o`, `1` and `l`, the order of the letters, and an extra `-` or word. \"Domain records\" also shows who registered it, and when. Enter the part after the `@` of the sender."
             }
           ]
         }
@@ -152,108 +152,108 @@
     "checks": [
       {
         "id": "campaign-timer",
-        "label": "キャンペーンの残り時間",
+        "label": "キャンペーンの残り時間 (分)",
         "points": 15,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "campaign-timer-1",
-            "content": "【観察】締め切りの表示が本物なら、ページを開き直しても残り時間は減り続けるはず。数分あけて LP を 2 回開き、表示された残り時間を比べよう。",
+            "content": "締め切りが本物なら、ページを開き直しても残り時間は減り続けるはずだ。いまの残り時間をおぼえて、ページを再読み込みしてみよう。",
             "penalty": 3
           },
           {
             "id": "campaign-timer-2",
-            "content": "【確認】再読み込みした直後の表示 (時:分:秒) を読む。毎回同じ値から始まるなら、その分の数だけを提出する (例: 00:23:00 なら 23)。ページのソースで timer の要素を見ても同じ値がわかる。",
+            "content": "再読み込みした直後の表示を読む。時間、分、秒の順に並んでいる。まん中の数だけを答える。たとえば `00:23:00` なら `23` だ。",
             "penalty": 4
           }
         ]
       },
       {
         "id": "customer-count",
-        "label": "導入実績の数字",
+        "label": "契約している会社の数",
         "points": 15,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "customer-count-1",
-            "content": "【観察】大きな数字の右上の小さな記号 (※1) は、どこかに注記があるという印。ページ最下部の注記は背景とほぼ同じ色で書かれている。全選択 (Ctrl+A) で文字を反転させるか、ページのソースで読もう。",
+            "content": "12,000 の横にある小さな `*1` は、どこかに説明があるという印だ。ページのいちばん下に、うすい色の小さな文字がある。マウスでなぞって選ぶと読みやすい。12,000 が何の数なのかがわかる。",
             "penalty": 3
           },
           {
             "id": "customer-count-2",
-            "content": "【確認】注記 ※1 は、有償で契約中の法人数を別の資料で示すと書いている。ページ下部の「IR 情報」を開き、その社数の数字だけを提出する。",
+            "content": "本当の数は、会社が自分で発表している。「会社のお知らせ」を開き、有償で契約している会社の数を探そう。数字だけを答える。",
             "penalty": 4
           }
         ]
       },
       {
         "id": "cert-badges",
-        "label": "認証バッジ",
+        "label": "認証バッジの登録番号",
         "points": 15,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "cert-badges-1",
-            "content": "【観察】認証マークの絵や文字は誰でも作れる。確かめる方法は、発行元が公開している台帳で登録番号を引くこと。転送された資料の中に台帳の写しがある。",
+            "content": "マークの絵は、だれでも作れる。本物かどうかは、マークを出した団体の台帳でわかる。「認証の台帳」を開こう。",
             "penalty": 3
           },
           {
             "id": "cert-badges-2",
-            "content": "【確認】LP の 3 つのバッジの登録番号を、台帳で 1 つずつ探す。事業者名と認証の種類も比べ、提出対象と判断した番号を `FS-12345` の形で記す。",
+            "content": "3 つのバッジの番号を、台帳で 1 つずつ探す。番号が載っているだけでは足りない。会社の名前と認証の種類も、バッジと同じだろうか。違っていた番号を `FS-12345` の形で答える。",
             "penalty": 4
           }
         ]
       },
       {
         "id": "customer-voices",
-        "label": "お客様の声",
+        "label": "お客様の写真の番号 (4 桁)",
         "points": 15,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "customer-voices-1",
-            "content": "【観察】お客様の声の見出しにある ※5 の注記を読もう。次に、3 人の顔写真を見比べる。名前も会社も違うのに…?",
+            "content": "3 人は、名前も会社も違う。では、写真はどうだろう。3 枚を見比べよう。",
             "penalty": 3
           },
           {
             "id": "customer-voices-2",
-            "content": "【確認】顔写真を右クリックして「画像を新しいタブで開く」と、アドレスに 4 桁の番号がある。各画像と人物の対応を整理し、提出対象の 4 桁を判断する。",
+            "content": "写真の下のほうに、`STOCK #` と 4 桁の番号が小さく書かれている。だれでも買える写真に付く番号だ。別の人なのに同じ番号の写真がある。その 4 桁を答える。",
             "penalty": 4
           }
         ]
       },
       {
         "id": "support-line",
-        "label": "サポート窓口",
+        "label": "サポートの電話番号",
         "points": 20,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "support-line-1",
-            "content": "【観察】「お急ぎの方はこちらへ」と別の窓口へ誘導するのは、本物の窓口から引き離すための典型的なやり方。会社概要と IR 情報には、会社自身が公表している窓口が載っている。",
+            "content": "連絡先を確かめるときは、相手が教えてきた番号を使わない。会社が自分で公開している番号と比べる。「会社概要」と「会社のお知らせ」にある。",
             "penalty": 4
           },
           {
             "id": "support-line-2",
-            "content": "【確認】チャット (LP 右下と chat-log.txt) が案内する電話番号と、会社概要・IR 情報の代表電話を比べる。資料で照合した結果に基づき、提出対象の番号をハイフン付きで記す。",
+            "content": "案内のページ、メール、チャットの 3 つに、同じ電話番号が出てくる。会社が公開している番号とは違うはずだ。3 つに出てくるほうの番号を、そのまま答える。",
             "penalty": 6
           }
         ]
       },
       {
         "id": "mail-sender",
-        "label": "診断案内メール",
+        "label": "メールの差出人のドメイン",
         "points": 20,
         "wrongAnswerPenalty": 1,
         "hints": [
           {
             "id": "mail-sender-1",
-            "content": "【観察】メールの差出人の表示名は、送る人が自由に書ける。見るべきなのは `@` の後ろのドメイン。IR 情報には、会社がメールに使うドメインが書いてある。",
+            "content": "差出人の名前は、送る人が好きに書ける。見るのは、アドレスの `@` の後ろだ。会社がどのドメインを使うかは、「会社のお知らせ」に書いてある。",
             "penalty": 4
           },
           {
             "id": "mail-sender-2",
-            "content": "【確認】mail.eml の From 行の `@` の後ろを、公式ドメインと 1 文字ずつ比べる (0 と o、1 と l、rn と m、つづりの入れ替わり、余分なハイフンや単語に注意)。whois.txt で登録日も確かめ、そのドメインを提出する。",
+            "content": "差出人の `@` の後ろと、会社のドメインを、1 文字ずつ比べる。`0` と `o`、`1` と `l`、文字の順番、余分な `-` や単語に気をつけよう。「ドメインの登録情報」を見ると、だれがいつ登録したかもわかる。差出人の `@` の後ろを、そのまま答える。",
             "penalty": 6
           }
         ]
