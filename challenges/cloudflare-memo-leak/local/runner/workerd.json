@@ -1,0 +1,8 @@
+{
+  "version": "1.20261217.1",
+  "registry": "https://registry.npmjs.org/@cloudflare",
+  "sha256": {
+    "linux-64": "dc141e1b0548178d7e4fdd01839d7b5114650033dc60646cabb14593b644521f",
+    "linux-arm64": "ff03718c3249ec41f46d8d1fc094100f101f51b638c98bbd4a2ec02609140a1d"
+  }
+}

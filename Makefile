@@ -15,3 +15,4 @@ agent-gate: validate
 	bun test scripts/build-battles.test.ts scripts/composite-targets.test.ts scripts/native-runtime.test.ts scripts/native-coordination.test.ts scripts/authors.test.ts scripts/skill-evidence.test.ts scripts/checkpoint-writeups.test.ts
 	node --test battles/microservice-migration-battle/iam-boundary.test.mjs
 	node --test challenges/stackstack-vibe-build/problem.test.mjs
+	node --test challenges/cloudflare-memo-leak/problem.test.mjs
