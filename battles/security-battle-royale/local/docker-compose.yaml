@@ -13,6 +13,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+      # MySQL creates its files at the first start, which takes minutes on a slow machine.
+      start_period: 15m
     ports:
       - "${DB_EXPOSE_PORT:-3306}:3306"
     volumes:
