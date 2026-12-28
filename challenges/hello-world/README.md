@@ -31,11 +31,11 @@ No EC2 / VPC / public endpoint is created. SSM Standard tier is free.
 
 ## How to solve
 
-Start with **Tools -> SSO Credentials** and use only the access methods shown for this problem. The current cloud-hosting path provides CLI credentials for at most 15 minutes, restricted to this one parameter. It does not provide Console or CloudShell access. Follow the credential panel's setup instructions in a terminal with the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), and check the displayed expiry. Do not share or commit the keys.
+In an event on AWS, press **Open in AWS** at `ParameterConsoleUrl` on the problem page. It signs in with this problem's role and lands on this stack's SSM Parameter detail page. The `TC{…}` string in the Value field is the flag. In a local competition, **Open Simulator Console** shows the same value.
 
-The template retains its existing Console/CloudShell permissions for dedicated-account hosting. A platform can narrow those permissions with an inline STS policy; the template alone is not evidence that shared-account Console access is isolated. The screen steps below apply only when the corresponding Console entry is available.
+For the command line, issue credentials under **Tools → SSO Credentials**. They have the rights of this problem's role, which reads this stack's parameter, and they expire at the time shown. Set them as the page says in a terminal with the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). Do not share or commit the keys.
 
-Open the `ParameterConsoleUrl` output from the Participant Portal. It lands directly on this stack's SSM Parameter detail page in the AWS Console. The `TC{…}` string in the Value field is the flag. Or use the CLI:
+The role's permissions for the Console and CloudShell are meant for an account that one team has to itself.
 
 ```bash
 aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --output text
