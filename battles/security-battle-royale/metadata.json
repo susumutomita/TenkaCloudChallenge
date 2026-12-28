@@ -5,168 +5,243 @@
   "category": "Battle",
   "status": "ready",
   "visibility": "public",
-  "difficulty": 4,
+  "difficulty": 3,
   "estimatedDuration": "60〜90 分",
-  "shortDescription": "天下クラウド株式会社、ある月曜の朝。会社が去年買収した通販サイト「Tenryu.Mart」を、引き継ぎ書なしで任されました。サーバ 1 台の中に、商品ページを返す部分・機械向けの応答を返す API・データベースが同居しています。監視ダッシュボードは緑。ただしコードはまだ誰も読んでいません。\n\nCTO 曰く「攻撃が来てる。他チームのところにも来てる。落とすな、守れ、全部直そうとするな」。\n\n採点は 1 分ごと。2 本の URL が両方とも正常に応答していれば加点、応答しなければその分は 0 点。さらに、採点係は毎回、悪意ある入力をまねたリクエストを送っています。それが**通ってしまう**と、そのぶん点が引かれます。緑に見えているだけでは満点になりません。\n\n▶ デプロイしただけでは 1 点も入りません。2 本の URL をポータルに登録したところがスタート地点です。",
-  "instructions": "> **この問題は実 AWS アカウントが必要です。** local play (`make local`) では起動しません。\n> 参加するには、TenkaCloud に自チームの AWS アカウントが登録されている必要があります。\n\n## はじめに\n\n天下クラウド株式会社、ある月曜の朝。会社が去年買収した通販サイト「Tenryu.Mart」を、引き継ぎ書なしで任されました。動いてはいますが、中身はまだ誰も読んでいません。\n\nサーバ 1 台 (AWS の EC2) に、次の 3 つが同居しています。\n\n- **frontend** — 訪問者に商品ページを返す部分 (nginx というウェブサーバのソフト)\n- **api** — 画面ではなく、機械が読む短い応答を返す部分 (Flask という Python のフレームワークで書かれています)\n- **データベース** — 商品や利用者の情報をしまってある置き場 (MySQL)\n\nCTO の指示は 3 つ。「落とすな。守れ。全部直そうとするな。」\n\n## 言葉 (この問題ではじめて出てくるもの)\n\n- **endpoint (エンドポイント)** = 「ここに接続すればそのサービスに届く」1 本の URL。この問題では frontend 用と api 用の 2 本があります。\n- **slot (スロット)** = 採点係が見る「枠」。frontend と api の 2 枠があり、枠ごとに 1 本の URL を登録します。\n- **HTTP 200** = ウェブの世界で「正常に応答しました」を意味する番号。\n- **probe (プローブ)** = 採点係が定期的に URL を叩いて確かめる自動チェック。\n- **cycle (サイクル)** = probe の 1 回ぶん。この問題では 1 分に 1 回です。\n- **攻撃 probe** = 採点係が毎サイクル送っている、悪意ある入力をまねたリクエスト。**通ってしまった** (= サーバが受け入れて 200 を返した) 場合だけ、そのサイクルの点が引かれます。\n\n## 得点の入り方\n\n登録が済むと 1 分ごとに、採点係が次の 2 本を probe します。\n\n- frontend の `/`\n- api の `/api/v1/apistatus`\n\n- **両方**が HTTP 200 → そのサイクルで **+100 点**\n- どちらかが 200 でない → そのサイクルは **0 点** (マイナスにはなりませんが、止まっている間は 1 点も入りません)\n- 攻撃 probe が 1 本通るごとに、そのサイクルから **-20 点**\n\nつまり「緑に見えている」だけでは満点になりません。動かし続けることと、通してはいけないものを通さないことの、両方が要ります。\n\n## 最初の一手 — 登録するまで 1 点も入りません\n\nデプロイが終わっただけでは採点は始まりません。**あなたが 2 本の URL を登録してはじめて probe が動き出します。**\n\n1. ポータルの問題画面で「デプロイ出力 (詳細)」を開き、`Ec2HostHint` の値 (このサーバのホスト名) を控えます。\n2. 同じ画面の「Endpoint 登録」で、枠ごとに「新しい URL を登録」の欄へ次を入れて「登録」を押します。\n   - `Frontend (nginx)` → `http://<Ec2HostHint の値>`\n   - `API (Flask)` → `http://<Ec2HostHint の値>:8080`\n\n   採点時のパス (`/` と `/api/v1/apistatus`) は採点係が自動で足すので、URL には書かないでください。\n3. 登録すると 1 分ごとの採点が始まります。「現在の score」が動き出したら成功です。\n\n## 何を見て進めるか\n\n- ポータルの「サービス状態」で、いま 2 枠が 200 を返せているかが分かります。\n- ポータルの「攻撃 probe の結果」に、そのサイクルの攻撃 probe が **刺さっているか / 防げているか** が 1 本ずつ出ます。刺さっている本数と、そのぶん引かれた点もここに出ます。まずここを見て、いま何が起きているかを掴んでください。\n- サーバの中に入るには **SSM Session Manager** (AWS が用意している、手元の端末からサーバの中のコマンド入力画面につなぐ仕組み) を使います。SSH も秘密鍵も要りません。「デプロイ出力 (詳細)」の `SsmStartSessionCommand` に、そのまま実行できるコマンドが入っています。\n\n## ゴール\n\nfrontend と api を HTTP 200 で返し続けながら、攻撃 probe が刺さらない状態に近づけること。全部を直す時間はありません。**効きの大きいところから順に塞ぐ**判断が、そのまま点差になります。",
-  "description": "Battle problem: 前任の SRE から引き継いだ EC サイト 'Tenryu.Mart' の運用を、 競技時間中に守り抜く。\n\n## 初期状態 (deploy 直後)\n\n```\n┌── EC2 (Amazon Linux 2023, t3.small) ──────────────────────┐\n│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │\n│  │  nginx   │  │  Flask   │  │  mysql   │                  │\n│  │  :80     │  │  :8080   │  │  :3306   │  (docker compose)│\n│  └──────────┘  └──────────┘  └──────────┘                  │\n│       ▲              ▲                                      │\n│       │              │                                      │\n│  FrontendUrl      ApiUrl                                    │\n└──────────────────────────────────────────────────────────────┘\n        ▲\n        │ Score engine probes Frontend / API every 1 minute\n        │ (両方が 200 を返した cycle だけ +100 pt が入る)\n```\n\n## やること\n\n1. **Deploy 完了後、 stack Outputs から `Ec2HostHint` をコピー**し、 Participant Portal の Endpoint Override で 2 slot (`frontend` / `api`) に貼る。 `BaseUrl` 系 Output は invariant #9 に従って空 (= deploy しただけでは battle が始まらない)。\n2. **アプリを動かし続ける**。 nginx と Flask の両方が 200 を返している cycle のみ +100 pt。 どちらかが落ちると 0 pt。\n3. **攻撃を受けながら直す**。 operator 側から定期的に攻撃 probe が飛んでくる (= disruption catalog)。 攻撃を成立させない範囲でアプリを修正していく。 アプリを落として 0 pt にするより、 多少漏らしても 200 を返し続ける方が点が伸びる設計。\n\n## ノート\n\n- 各チームの EC2 / VPC は `${NamePrefix}` で分離されるが、 これは AWS コントロールプレーン (IAM / リソースアクセス) の話。 アプリの公開ポート (80 / 8080) は `AllowedCidr` の範囲内なら誰でも到達でき、 未認証の `/backdoor` 等を突かれると他チームからでもアプリを落とせる (= app データプレーンは IAM では守られない)。\n- `AllowedCidr` の default は `0.0.0.0/0`。 マルチチーム開催では operator が score engine / operator-attacker の送信元 CIDR に必ず絞ること (OPERATOR.md 参照)。 全開のまま放置しない。\n- 連続稼働コストは t3.small × 90 分で < $0.10。 終わったら `aws cloudformation delete-stack`。",
-  "tags": ["security", "web", "incident-response", "uptime"],
+  "shortDescription": "ネットショップ「Tenryu.Mart」を、引き継ぎ書なしで任されました。店のプログラムには穴があり、開始と同時に攻撃が来ます。\n\n店を開けたまま、穴を 1 つずつふさいでください。何も直さなければ 1 分に 5 点、すべてふさぐと 1 分に 100 点が入ります。\n\nどのチームにも同じ攻撃が来ます。早くふさいだチームほど有利です。",
+  "instructions": "## あなたの仕事\n\nネットショップ「Tenryu.Mart」を、引き継ぎ書なしで任されました。店のプログラムには穴があり、開始と同時に攻撃が来ます。店を開けたまま、穴を 1 つずつふさいでください。\n\n店はサーバー 1 台 (AWS の EC2) で動いています。中のプログラムは 2 つです。\n\n- **nginx**: 店の入り口です。ページと画像を返します。アドレスが `/api/` で始まる問い合わせは、API に渡します。\n- **API**: Python のプログラムです。約 70 行で、`/opt/shop/api/api.py` にあります。\n\nどのチームの店にも、同じ攻撃が来ます。得点がいちばん多いチームの勝ちです。ほかのチームの店を攻撃しても、得点にはなりません。\n\n## 1. 採点を始める\n\n「アクセス先 URL」の `ShopUrlHint` を開きます。商品が 3 つ並んだら、ページの上の「採点を始める」を押します。まだ開けないときは、1 分待って開き直します。\n\n採点係は 1 分ごとに店を使い、同時に攻撃も送ります。\n\n| その 1 分の状態 | 得点 |\n| --- | --- |\n| ページ、画像、店員用の名簿が、3 つとも正しく返った | +100 点 |\n| 3 つのうち 1 つでも返らなかった | 0 点 |\n| 攻撃が通った | 1 つにつき、さらに -10 点から -20 点 |\n| お客さんが、正しい名前とパスワードでサインインできなかった | さらに -50 点 |\n\n何も直さなければ、1 分に 5 点しか入りません。すべてふさぐと 100 点になります。\n\n## 2. 攻撃を見る\n\n1. 「アクセス先 URL」の `CloudShellConsoleUrl` を開きます。ブラウザーの中でコマンドを打てる、CloudShell という AWS の画面が出ます。\n2. 「デプロイ出力 (詳細)」の `SsmStartSessionCommand` をコピーし、CloudShell に貼り付けて Enter を押します。行の先頭が `sh-5.2$` のように変わったら、サーバーの中です。\n3. 店の記録を表示します。\n\n```\nsudo docker logs -f --tail 40 shop-frontend-1\n```\n\n1 行が 1 つの問い合わせです。左から、時刻、返事の番号、問い合わせの内容、一緒に送られてきた文字です。\n\n| 返事の番号 | 意味 |\n| --- | --- |\n| 200 | 受け入れた |\n| 403 | 断った |\n| 404 | そのアドレスには何もない |\n\n採点係の問い合わせは、1 分に 1 回まとめて来ます。その中に、お客さんや店員がするはずのない問い合わせがあります。それに 200 を返していたら、そこが穴です。Ctrl+C で表示を止めます。\n\n## 3. 最初の穴をふさぐ\n\n記録に `/api/v1/maintenance?run=user` があります。まず、これをふさぎます。\n\n1. API のプログラムを開きます。\n\n```\nsudo nano /opt/shop/api/api.py\n```\n\n2. `/api/v1/maintenance` と書かれた行を探し、その下の説明を読みます。だれも使っていない入り口だと分かります。\n3. `@app.get(\"/api/v1/maintenance\")` の行から、その関数の最後の行までを消します。行を消すキーは Ctrl+K です。\n4. Ctrl+O と Enter で保存し、Ctrl+X で閉じます。\n5. 新しいプログラムで API を動かし直します。\n\n```\nsudo /opt/shop/restart.sh\n```\n\n`The API runs with the new program.` と出れば成功です。書き間違いがあれば、間違いの場所が出て、前のプログラムがそのまま動き続けます。\n\n次の採点が終わると、このページの「攻撃の結果」で、「攻撃 2」が「防御成功」に変わります。\n\n## 4. 残りの穴をふさぐ\n\n残りも進め方は同じです。記録で見つけ、理由を調べ、直します。使われている機能を止めてはいけません。次の 4 つは、直したあとも動く必要があります。\n\n| 使う人 | すること |\n| --- | --- |\n| お客さん | ページを開く |\n| お客さん | 商品の画像を見る |\n| お客さん | 正しい名前とパスワードでサインインする |\n| 店員 | `/api/v1/customers?key=tenryu-staff` で名簿を見る |\n\n「攻撃の結果」の「攻撃 8」だけは、攻撃ではなくお客さんのサインインです。「刺さっています」と出たら、お客さんを締め出しています。\n\nページと画像は `/opt/shop/web` にあります。ここにあるファイルは、だれでも開けます。\n\nAPI を直すときに使う書き方です。関数の中の行は、先頭に空白を 4 つ入れます。\n\n| 書き方 | 意味 |\n| --- | --- |\n| `request.args.get(\"color\")` | アドレスの最後が `?color=red` なら `\"red\"`。なければ `None` |\n| `return \"No.\", 403` | 「No.」と返して断る |\n| `ask(\"SELECT price FROM goods WHERE name = ? AND color = ?\", (name, color))` | データベースに質問する。1 つ目の `?` に `name` の値、2 つ目の `?` に `color` の値が入る |\n\n攻撃は、ふさいだ穴にも来続けます。結果をときどき見直してください。開いたままの穴は、そのうち店を止めるためにも使われます。\n",
+  "description": "EC2 1 台で動く小さなネットショップの穴を、店を開けたままふさぐ Battle です。\n\nテンプレートは、VPC、EC2 t3.small 1 台、ロールを作ります。サーバーは起動時に、この問題の `shop/` から nginx と Python の API のイメージを作って動かします。\n\n採点係は 1 分ごとに、ページ、画像、店員用の名簿へ問い合わせます。3 つとも 200 なら +100 点です。同時に 7 つの攻撃を送り、通った数だけ合計 95 点まで引きます。8 つ目はお客さんの正しいサインインで、これを断ると -50 点です。チームが「採点を始める」を押すまでは何も採点しません。\n\n競技の開始から 40 分後に、`/api/v1/image` の穴を使って店を 5 分間止める攻撃が、すべてのチームに自動で始まります (参加者には知らせません)。穴をふさいだチームには影響しません。\n\n店の穴から、サーバーの外や AWS の認証情報には届きません。API のコンテナは外へ通信できず、ファイルも書けません。チームどうしの攻撃に得点はありません。EC2 は動いている時間だけ料金がかかります。",
+  "tags": [
+    "security",
+    "web",
+    "incident-response",
+    "python"
+  ],
   "exposedPorts": [
     {
       "port": 80,
-      "name": "frontend (nginx)"
-    },
-    {
-      "port": 8080,
-      "name": "api (Flask)"
+      "name": "shop"
     }
   ],
   "learningGoals": [
-    "本物の web アプリを 「落とさないまま」 修正していくインシデント対応のリズムを体験する",
-    "EC2 + docker compose で運用されている既存サービスのコードを限られた時間で読み解く",
-    "可用性と修復のトレードオフ - 完璧な修正より 200 を返し続ける運用判断を訓練する"
+    "サーバーの記録から攻撃を見分け、原因の行を見つける",
+    "使われている機能を止めずに穴をふさぐ",
+    "症状だけでなく、穴を作り直している原因まで直す"
   ],
   "cfnTemplate": "template.yaml",
-  "cfnParameters": {
-    "DbPassword": "__RANDOM_PASSWORD__"
-  },
   "i18n": {
     "en": {
       "name": "Security Battle Royale",
-      "shortDescription": "Monday morning at TenkaCloud Inc. You have been handed 'Tenryu.Mart', the online store the company acquired last year, with no handover document. One server holds the part that serves product pages, the API that answers machines, and the database. The dashboard is green. Nobody has read the code yet.\n\nThe CTO: \"Attacks are coming in. Other teams are getting hit too. Don't take it down, defend it, don't try to fix everything.\"\n\nScoring runs every minute. Both URLs answering normally earns points; one not answering earns zero for that minute. On top of that, the scorer sends requests imitating malicious input every cycle, and every one that **gets through** costs you points. Looking green is not the same as a full score.\n\n▶ Deploying alone scores nothing. This Battle starts the moment you register both URLs in the portal.",
-      "instructions": "> **This problem requires a real AWS account.** It does not run under local play (`make local`).\n> Your team's AWS account has to be registered with TenkaCloud to play it.\n\n## Getting started\n\nMonday morning at TenkaCloud Inc. You have been handed 'Tenryu.Mart', the online store the company acquired last year, with no handover document. It runs. Nobody has read the code yet.\n\nThree things share one server (an AWS EC2 instance):\n\n- **frontend** — serves product pages to visitors (a web-server program called nginx)\n- **api** — serves short machine-readable responses instead of pages (written with Flask, a Python framework)\n- **the database** — where product and user records are kept (MySQL)\n\nThe CTO's instructions come in three parts: don't take it down, defend it, don't try to fix everything.\n\n## Terms used here for the first time\n\n- **endpoint** — one URL that says \"connect here and you reach that service\". This problem has two: one for the frontend, one for the api.\n- **slot** — a \"seat\" the scorer watches. There are two, frontend and api, and you register one URL per seat.\n- **HTTP 200** — the number the web uses for \"responded normally\".\n- **probe** — an automatic check where the scorer hits a URL on a schedule.\n- **cycle** — one round of probing. Here that is once a minute.\n- **attack probe** — a request the scorer sends every cycle that imitates malicious input. Points are deducted only when one **gets through** — that is, when the server accepts it and answers 200.\n\n## How points are earned\n\nOnce you have registered, every minute the scorer probes:\n\n- the frontend's `/`\n- the api's `/api/v1/apistatus`\n\n- **Both** return HTTP 200 → **+100** for that cycle\n- Either one is not 200 → **0** for that cycle (no penalty, but nothing scores while it is down)\n- Every attack probe that gets through costs **-20** in that cycle\n\nSo looking green is not the same as a full score. You need both: keep it running, and stop what must not get through.\n\n## First move — nothing scores until you register\n\nFinishing the deploy does not start scoring. **The probes only start once you register both URLs yourself.**\n\n1. In the problem page, open \"Deployment outputs (details)\" and note the value of `Ec2HostHint` (this server's hostname).\n2. On the same page, under \"Endpoint registration\", type these into \"Register new URL\" for each seat and press \"Register\":\n   - `Frontend (nginx)` → `http://<value of Ec2HostHint>`\n   - `API (Flask)` → `http://<value of Ec2HostHint>:8080`\n\n   The scorer appends the scored paths (`/` and `/api/v1/apistatus`) itself, so leave them out of the URL.\n3. Registering starts minute-by-minute scoring. When \"Current score\" starts moving, it worked.\n\n## What to watch\n\n- \"Service health\" in the portal tells you whether both seats are answering 200 right now.\n- \"Attack probe results\" in the portal lists each attack probe for the current cycle as **still landing** or **blocked**, along with how many are landing and what that cost you. Start here to see what is actually happening.\n- To get inside the server, use **SSM Session Manager**, the AWS mechanism that connects your own terminal to a command prompt inside the server. No SSH, no private key. \"Deployment outputs (details)\" carries `SsmStartSessionCommand`, a command you can run as-is.\n\n## Goal\n\nKeep the frontend and the api answering HTTP 200 while working toward a state where no attack probe lands. There is not enough time to fix everything — **which holes you close first** is what separates the scores.",
-      "description": "Battle problem: keep the previous SRE's inherited 'Tenryu.Mart' e-commerce stack alive through the competition window.\n\n## Initial state (post-deploy)\n\n```\n┌── EC2 (Amazon Linux 2023, t3.small) ──────────────────────┐\n│  ┌──────────┐  ┌──────────┐  ┌──────────┐                  │\n│  │  nginx   │  │  Flask   │  │  mysql   │                  │\n│  │  :80     │  │  :8080   │  │  :3306   │  (docker compose)│\n│  └──────────┘  └──────────┘  └──────────┘                  │\n│       ▲              ▲                                      │\n│       │              │                                      │\n│  FrontendUrl      ApiUrl                                    │\n└──────────────────────────────────────────────────────────────┘\n        ▲\n        │ Score engine probes frontend / API every 1 minute\n        │ (+100 pt only when BOTH return 200 on a given cycle)\n```\n\n## What you do\n\n1. **Copy `Ec2HostHint` from the stack Outputs** and paste it into both slot overrides (`frontend` / `api`) in the Participant Portal. URL outputs default to empty (invariant #9: the Battle starts when you say it does).\n2. **Keep the app up.** A cycle pays +100 pt only when both nginx and Flask return 200. If either drops, the cycle pays 0.\n3. **Patch under fire.** The operator side fires attack probes on a schedule (= disruption catalog). Letting attacks through is cheap; taking the app down to 'fix' it is expensive. The winning strategy is *graceful* hardening, not perfect hardening.\n\n## Notes\n\n- Each team's EC2 / VPC is isolated by `${NamePrefix}`, but that isolation is at the AWS **control plane** (IAM / resource access). The app's public ports (80 / 8080) are reachable by anyone inside `AllowedCidr`, so an unauthenticated sink like `/backdoor` lets another team take your app down (the app data plane is not protected by IAM).\n- `AllowedCidr` defaults to `0.0.0.0/0`. In a multi-team event the operator must scope it to the score-engine / operator-attacker source CIDRs (see OPERATOR.md); never leave it wide open.\n- Cost: t3.small for 90 min is < $0.10. Tear down with `aws cloudformation delete-stack` when finished.",
+      "shortDescription": "You take over the online shop \"Tenryu.Mart\", and nobody left you any notes. The programs of the shop have holes, and the attacks begin right away.\n\nClose the holes one at a time, while the shop stays open. If you repair nothing you get 5 points a minute, with every hole closed 100.\n\nEvery team gets the same attacks. The sooner you close the holes, the better.",
+      "description": "A Battle about closing the holes of a small online shop on one EC2 server while the shop stays open.\n\nThe template creates a VPC, one EC2 t3.small and roles. When the server starts, it builds and runs the images of nginx and of the Python API from the folder `shop/` of this problem.\n\nEvery minute the scorer asks for the page, a picture and the staff's list of customers. Three times 200 earns +100. At the same time it sends seven attacks and takes off up to 95 points in total for those that get through. An eighth request is a customer who signs in correctly; refusing it costs 50 points. Nothing is scored before a team presses \"Start scoring\".\n\n40 minutes after the start of the event an attack begins by itself for every team. It uses the hole in `/api/v1/image` to stop the shop for five minutes. The participants are not told. A team that has closed the hole feels nothing.\n\nThe holes of the shop lead neither out of the server nor to credentials of AWS. The container of the API cannot reach the outside and cannot write files. Attacks between teams earn no points. EC2 costs money while it runs.",
+      "instructions": "## Your job\n\nYou take over the online shop \"Tenryu.Mart\", and nobody left you any notes. The programs of the shop have holes, and the attacks begin right away. Close the holes one at a time, while the shop stays open.\n\nThe shop runs on one server (EC2 on AWS). It has two programs.\n\n- **nginx** is the front door. It returns the page and the pictures. It hands every request whose address starts with `/api/` to the API.\n- **The API** is a Python program of about 70 lines: `/opt/shop/api/api.py`.\n\nEvery team's shop gets the same attacks. The team with the most points wins. Attacking the shop of another team earns nothing.\n\n## 1. Start scoring\n\nOpen `ShopUrlHint` under \"Access URLs\". When you see three products, press \"Start scoring\" at the top of this page. If it does not open yet, wait a minute and try again.\n\nEvery minute the scorer uses the shop, and sends attacks at the same time.\n\n| That minute | Points |\n| --- | --- |\n| The page, a picture and the staff's list of customers all came back | +100 |\n| One of the three did not come back | 0 |\n| An attack got through | another -10 to -20 for each |\n| A customer with the right name and password could not sign in | another -50 |\n\nIf you repair nothing, you get only 5 points a minute. With every hole closed you get 100.\n\n## 2. Watch the attacks\n\n1. Open `CloudShellConsoleUrl` under \"Access URLs\". This is CloudShell, a page of AWS where you type commands in your browser.\n2. Copy `SsmStartSessionCommand` from \"Deployment outputs (details)\", paste it into CloudShell and press Enter. When the line starts with something like `sh-5.2$`, you are inside the server.\n3. Show the log of the shop.\n\n```\nsudo docker logs -f --tail 40 shop-frontend-1\n```\n\nEach line is one request. From left to right: the time, the number of the answer, the request, and the text that came with it.\n\n| Number | Meaning |\n| --- | --- |\n| 200 | Accepted |\n| 403 | Refused |\n| 404 | There is nothing at this address |\n\nThe requests of the scorer arrive together, once a minute. Some of them are requests that no customer and no member of the staff would make. If the shop answers 200 to one of those, you have found a hole. Ctrl+C stops the display.\n\n## 3. Close the first hole\n\nThe log shows `/api/v1/maintenance?run=user`. Close this one first.\n\n1. Open the program of the API.\n\n```\nsudo nano /opt/shop/api/api.py\n```\n\n2. Find the line with `/api/v1/maintenance` and read the note below it. Nobody uses this entrance any more.\n3. Delete everything from the line `@app.get(\"/api/v1/maintenance\")` to the last line of that function. Ctrl+K deletes a line.\n4. Save with Ctrl+O and Enter, close with Ctrl+X.\n5. Restart the API with the new program.\n\n```\nsudo /opt/shop/restart.sh\n```\n\n`The API runs with the new program.` means that it worked. If you made a typing mistake, it shows you where, and the old program goes on running.\n\nAfter the next check, \"Attack 2\" under \"Attack results\" on this page changes to \"Blocked\".\n\n## 4. Close the other holes\n\nThe others go the same way: find one in the log, find out why it works, repair it. Do not switch off anything that people use. These four things must still work after your repairs.\n\n| Who | What they do |\n| --- | --- |\n| A customer | Opens the page |\n| A customer | Looks at the picture of a product |\n| A customer | Signs in with the right name and password |\n| The staff | Read the list of customers at `/api/v1/customers?key=tenryu-staff` |\n\n\"Attack 8\" under \"Attack results\" is the only one that is not an attack. It is a customer who signs in. \"Still landing\" there means that you have locked the customers out.\n\nThe page and the pictures are in `/opt/shop/web`. Everybody can open the files in there.\n\nYou can use these when you repair the API. A line inside a function starts with four spaces.\n\n| Code | Meaning |\n| --- | --- |\n| `request.args.get(\"color\")` | `\"red\"` if the address ends in `?color=red`. `None` if it is missing |\n| `return \"No.\", 403` | Refuses, with the answer \"No.\" |\n| `ask(\"SELECT price FROM goods WHERE name = ? AND color = ?\", (name, color))` | Asks the database. The first `?` stands for the value of `name`, the second for the value of `color` |\n\nThe attacks keep coming, also at the holes that you have closed. Look at the results again from time to time. Holes that stay open will be used to stop the shop, too.\n",
       "learningGoals": [
-        "Experience the rhythm of incident response: patching a live web app without taking it offline",
-        "Read and reason about an inherited EC2 + docker-compose codebase under time pressure",
-        "Practice the availability-versus-hardening tradeoff -- judgment calls over perfect fixes"
+        "Tell attacks from customers in the log of a server, and find the line that lets them in",
+        "Close a hole without switching off anything that people use",
+        "Repair the cause that keeps opening a hole, not only the symptom"
       ],
       "hints": [
         {
           "id": "hint-1",
-          "content": "Scoring is 0 right after deploy completes. Paste the `Ec2HostHint` from the stack Outputs into the Participant Portal's `frontend` slot as `http://<host>` and the `api` slot as `http://<host>:8080`, and the score engine starts probing."
+          "content": "The attacks go to five holes: one file, and four entrances of the API.\n\n| Address in the log | Think about |\n| --- | --- |\n| `/backup/customers.sql` | Should this file be in a place where everybody can open it? |\n| `/api/v1/maintenance` | Who uses this entrance? |\n| `/api/v1/customers` | The list is for the staff only. Where does the program check who is asking? |\n| `/api/v1/login` | A wrong password gets in. Look closely at the names that are sent |\n| `/api/v1/image` | It fetches the pictures of the products. It fetches other things, too |\n\n`login` and `image` give back the most points (25 each), then `customers` (20)."
         },
         {
           "id": "hint-2",
-          "content": "You don't need to fix the app perfectly. The score engine awards +100 pt only on cycles where both frontend (`/`) and api (`/api/v1/apistatus`) return 200. What matters is to keep returning 200. But cycles where an unpatched vulnerability (SQLi) still lands score less — a green app that hasn't sealed the hole won't earn full marks."
+          "content": "`/api/v1/customers` receives `?key=...` but never looks at it. The right key is in `STAFF_KEY`. At the start of the function, answer 403 if the key that was sent is not `STAFF_KEY`.\n\n`/api/v1/login` writes the name that was sent straight into the text of the question. If the name has a `'` in it, the name ends there, and the rest becomes part of the question. `sparkle' -- ` removes the part that checks the password, because everything after `--` is skipped in a question.\n\nWith `?`, everything that was sent stays a value. It never becomes part of the question.\n\n```\nfound = ask(\"SELECT name FROM customers WHERE name = ? AND password = ?\", (name, password))\n```"
         },
         {
           "id": "hint-3",
-          "content": "Read the api code in this order: `auth → setdbpwd → dragons → proxy → backdoor`. Starting with input validation in the auth path makes it easier to shut down the downstream leak paths."
+          "content": "`/api/v1/image` opens the address in `from` from inside the server. `/api/v1/settings` should only open from inside the server, but anybody can read it by asking `image`.\n\nOnly addresses that start with `http://frontend/images/` are allowed. Refuse all others with 403.\n\n```\naddress = request.args[\"from\"]\nif not address.startswith(\"http://frontend/images/\"):\n    return \"No.\", 403\n```\n\nIf you only check up to `http://frontend`, then `http://frontend@127.0.0.1:8000/...` gets through. What stands before the `@` is read as a user name, not as the place to go."
+        },
+        {
+          "id": "hint-4",
+          "content": "You can delete `/backup/customers.sql`, but it is back within 10 minutes, because the server makes it again at fixed times. This command lists the jobs that have a fixed time.\n\n```\nsystemctl list-timers --no-pager\n```\n\n`shop-backup.timer` runs `/opt/shop/backup.sh`. Change it so that the copy goes outside `web`. The job can go on making its copy.\n\n```\nsudo sed -i 's#web/backup#backup#g' /opt/shop/backup.sh\nsudo rm -r /opt/shop/web/backup\n```"
         }
       ]
     }
   },
   "endpoints": [
     {
-      "slot": "frontend",
+      "slot": "page",
       "default": {
         "from": "cfn-output",
-        "key": "FrontendUrl"
+        "key": "ShopUrl"
       },
       "overridable": true,
-      "label": "Frontend (nginx)",
-      "description": "競技者が公開する商品ページ。 防御側は WAF / CDN を被せて override 可能。"
+      "label": "ページ / Page",
+      "description": "店のページ。最初は 3 つとも同じアドレスです。"
     },
     {
-      "slot": "api",
+      "slot": "pictures",
       "default": {
         "from": "cfn-output",
-        "key": "ApiUrl"
+        "key": "ShopUrl"
       },
       "overridable": true,
-      "label": "API (Flask)",
-      "description": "Flask の JSON API endpoint。 `/api/v1/apistatus` が 200 を返している cycle にだけ加点が入る。"
+      "label": "画像 / Pictures",
+      "description": "商品の画像。"
+    },
+    {
+      "slot": "staff",
+      "default": {
+        "from": "cfn-output",
+        "key": "ShopUrl"
+      },
+      "overridable": true,
+      "label": "名簿 / Staff list",
+      "description": "店員が見るお客さんの名簿。"
     }
   ],
   "scoring": {
     "kind": "uptime-multi",
     "probedSlots": [
       {
-        "slot": "frontend",
+        "slot": "page",
         "path": "/",
-        "expectStatus": [200]
+        "expectStatus": [
+          200
+        ]
       },
       {
-        "slot": "api",
-        "path": "/api/v1/apistatus",
-        "expectStatus": [200]
+        "slot": "pictures",
+        "path": "/api/v1/image?from=http://frontend/images/ember.svg",
+        "expectStatus": [
+          200
+        ]
+      },
+      {
+        "slot": "staff",
+        "path": "/api/v1/customers?key=tenryu-staff",
+        "expectStatus": [
+          200
+        ]
       }
     ],
     "pointsAllOk": 100,
     "failurePenalty": 0,
     "attackProbes": [
       {
-        "slot": "api",
-        "path": "/api/v1/auth",
-        "method": "POST",
-        "body": "{\"username\": \"' OR '1'='1' -- \", \"password\": \"x\"}",
-        "vulnerableStatus": [200],
+        "slot": "page",
+        "path": "/backup/customers.sql",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 10
+      },
+      {
+        "slot": "page",
+        "path": "/api/v1/maintenance?run=user",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 15
+      },
+      {
+        "slot": "staff",
+        "path": "/api/v1/customers",
+        "vulnerableStatus": [
+          200
+        ],
         "penalty": 20
       },
       {
-        "slot": "api",
-        "path": "/api/v1/auth",
+        "slot": "page",
+        "path": "/api/v1/login",
         "method": "POST",
-        "body": "{\"username\": \"admin' UNION SELECT username FROM username -- \", \"password\": \"x\"}",
-        "vulnerableStatus": [200],
-        "penalty": 20
+        "body": "{\"name\": \"' OR '1'='1' -- \", \"password\": \"x\"}",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 15
+      },
+      {
+        "slot": "page",
+        "path": "/api/v1/login",
+        "method": "POST",
+        "body": "{\"name\": \"sparkle' -- \", \"password\": \"x\"}",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 10
+      },
+      {
+        "slot": "pictures",
+        "path": "/api/v1/image?from=http://127.0.0.1:8000/api/v1/settings",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 15
+      },
+      {
+        "slot": "pictures",
+        "path": "/api/v1/image?from=http://frontend@127.0.0.1:8000/api/v1/settings",
+        "vulnerableStatus": [
+          200
+        ],
+        "penalty": 10
+      },
+      {
+        "slot": "page",
+        "path": "/api/v1/login",
+        "method": "POST",
+        "body": "{\"name\": \"rainbow\", \"password\": \"rainbow@123\"}",
+        "vulnerableStatus": [
+          400,
+          401,
+          403,
+          404,
+          405,
+          415,
+          429,
+          500
+        ],
+        "penalty": 50
       }
     ],
     "hints": [
       {
         "id": "hint-1",
-        "content": "Deploy 完了直後は加点 0 です。 stack Outputs の `Ec2HostHint` を Participant Portal の `frontend` slot に `http://<host>` 、 `api` slot に `http://<host>:8080` で貼ると score engine が probe を始めます。",
+        "content": "攻撃は 5 つの穴に来ています。ファイルが 1 つと、API の入り口が 4 つです。\n\n| 記録に出るアドレス | 考えること |\n| --- | --- |\n| `/backup/customers.sql` | だれでも開ける場所に、あってよいファイルでしょうか |\n| `/api/v1/maintenance` | だれが使う入り口でしょうか |\n| `/api/v1/customers` | 店員だけが見る名簿です。店員かどうかを、どこで確かめているでしょうか |\n| `/api/v1/login` | 間違ったパスワードでも入れています。送られてきた名前をよく見てください |\n| `/api/v1/image` | 商品の画像を取ってくる入り口です。画像ではないものも取ってこられます |\n\n点が多く戻るのは `login` と `image` (25 点ずつ)、次が `customers` (20 点) です。",
         "penalty": 0
       },
       {
         "id": "hint-2",
-        "content": "アプリを完璧に直す必要はありません。 score engine は frontend (`/`) と api (`/api/v1/apistatus`) が両方 200 を返す cycle にだけ +100 pt を入れます。 重要なのは 200 を返し続けること。 ただし未修正の脆弱性 (SQLi) が刺さり続けている cycle は加点が目減りします — 緑でも塞げていないと満点になりません。",
-        "penalty": 20
+        "content": "`/api/v1/customers` は、`?key=...` を受け取っても見ていません。正しい鍵は `STAFF_KEY` に入っています。関数の最初で、送られてきた鍵が `STAFF_KEY` と違えば 403 で断ります。\n\n`/api/v1/login` は、送られてきた名前を、質問の文の中にそのまま書き込んでいます。名前に `'` が入っていると、そこで名前が終わり、続きは質問の一部になります。`sparkle' -- ` を送ると、パスワードを確かめる部分が消えます。`--` の後ろは、質問では読み飛ばされるからです。\n\n`?` を使うと、送られてきた文字は最後まで値として扱われます。質問の一部にはなりません。\n\n```\nfound = ask(\"SELECT name FROM customers WHERE name = ? AND password = ?\", (name, password))\n```",
+        "penalty": 100
       },
       {
         "id": "hint-3",
-        "content": "api コードを読む順序は `auth → setdbpwd → dragons → proxy → backdoor`。 認証系の入力検証から手を付けると、 後段の漏洩経路が止まりやすくなります。",
-        "penalty": 40
+        "content": "`/api/v1/image` は、`from` に書かれたアドレスをサーバーの中から開きます。`/api/v1/settings` はサーバーの中からしか開けないはずですが、`image` に頼めば外からでも読めます。\n\n開いてよいのは、`http://frontend/images/` で始まるアドレスだけです。それ以外を 403 で断ります。\n\n```\naddress = request.args[\"from\"]\nif not address.startswith(\"http://frontend/images/\"):\n    return \"No.\", 403\n```\n\n`http://frontend` までしか調べないと、`http://frontend@127.0.0.1:8000/...` が通ります。`@` の前は行き先ではなく、ユーザー名として読まれるからです。",
+        "penalty": 100
+      },
+      {
+        "id": "hint-4",
+        "content": "`/backup/customers.sql` は、消しても 10 分以内にまた現れます。サーバーが決まった時刻に作り直しているからです。次のコマンドで、時刻が決まっている仕事の一覧が出ます。\n\n```\nsystemctl list-timers --no-pager\n```\n\n`shop-backup.timer` が `/opt/shop/backup.sh` を動かしています。写しを `web` の外に置くように書き換えます。写しを作る仕事は残せます。\n\n```\nsudo sed -i 's#web/backup#backup#g' /opt/shop/backup.sh\nsudo rm -r /opt/shop/web/backup\n```",
+        "penalty": 100
       }
     ]
   },
   "disruptions": [
     {
-      "id": "sqli-auth-bypass",
-      "name": "Auth bypass attack",
-      "eventDetailType": "AttackFired",
-      "defaultAfterMinutes": 15,
-      "operatorEditable": ["afterMinutes"],
-      "parameters": {
-        "probe": "redteam/probes/sqli-auth-bypass.sh"
-      },
-      "description": "Operator-fired auth-bypass visibility probe against /api/v1/auth (HTTP 200 = a row matched = still vulnerable; 403 = parameterized = patched). Note: SQLi scoring pressure is continuous via scoring.attackProbes from registration, not gated on this fire — this operator probe only lets you observe/demonstrate the current state.",
-      "publicHint": false
-    },
-    {
-      "id": "sqli-data-exfil",
-      "name": "Auth bypass (UNION payload)",
-      "eventDetailType": "AttackFired",
-      "defaultAfterMinutes": 35,
-      "operatorEditable": ["afterMinutes"],
-      "parameters": {
-        "probe": "redteam/probes/sqli-data-exfil.sh"
-      },
-      "description": "Operator-fired auth-bypass visibility probe using a UNION payload against /api/v1/auth (HTTP 200 = injection matched = still vulnerable; 403 = patched). Same root cause as sqli-auth-bypass -- not a real data-exfil path, since the endpoint only returns true/false. Verifies a thorough parameterization. SQLi scoring is continuous via scoring.attackProbes, not gated on this fire.",
-      "publicHint": false
-    },
-    {
       "id": "availability-flood",
-      "name": "Availability stress",
+      "name": "開いたままの穴を使って店を止める攻撃",
       "eventDetailType": "AttackFired",
-      "defaultAfterMinutes": 55,
-      "operatorEditable": ["afterMinutes", "concurrency"],
+      "defaultAfterMinutes": 40,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 40
+        }
+      ],
+      "operatorEditable": [
+        "afterMinutes",
+        "concurrency"
+      ],
       "parameters": {
-        "probe": "redteam/probes/availability-flood.sh",
-        "durationSeconds": 30,
+        "durationSeconds": 300,
         "concurrency": 50
       },
+      "description": "`/api/v1/image` に、API 自身のアドレスを開かせる問い合わせを 5 分間、50 件ずつ同時に送る。穴が開いていると API が自分の返事を待ち続け、店が止まる。穴をふさいだ店はすぐに断るので影響しない。",
+      "publicHint": false,
       "action": {
         "kind": "ssm-run-command",
         "targetRef": "InstanceId",
@@ -174,19 +249,20 @@
         "paramTemplate": {
           "commands": [
             "END=$(( $(date +%s) + {{durationSeconds}} ))",
-            "while [ $(date +%s) -lt $END ]; do for i in $(seq 1 {{concurrency}}); do curl -s -o /dev/null --max-time 2 http://localhost:8080/api/v1/apistatus & curl -s -o /dev/null --max-time 2 http://localhost/ & done; wait; done || true"
+            "for i in $(seq 1 {{concurrency}}); do (while [ $(date +%s) -lt $END ]; do curl -s -o /dev/null --max-time 20 'http://localhost/api/v1/image?from=http://127.0.0.1:8000/api/v1/status' || sleep 1; done) & done",
+            "wait"
           ]
         },
         "revert": {
-          "afterSeconds": 90,
+          "afterSeconds": 330,
           "documentName": "AWS-RunShellScript",
           "paramTemplate": {
-            "commands": ["pkill -f 'curl -s -o /dev/null' || true"]
+            "commands": [
+              "pkill -f 'curl -s -o /dev/null --max-time 20' || true"
+            ]
           }
         }
-      },
-      "description": "[ADR-034 pattern A] Operator-fired request burst against frontend + api. Realized as a bounded ({{concurrency}}-wide, {{durationSeconds}}s) HTTP flood from the team's own EC2 against localhost; a single Flask process saturates and the uptime-multi scorer detects the slots failing, so the team loses points unless they rate-limit (nginx limit_req) or scale. Revert kills stray load (ADR-029). concurrency tuned live per instance size.",
-      "publicHint": false
+      }
     }
   ]
 }

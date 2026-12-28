@@ -1,9 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   TenkaCloud problem -- security-battle-royale.
-  Single-EC2 docker-compose deploy (mysql + flask api + nginx frontend) with
-  intentional SQLi / RCE / SSRF / IMDS-exposure vulnerabilities for participants
-  to attack and defend.
+  One EC2 server runs a small shop with holes: nginx and a Python API. The team closes the holes
+  while the shop goes on selling.
 
 # So multiple teams' problem stacks can coexist in the same (Account, Region),
 # every resource name is prefixed with ${NamePrefix} (= "tc-{problemSlug}-{teamSlug}",
@@ -21,19 +20,12 @@ Parameters:
     Description: >
       Common prefix for every resource name. So multiple teams in the same Account / Region can
       coexist without name collisions.
-  DbPassword:
-    Type: String
-    NoEcho: true
-    MinLength: 8
-    MaxLength: 64
-    AllowedPattern: "^[A-Za-z0-9!@#$%^&*()_+\\-=]+$"
-    ConstraintDescription: 8 to 64 alphanumerics + limited symbols.
-    Description: root / admin password for the embedded MySQL.
   AllowedCidr:
     Type: String
     Default: 0.0.0.0/0
     AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
-    Description: CIDR allowed to reach frontend (80) / api (8080). In a multi-team event scope this to the score-engine + operator-attacker source ranges -- with 0.0.0.0/0 another team can reach the intentionally-vulnerable endpoints (e.g. the unauthenticated /backdoor RCE) and take your app down cross-tenant. Never leave 0.0.0.0/0 in a multi-team run.
+    Description: >
+      Addresses that can open the shop. TenkaCloud and the browsers of the team need it.
   InstanceType:
     Type: String
     Default: t3.small
@@ -49,10 +41,7 @@ Parameters:
   RepoUrl:
     Type: String
     Default: https://github.com/susumutomita/TenkaCloudChallenge.git
-    Description: >
-      OSS catalog repo (this repo) that ships api/api.py, frontend/, local/
-      docker-compose.yaml, and mysql-init.sql. The default points at the
-      public catalog so a fresh deploy works without submodule init.
+    Description: Repository with this problem. The server copies the folder shop/ from it.
   RepoRef:
     Type: String
     Default: main
@@ -144,12 +133,7 @@ Resources:
           FromPort: 80
           ToPort: 80
           CidrIp: !Ref AllowedCidr
-          Description: frontend (nginx)
-        - IpProtocol: tcp
-          FromPort: 8080
-          ToPort: 8080
-          CidrIp: !Ref AllowedCidr
-          Description: api (Flask)
+          Description: the shop
       Tags:
         - Key: Name
           Value: !Sub "${NamePrefix}-sg"
@@ -157,7 +141,6 @@ Resources:
           Value: !Ref NamePrefix
 
   # ----- IAM (SSM Session Manager only) -----
-  # api.py is designed to hit IMDS (= intentional exposure). So the role only carries Session Manager.
   ParticipantViewerRole:
     Type: AWS::IAM::Role
     Properties:
@@ -291,15 +274,8 @@ Resources:
       SubnetId: !Ref PublicSubnet
       SecurityGroupIds:
         - !Ref Sg
-      # IMDSv2 enforced. The Flask api intentionally has SSRF-style helpers
-      # (proxying arbitrary URLs is part of the inherited code), so leaving
-      # IMDSv1 reachable would let any leaked SSRF exfiltrate the instance-role
-      # credentials. HttpTokens=required forces a token-puts handshake;
-      # HttpPutResponseHopLimit=1 blocks containers/HTTP libraries that don't
-      # propagate the token from reaching IMDS at all. Defenders who want to
-      # toggle this off during the Battle can edit the live instance with
-      # `aws ec2 modify-instance-metadata-options`; it's a containment baseline,
-      # not part of the puzzle.
+      # The API of the shop fetches any address on purpose. With a hop limit of 1 no container gets
+      # the credentials of the server, and the network of the API has no way out either.
       MetadataOptions:
         HttpTokens: required
         HttpPutResponseHopLimit: 1
@@ -315,70 +291,71 @@ Resources:
         Fn::Base64: !Sub |
           #!/bin/bash
           set -euxo pipefail
-          dnf update -y
-          dnf install -y docker git
+          dnf install -y docker git nano
           systemctl enable --now docker
-          mkdir -p /usr/local/lib/docker/cli-plugins
-          curl -fsSL "https://github.com/docker/compose/releases/download/v2.27.0/docker-compose-linux-x86_64" \
-            -o /usr/local/lib/docker/cli-plugins/docker-compose
-          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
-          mkdir -p /opt/tenkacloud
-          cd /opt/tenkacloud
-          # shallow fetch + checkout pattern so branch / tag / commit can all be targeted
-          git clone "${RepoUrl}" repo
-          cd repo
-          git fetch origin "${RepoRef}" || git fetch --all
-          git checkout "${RepoRef}" || git checkout FETCH_HEAD
+          compose=/usr/local/lib/docker/cli-plugins/docker-compose
+          mkdir -p "$(dirname "$compose")"
+          curl -fsSL -o "$compose" "https://github.com/docker/compose/releases/download/v2.27.0/docker-compose-linux-x86_64"
+          echo "f3ba3bf1e4ab18e96c2d36526a075a02a78fb5f8e80d3e3ca9c5bf256d81d0a0  $compose" | sha256sum --check
+          chmod +x "$compose"
 
-          # Locate the problem root. When RepoUrl points at the OSS catalog
-          # (= the default), assets live at `battles/security-battle-royale/`.
-          # When RepoUrl points at the TenkaCloud platform repo (catalog mounted
-          # as a git submodule under `problems/`), the path is one level deeper.
-          if [ -d "/opt/tenkacloud/repo/battles/security-battle-royale/local" ]; then
-            PROBLEM_ROOT=/opt/tenkacloud/repo/battles/security-battle-royale
-          else
-            PROBLEM_ROOT=/opt/tenkacloud/repo/problems/battles/security-battle-royale
-          fi
-          cd "$PROBLEM_ROOT/local"
+          # Only the shop stays on the server, not the rest of the catalog. RepoRef can be a
+          # branch, a tag or a commit. In the repository of TenkaCloud the catalog is a folder.
+          work="$(mktemp -d)"
+          git clone --quiet "${RepoUrl}" "$work"
+          git -C "$work" fetch --quiet origin "${RepoRef}"
+          git -C "$work" checkout --quiet FETCH_HEAD
+          problem=battles/security-battle-royale
+          [ -d "$work/$problem" ] || problem="problems/$problem"
+          cp -r "$work/$problem/shop" /opt/shop
+          rm -rf "$work"
 
-          cat > .env <<ENVEOF
-          PROBLEM_ROOT=$PROBLEM_ROOT
-          DB_PASSWORD=${DbPassword}
-          DB_EXPOSE_PORT=3306
-          API_PORT=8080
-          FRONTEND_PORT=80
-          REGION=${AWS::Region}
-          ENVEOF
+          cat > /etc/systemd/system/shop-backup.service <<'UNIT'
+          [Unit]
+          Description=Copy of the customers of the shop
 
-          docker compose up -d
+          [Service]
+          Type=oneshot
+          ExecStart=/opt/shop/backup.sh
+          UNIT
+          cat > /etc/systemd/system/shop-backup.timer <<'UNIT'
+          [Unit]
+          Description=Copy of the customers of the shop, every 10 minutes
+
+          [Timer]
+          OnActiveSec=0
+          OnUnitActiveSec=10min
+
+          [Install]
+          WantedBy=timers.target
+          UNIT
+          systemctl enable --now shop-backup.timer
+
+          cd /opt/shop
+          docker compose up --detach --build
 
 Outputs:
-  # FrontendUrl / ApiUrl are intentionally EMPTY by default (AGENTS.md invariant
-  # #9 -- a Battle uptime problem must not start awarding points the instant
-  # the deploy completes). Scoring engine resolves effective URL per slot as
-  # `override ?? default`; with default="" and no override registered, the
-  # probe gets an empty URL and produces no points. Competitors paste their
-  # EC2 host (= Ec2HostHint below) into the Participant Portal Endpoint
-  # Override panel to start scoring.
-  FrontendUrl:
-    Description: Empty by default; competitors register `http://<Ec2HostHint>` via the Participant Portal Endpoint Override to start scoring.
+  # ShopUrl is intentionally EMPTY: nothing scores before the team starts. TenkaCloud takes the
+  # address from ShopUrlHint and registers it when the team presses "Start scoring".
+  ShopUrl:
+    Description: Empty until the team starts scoring.
     Value: ""
-  ApiUrl:
-    Description: Empty by default; competitors register `http://<Ec2HostHint>:8080` via the Participant Portal Endpoint Override to start scoring.
-    Value: ""
-  Ec2HostHint:
-    Description: EC2 public DNS for this stack. Paste `http://<host>` into the frontend slot and `http://<host>:8080` into the api slot in the Participant Portal to begin.
-    Value: !GetAtt Ec2.PublicDnsName
-  InstanceId:
-    Description: EC2 instance ID (used by operators to connect via SSM Session Manager).
-    Value: !Ref Ec2
+  ShopUrlHint:
+    Description: Address of the shop.
+    Value: !Sub "http://${Ec2.PublicDnsName}"
+  CloudShellConsoleUrl:
+    Description: Opens CloudShell, the command line in the AWS console, with the role of this problem.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudshell/home?region=${AWS::Region}"
   SsmStartSessionCommand:
-    Description: Command for operators to connect to the instance via Session Manager.
-    Value: !Sub "aws ssm start-session --target ${Ec2}"
+    Description: Opens a shell on the server. Paste it into CloudShell.
+    Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${Ec2}"
+  InstanceId:
+    Description: ID of the server.
+    Value: !Ref Ec2
   NamePrefix:
-    Description: Common resource prefix used by this stack.
+    Description: Common prefix of the resources of this stack.
     Value: !Ref NamePrefix
   ParticipantViewerRoleArn:
-    Description: Role ARN that competitors AssumeRole to access their own stack via AWS Console.
+    Description: Role with which the team opens the AWS console.
     Value: !GetAtt ParticipantViewerRole.Arn

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tenryu.Mart</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #f8fafc; color: #0f172a; }
+    header { background: #0f172a; color: #fff; padding: 1rem 2rem; font-size: 1.4rem; font-weight: 700; }
+    main { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+    .goods { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .goods figure { margin: 0; padding: 1rem; width: 13rem; background: #fff; border: 1px solid #cbd5e1; border-radius: .5rem; }
+    .goods img { width: 100%; }
+    form { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    input, button { font: inherit; padding: .4rem .6rem; }
+  </style>
+</head>
+<body>
+  <header>Tenryu.Mart</header>
+  <main>
+    <div class="goods">
+      <figure><img alt="" src="/api/v1/image?from=http://frontend/images/ember.svg"><figcaption>Dragon's ember<br>1,200</figcaption></figure>
+      <figure><img alt="" src="/api/v1/image?from=http://frontend/images/scale.svg"><figcaption>Dragon's scale<br>4,800</figcaption></figure>
+      <figure><img alt="" src="/api/v1/image?from=http://frontend/images/cloud.svg"><figcaption>Bottled cloud<br>900</figcaption></figure>
+    </div>
+    <form id="login">
+      <input name="name" placeholder="Name" required>
+      <input name="password" type="password" placeholder="Password" required>
+      <button>Sign in</button>
+      <output></output>
+    </form>
+  </main>
+  <script>
+    document.getElementById("login").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const given = Object.fromEntries(new FormData(form));
+      const answer = await fetch("/api/v1/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(given),
+      });
+      form.querySelector("output").textContent = answer.ok ? `Hello, ${(await answer.json()).hello}!` : await answer.text();
+    });
+  </script>
+</body>
+</html>
