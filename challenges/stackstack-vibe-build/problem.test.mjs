@@ -113,6 +113,16 @@ for (const [name, from, to, expected] of slips) {
   });
 }
 
+test("search is checked while renderResults does not run", async () => {
+  for (const [from, to] of [
+    ["export function renderResults", "function renderResults"],
+    ['return "<p>" + text(query)', "return missing + text(query)"],
+  ]) {
+    assert.match((await save(good.replace(from, to))).error, /renderResults|missing/);
+    assert.deepEqual(failed(await check()), ["results-are-text"]);
+  }
+});
+
 test("code that cannot run says why, and the app goes on", async () => {
   assert.match((await save("const a = 1;\nconst b = ;")).error, /^SyntaxError.*line 2/);
   assert.match((await save("export function search() {}")).error, /renderResults/);

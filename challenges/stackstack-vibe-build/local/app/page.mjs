@@ -13,7 +13,7 @@ const texts = {
     reset: "最初のコードに戻す",
     resetConfirm: "書いたコードを捨てて、最初のコードに戻しますか?",
     saved: "保存しました。",
-    broken: "保存しましたが、コードを読み込めません: ",
+    broken: "保存しましたが、コードが動きません: ",
     try: "3. 試しに検索する",
     term: "検索語",
     search: "検索する",
@@ -31,7 +31,7 @@ const texts = {
     copy: "コピー",
     copied: "コピーしました",
     unreachable: "アプリに届きませんでした。環境が動いているか確かめてください。",
-    summary: "5 つのうち {n} つ合格",
+    summary: "5 つのうち {n} つ合格。",
     results: "検索結果",
     refused: "検索を断りました: ",
     fault: "コードが正しく動きませんでした: ",
@@ -48,7 +48,7 @@ const texts = {
     reset: "Back to the first code",
     resetConfirm: "Discard your code and go back to the first code?",
     saved: "Saved.",
-    broken: "Saved, but the code cannot be loaded: ",
+    broken: "Saved, but the code does not run: ",
     try: "3. Try a search",
     term: "Search term",
     search: "Search",
@@ -66,7 +66,7 @@ const texts = {
     copy: "Copy",
     copied: "Copied",
     unreachable: "The app did not answer. See whether the environment is running.",
-    summary: "{n} of 5 passed",
+    summary: "{n} of 5 passed.",
     results: "Search results",
     refused: "The search was refused: ",
     fault: "The code did not work: ",
@@ -171,10 +171,8 @@ function work(lang, t) {
   const check = async () => {
     $("results").replaceChildren();
     $("checked").textContent = t.running;
-    if (!(await save())) {
-      $("checked").textContent = $("saved").textContent;
-      return;
-    }
+    // A check may pass without the function that does not run yet.
+    const runs = await save();
     const { status, body } = await request(`api/selfcheck?lang=${lang}`);
     if (status !== 200) {
       $("checked").textContent = t.busy;
@@ -200,7 +198,8 @@ function work(lang, t) {
         add(box, "pre", result.examples.join("\n"));
       }
     }
-    $("checked").textContent = t.summary.replace("{n}", body.checks.filter(({ receipt }) => receipt).length);
+    const summary = t.summary.replace("{n}", body.checks.filter(({ receipt }) => receipt).length);
+    $("checked").textContent = runs ? summary : `${summary} ${$("saved").textContent}`;
   };
   const reset = async () => {
     if (!window.confirm(t.resetConfirm)) return;
