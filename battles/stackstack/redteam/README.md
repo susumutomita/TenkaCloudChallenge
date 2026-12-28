@@ -42,7 +42,7 @@ The exact command depends on which posture key regressed. Brief participants to 
 `smoke-test-attacks.sh` replays all five action/revert pairs against a throwaway team stack through `aws ssm send-command` (and separately exercises the `anonymous-spam` HTTP probe), then checks the app-visible result:
 
 ```bash
-INSTANCE_ID=<InstanceId output> BASE_URL=<AppUrlHint output> bash redteam/smoke-test-attacks.sh
+INSTANCE_ID=<InstanceId output> BASE_URL=<RegisteredUrlHint output> bash redteam/smoke-test-attacks.sh
 ```
 
 Requires operator-side credentials that can `ssm:SendCommand` against the team account instance.
