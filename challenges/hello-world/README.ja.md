@@ -23,7 +23,7 @@ Challenge / flag-submission の最小 sample 問題。AWS のパラメータス�
   - `ssm:GetParameter` / `GetParameters` / `GetParametersByPath` を自分の prefix だけに scope
   - Parameter 詳細画面に必要な `ssm:DescribeParameters` はチーム専用 AWS account 内でのみ許可
 
-EC2 / VPC / 公開エンドポイントは作らない。 SSM Standard tier は料金ゼロ。
+EC2 / VPC / 公開エンドポイントは作らない。 SSM Standard tier は料金ゼロ。どれも、TenkaCloud が使っているリージョンに作られる。どこかは、主催者の画面の「クラウド連携」に出る。
 
 ## 解き方
 

@@ -37,7 +37,7 @@ Every team gets the same attacks. Attacking another team earns nothing.
 
 ## What is created
 
-A VPC, one EC2 t3.small and roles. EC2 and its public address cost money while they run. Remove the environment after the event.
+A VPC, one EC2 t3.small and roles. EC2 and its public address cost money while they run. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one. Remove the environment after the event.
 
 ## Files
 
