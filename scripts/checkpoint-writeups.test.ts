@@ -6,7 +6,13 @@ import { checkMultiVerifyTranslations } from "./validate-problems";
 const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 const validate = ajv.compile(JSON.parse(readFileSync(new URL("../SCHEMA.json", import.meta.url), "utf8")));
-const fixture = () => JSON.parse(readFileSync(new URL("../challenges/stackstack-first-request/metadata.json", import.meta.url), "utf8"));
+/** A problem whose checkpoints are explained in both languages. */
+const fixture = () => {
+  const metadata = JSON.parse(readFileSync(new URL("../challenges/wp-exposed-backup/metadata.json", import.meta.url), "utf8"));
+  for (const check of metadata.scoring.checks) check.writeup = "日本語の解説";
+  for (const check of metadata.i18n.en.checks) check.writeup = "English explanation";
+  return metadata;
+};
 test("optional checkpoint explanations are bilingual, ID-matched and backward compatible", () => {
   const metadata = fixture();
   expect(validate(metadata)).toBe(true);

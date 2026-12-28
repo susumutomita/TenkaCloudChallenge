@@ -6,7 +6,8 @@ This repository is the public problem catalog for TenkaCloud. It owns problem me
 
 ```bash
 make install     # bun install --frozen-lockfile --ignore-scripts
-make agent-gate  # what CI runs: metadata, bilingual READMEs, cross-references, root tests
+make build       # writes the finished files of Battles; run it after changing a panel or a plugin
+make agent-gate  # what CI runs: metadata, bilingual READMEs, cross-references, finished files, root tests
 ```
 
 `make agent-gate` does not prove that a stack deploys, a container becomes reachable, or a verifier rejects shortcuts. Also run the problem's own tests from its README, Makefile or package.json. A real AWS event or a third-party playtest is an optional rehearsal, not a merge gate.
@@ -15,7 +16,8 @@ make agent-gate  # what CI runs: metadata, bilingual READMEs, cross-references, 
 
 - `challenges/<id>/` and `battles/<id>/` each own one problem: metadata, runtime, bilingual READMEs, fixtures and tests. The directory name matches the `id` in `metadata.json`.
 - `runtimes/<family>/` holds only a runtime that two or more problems use unchanged. A change there must be tested against every consumer.
-- Root `scripts/` holds catalog validation only. Problem-specific tests live with the problem.
+- TenkaCloud has no TypeScript, no React and no bundler. A Battle commits finished files next to its sources: `portal/panels.js` for the components in `dashboard.slots`, `coordination/plugin.js` for `interTeamCoordination.plugin`. `scripts/build-battles.ts` writes them, and CI refuses one that differs from its sources.
+- Root `scripts/` holds catalog validation and that build only. Problem-specific tests live with the problem.
 - `SCHEMA.json` defines the metadata shape, not what TenkaCloud can run. A new scoring kind, runtime adapter or Portal slot needs a matching TenkaCloud change.
 - Keep credentials, flags, hidden checks, fixture seeds and reference answers out of participant-visible surfaces and participant images.
 - Never run deploy, destroy, release or production cloud commands from this repository.

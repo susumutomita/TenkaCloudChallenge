@@ -24,7 +24,7 @@ says plainly what is real and what is stood in for:
 
 | piece | what it really is |
 | --- | --- |
-| the board | the StackStack family's shared message board (`runtimes/stackstack/`), same app as `stackstack-onboarding` |
+| the board | a small message board app (`local/board/`), made for this problem |
 | the archive | an in-memory set of imported rows, some of which have never been on a public surface |
 | your feature | runtime source in `/api/source`, edited from the browser API console |
 | `GET /api/search` | JSON search; calls your `search` and publishes what it returns |
@@ -164,7 +164,7 @@ has neither.
 
 On top of that, nothing this problem grades derives from `FLAG_SEED`. The
 receipts come from a secret the app generates at boot and never puts in an
-environment variable. That is a deliberate choice for the family: participant
+environment variable. That is a deliberate choice: participant
 code runs inside this container on purpose, so the values that prove something
 happened must not be derivable from anything that code can read.
 

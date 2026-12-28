@@ -96,7 +96,7 @@ test("schema permits portless native Battles while preserving public runtime por
   const ajv = new Ajv({ strict: false, allErrors: true });
   addFormats(ajv);
   const validate = ajv.compile(JSON.parse(readFileSync(new URL("SCHEMA.json", root), "utf8")));
-  const native = JSON.parse(readFileSync(new URL("battles/forensic-casebook/metadata.json", root), "utf8"));
+  const native = JSON.parse(readFileSync(new URL("scripts/fixtures/native-battle/metadata.json", root), "utf8"));
   const legacy = JSON.parse(readFileSync(new URL("battles/hello-world-battle/metadata.json", root), "utf8"));
   expect(validate(native)).toBe(true);
   expect(validate(legacy)).toBe(true);
