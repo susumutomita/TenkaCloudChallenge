@@ -33,7 +33,7 @@ The server fetches its files from the public catalog on GitHub, and packages fro
 | 6 | `/api/v1/image` with the address of `/api/v1/settings` | 15 | Allow only addresses that start with `http://frontend/images/` |
 | 7 | The same behind `http://frontend@` | 10 | The same. It catches a check that ends at `http://frontend` |
 
-Number 8 is a customer who signs in with the right password. A shop that refuses costs 50 points a minute.
+Number 8 is a customer who signs in with the right password. A shop that refuses, or that switched the sign-in off, costs 50 points a minute. 502 and 504 do not count: nginx answers them when the whole API is down, and such a minute earns nothing anyway.
 
 Deleting the file of number 1 helps for at most 10 minutes. The timer copies it again. The text only says that a closed hole is worth another look.
 
