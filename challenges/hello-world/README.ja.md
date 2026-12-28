@@ -2,23 +2,19 @@
 
 > English: [README.md](./README.md)
 
-Challenge / flag-submission の最小 sample 問題。SSM Parameter Store の値を読み取り、Participant Portal に貼り付けると +100 pt。deploy → flag 提出 → 加点経路を end-to-end で確認する用途。
+Challenge / flag-submission の最小 sample 問題。AWS のパラメータストアから値を 1 つ読み、提出すると 100 点。はじめての参加者に競技の流れを知ってもらうときと、環境作成、提出、採点がつながって動くかを確かめるときに使う。
 
 | 項目         | 値                                                            |
 | ------------ | ------------------------------------------------------------- |
 | カテゴリ     | Challenge (個別演習)                                          |
 | 難易度       | 1 / 5 (入門)                                                  |
-| 想定時間     | 1 分                                                          |
+| 想定時間     | 5〜10 分                                                      |
 | status       | `ready`                                                       |
 | 採点方式     | `flag` (`points`: 100, `wrongAnswerPenalty`: 5)               |
 
 ## ストーリー
 
-天下クラウド株式会社へようこそ。 あなたは今日が入社初日。 前任の SRE が先週突然退職し、 production には謎の SSM Parameter が 1 つ残されている。
-
-CTO 曰く、「動作確認のために残したやつ、 たぶん」。 詳細は不明。 Slack の DM 履歴を遡っても何も出てこない。 Notion の引継ぎ書には「SSM の hello 見といて」とだけ書いてある。
-
-あなたのミッション: AWS Console または CLI で SSM Parameter Store にアクセスし、 `/{NamePrefix}/hello` の値を読んで Participant Portal の入力欄に貼り付ける。 一致すれば +100 pt。
+天下クラウド株式会社への入社初日。前の担当者は先週いなくなり、「SSM の hello を見て」という 1 行のメモだけが残っていた。参加者は、パラメータストアにある `/{NamePrefix}/hello` の値を読み、そのまま提出する。
 
 ## デプロイされるもの
 
@@ -31,27 +27,27 @@ EC2 / VPC / 公開エンドポイントは作らない。 SSM Standard tier は�
 
 ## 解き方
 
-AWS の大会では、問題ページで `ParameterConsoleUrl` の **「AWS で開く」** を押す。この問題のロールでサインインし、この stack の SSM Parameter 詳細ページに着く。Value 欄の `TC{…}` がそのまま flag。ローカル開催では、**「Simulator Console を開く」** で同じ値を見られる。
+**AWS の大会:** 問題ページの `ParameterConsoleUrl` で **「AWS で開く」** を押す。この問題のロールでサインインし、このスタックのパラメータのページに着く。「値」 (Value) の欄の `TC{…}` を提出する。
 
-コマンドで読むときは、**「ツール」 → 「SSO 資格情報」** で鍵を発行する。この問題のロールの権限を持ち、この stack のパラメータを読める。期限は画面に表示される。[AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) を入れた端末に、画面の手順で設定する。鍵を他の人へ共有したり、commit したりしない。
+**ローカル開催:** 画面の上の **「Simulator Console を開く」** → **「Systems Manager」** → 名前が `/hello` で終わるもの、の順に開き、「値」の欄を見る。
 
-ロールの Console / CloudShell 権限は、1 チームが account を専用で使う開催を前提にしている。
+**コマンド:** **「SSO 資格情報」** の **「CLI / SDK の一時資格情報」** で鍵を発行し、画面の手順どおりにターミナルを準備してから、次を打つ。
 
 ```bash
 aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --output text
 # → "TC{デプロイごとのランダム値}"
 ```
 
-`TC{…}` の中身は `NamePrefix` から推測できない。Parameter の実値を読み、`TC{` から `}` までをそのまま提出する。
+値はデプロイごとのランダムな文字で、`NamePrefix` からは推測できない。鍵はこの問題のロールの権限を持ち、画面に出る期限で切れる。
 
-値を Participant Portal の Flag 提出欄に貼り付けて submit → 一致すれば +100 pt。 間違えると -5 pt のペナルティ。
+ロールの Console / CloudShell 権限は、1 チームが AWS アカウントを専用で使う開催を前提にしている。
 
-## ヒント (利用すると減点)
+## ヒント (開くと減点)
 
-| hint   | 内容                                                                                  | 減点  |
-| ------ | ------------------------------------------------------------------------------------- | ----- |
-| hint-1 | Outputs の `ParameterConsoleUrl` をクリックすると SSM Parameter 詳細ページに直接飛べます。CLI 派は `aws ssm get-parameter --name /{NamePrefix}/hello` | -20   |
-| hint-2 | 値は `TC{…}` 形式です。Parameter の実値を読み、最初から最後までそのまま貼り付けます。 | -30   |
+| ヒント | 内容 | 減点 |
+| ------ | ---- | ---- |
+| hint-1 | `hello` が見つからないときは、画面の地域 (リージョン) を確かめる | -20 |
+| hint-2 | 名前ではなく、「値」の欄の中身を全部貼り付ける | -30 |
 
 ## 採点
 
@@ -60,10 +56,12 @@ aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --outpu
 | 正答 (= 値が一致)               | +100  |
 | 誤答                            | -5    |
 
+画面の点は 0 より下にならないが、引かれた分は正解の 100 点から引かれる。
+
 ## 学習目的
 
-- AWS Console / CLI で SSM Parameter Store の値を読み出す経路を体験する
-- TenkaCloud の deploy → flag 提出 → 加点経路が end-to-end で動くことを確認する
+- AWS のパラメータストアに置かれた値を読み出せるようになる
+- 値を読んで提出すると点が入る、という競技の流れをひととおり体験する
 
 ## 関連ファイル
 
