@@ -41,7 +41,7 @@ Nothing is scored, up or down, before somebody presses **Start scoring**. [OPERA
 
 ## What is created
 
-An ALB, one EC2 server, a WAF, two S3 buckets and one RDS PostgreSQL database (db.t3.micro). They cost money while they run. Remove the environment after the round. Participants create no resources, so nothing stays behind.
+An ALB, one EC2 server, a WAF, two S3 buckets and one RDS PostgreSQL database (db.t3.micro). They cost money while they run. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one. Remove the environment after the round. Participants create no resources, so nothing stays behind.
 
 ## Answers
 

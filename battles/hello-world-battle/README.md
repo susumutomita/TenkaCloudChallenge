@@ -43,4 +43,4 @@ Prepare the virtual machine for servers once, and this problem can be chosen. It
 - One EC2 t3.micro with Amazon Linux 2023: nginx on port 80, the Python API on port 8080
 - A role for controlling the server through Systems Manager, and the participants' role `ParticipantViewerRole`
 
-EC2 and the public IPv4 address cost money while they run. Remove the environment after the round.
+EC2 and the public IPv4 address cost money while they run. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one. Remove the environment after the round.

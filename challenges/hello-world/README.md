@@ -23,7 +23,7 @@ It is the first day at TenkaCloud Inc. The predecessor left last week, and all t
   - `ssm:GetParameter` / `GetParameters` / `GetParametersByPath` scoped only to their own prefix
   - `ssm:DescribeParameters` allowed only inside the team's dedicated AWS account so the Console detail view works
 
-No EC2 / VPC / public endpoint is created. SSM Standard tier is free.
+No EC2 / VPC / public endpoint is created. SSM Standard tier is free. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one.
 
 ## How to solve
 

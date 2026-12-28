@@ -40,7 +40,7 @@ From 90 minutes after the start, a service must also answer `/score?legacy=true`
 | The template | A VPC, one EC2 t3.small, three ECR repositories, roles |
 | The participants | Lambda functions or ECS services, three in total |
 
-With an ECS service, AWS also creates a Fargate task and an ALB. EC2, Fargate and the ALB cost money while they run.
+With an ECS service, AWS also creates a Fargate task and an ALB. EC2, Fargate and the ALB cost money while they run. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one.
 
 Remove the environment after the event. What the participants created goes with it. Clearing ECS can take about 10 minutes. Only the ECS cluster `default` stays, and it costs nothing.
 

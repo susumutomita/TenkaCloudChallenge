@@ -59,7 +59,7 @@ The first answer comes from a real decision about rights: the function reads wit
 
 ## Cost and clean-up
 
-Nothing costs money while nobody uses the page: Lambda and API Gateway charge for each request, and Standard parameters are free. Deleting the stack removes everything.
+Nothing costs money while nobody uses the page: Lambda and API Gateway charge for each request, and Standard parameters are free. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one. Deleting the stack removes everything.
 
 ## Changing the page
 
