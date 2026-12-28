@@ -1388,7 +1388,7 @@
               "$ref": "#/$defs/progressiveHints"
             }
           },
-          "description": "kind=composite-probe (= Composite Runtime 用)。 example: hello-multicloud は AWS Lambda Function URL と Google Cloud Run の両方が 200 を返すときだけ +100 pt。"
+          "description": "kind=composite-probe (= Composite Runtime 用)。 例: AWS Lambda Function URL と Google Cloud Run の両方が 200 を返すときだけ +100 pt。"
         }
       ]
     },

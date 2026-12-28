@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../SCHEMA.json",
+  "id": "native-battle",
+  "name": "見本",
+  "category": "Battle",
+  "status": "draft",
+  "visibility": "public",
+  "difficulty": 3,
+  "estimatedDuration": "10 分",
+  "shortDescription": "検査のための見本。",
+  "instructions": "調査する",
+  "description": "運営向け",
+  "tags": [
+    "fixture"
+  ],
+  "exposedPorts": [],
+  "learningGoals": [
+    "見本"
+  ],
+  "runtime": {
+    "provider": "local",
+    "engine": "bun",
+    "entry": "coordination/plugin.ts"
+  },
+  "dashboard": {
+    "slots": {
+      "StatusPanel": "portal/StatusPanel.tsx"
+    }
+  },
+  "interTeamCoordination": {
+    "plugin": "coordination/plugin.ts",
+    "name": "見本",
+    "description": "検査のための見本。",
+    "publicHint": true,
+    "stateBudget": {
+      "bytesPerTeam": 16384,
+      "baseBytes": 2048
+    }
+  },
+  "i18n": {
+    "en": {
+      "name": "Sample",
+      "shortDescription": "A sample for the checks.",
+      "instructions": "Investigate",
+      "description": "Operator context"
+    }
+  }
+}
