@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "users service for Microservice Migration Battle. Hono on Node.js 20. Trivially copy-deployable to Lambda + API Gateway / ECS Fargate / App Runner.",
+  "description": "The users service of Microservice Migration Battle. The same image runs on EC2, AWS Lambda and Amazon ECS.",
   "scripts": {
-    "start": "node --import=tsx/esm src/index.ts",
+    "start": "bun run src/index.ts",
     "build": "tsc --noEmit"
   },
   "dependencies": {
