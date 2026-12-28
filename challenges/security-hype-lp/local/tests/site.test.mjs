@@ -43,54 +43,67 @@ async function verify(base, checkpointId, submission) {
   return { status: response.status, body: await response.json() };
 }
 
-/** Solve every checkpoint using only what a participant can open from the landing page. */
+const PAGES = ["/", "/mail", "/chat", "/company", "/news", "/registry", "/domains"];
+
+/** Solve every checkpoint using only what a participant can open from the first page. */
 async function solveFromVisibleSurfaces(web) {
   const landing = await get(`${web}/`);
-  for (const link of ["/company", "/ir", "/evidence/"]) assert.ok(landing.includes(`href="${link}"`), link);
-  const evidence = await get(`${web}/evidence/`);
-  for (const file of ["mail.eml", "chat-log.txt", "registry.html", "whois.txt"]) assert.ok(evidence.includes(`/evidence/${file}`));
+  for (const path of PAGES) assert.ok(landing.includes(`href="${path}"`), path);
 
   const minutes = /data-window-minutes="(\d+)"/.exec(landing)[1];
 
-  const ir = await get(`${web}/ir`);
-  const paid = /有償でご契約いただいている法人数は (\d+) 社/.exec(ir)[1];
+  const news = await get(`${web}/news`);
+  const paid = /<strong>(\d+) <span lang="en">companies/.exec(news)[1];
 
-  const registry = await get(`${web}/evidence/registry.html`);
-  const badges = [...landing.matchAll(/登録番号 (FS-\d{5})/g)].map((m) => m[1]);
+  const registry = await get(`${web}/registry`);
+  const badges = [...landing.matchAll(/No\. (FS-\d{5})/g)].map((m) => m[1]);
   assert.equal(badges.length, 3);
-  const fake = badges.filter((number) => !new RegExp(`<td>${number}</td><td>カゲロウシールド株式会社</td>`).test(registry));
+  const fake = badges.filter((number) => !new RegExp(`<td>${number}</td><td><span lang="en">Kagero Shield Inc\\.`).test(registry));
   assert.equal(fake.length, 1);
 
   const portraits = [...landing.matchAll(/\/assets\/stock\/(\d{4})\.svg/g)].map((m) => m[1]);
   const reused = portraits.find((id, i) => portraits.indexOf(id) !== i);
   assert.ok(reused);
   const svg = await get(`${web}/assets/stock/${reused}.svg`);
-  assert.ok(svg.includes(`item #${reused}`));
+  assert.ok(svg.includes(`>STOCK #${reused}</text>`));
 
-  const company = await get(`${web}/company`);
-  const official = /代表電話<\/th><td>([\d-]+)/.exec(company)[1];
-  const chat = await get(`${web}/evidence/chat-log.txt`);
-  const phones = [...new Set([...landing.matchAll(/直通 <strong>([\d-]+)/g), ...chat.matchAll(/直通 ([\d-]+)/g)].map((m) => m[1]))];
-  assert.equal(phones.length, 1);
-  assert.notEqual(phones[0], official);
-  assert.ok(ir.includes(official));
+  const phones = (text) => [...new Set(text.match(/\b0\d0?-\d{4}-\d{4}\b/g))];
+  const mail = await get(`${web}/mail`);
+  const [offered, ...others] = phones(landing + mail + (await get(`${web}/chat`)));
+  assert.deepEqual(others, []);
+  const official = phones((await get(`${web}/company`)) + news);
+  assert.equal(official.length, 1);
+  assert.notEqual(offered, official[0]);
 
-  const mail = await get(`${web}/evidence/mail.eml`);
-  const sender = /^From: .*<[^@]+@([^>]+)>$/m.exec(mail)[1];
+  const sender = /<code>shindan@([^<]+)<\/code>/.exec(mail)[1];
   assert.notEqual(sender, OFFICIAL_DOMAIN);
-  assert.ok(ir.includes(`<code>${OFFICIAL_DOMAIN}</code>`));
-  assert.ok(landing.includes(`portal.${sender}/intake`), "the form's hidden relay points at the same lookalike domain");
-  assert.ok((await get(`${web}/evidence/whois.txt`)).includes(`Domain Name: ${sender}\nRegistrant Organization: REDACTED FOR PRIVACY\nCreation Date: 2026-10-23`));
+  assert.ok(news.includes(`<code>${OFFICIAL_DOMAIN}</code>`));
+  assert.ok(landing.includes(`https://portal.${sender}/diagnosis`), "the page is at the address that the email gives");
+  const domains = await get(`${web}/domains`);
+  assert.match(domains.slice(domains.indexOf(`<code>${sender}</code>`)), /^<code>[^<]+<\/code><\/td><td><span lang="en">not public.*2026-10-23/);
 
   return {
     "campaign-timer": minutes,
     "customer-count": paid,
     "cert-badges": fake[0],
     "customer-voices": reused,
-    "support-line": phones[0],
+    "support-line": offered,
     "mail-sender": sender,
   };
 }
+
+test("every page says everything in both languages", async () => {
+  await withServers(SEED, async (web) => {
+    const receipt = await (await fetch(`${web}/diagnosis`, { method: "POST" })).text();
+    const pages = await Promise.all(PAGES.map((path) => get(`${web}${path}`)));
+    for (const html of [...pages, receipt]) {
+      const english = html.match(/<span lang="en">/g);
+      assert.equal(english.length, html.match(/<span lang="ja">/g).length);
+      const rest = html.replace(/<span lang="ja">[^<]*<\/span>/g, "");
+      assert.equal(/[\u3040-\u30ff\u4e00-\u9fff]/.exec(rest)?.[0], undefined);
+    }
+  });
+});
 
 test("seed is required and every value is derived from it", () => {
   for (const bad of [undefined, "", "local-dev-seed", "A".repeat(64), "a".repeat(63)]) {
@@ -177,7 +190,7 @@ test("the diagnosis form posts locally, stores and echoes nothing, and the page 
   await withServers(SEED, async (web) => {
     const landing = await get(`${web}/`);
     assert.match(landing, /<form method="post" action="\/diagnosis"/);
-    assert.ok(landing.includes("訓練用の架空サイトです"));
+    assert.ok(landing.includes("架空の会社を使った訓練です"));
     const marker = `canary-${randomBytes(6).toString("hex")}`;
     const response = await fetch(`${web}/diagnosis`, {
       method: "POST",
@@ -197,13 +210,11 @@ test("the diagnosis form posts locally, stores and echoes nothing, and the page 
 
 test("only fictional .example domains appear on the surface", async () => {
   await withServers(SEED, async (web) => {
-    const pages = await Promise.all(
-      ["/", "/company", "/ir", "/evidence/", "/evidence/mail.eml", "/evidence/chat-log.txt", "/evidence/registry.html", "/evidence/whois.txt"].map((p) => get(`${web}${p}`)),
-    );
+    const pages = await Promise.all(PAGES.map((path) => get(`${web}${path}`)));
     let hosts = 0;
     for (const text of pages) {
-      // Hosts in URLs, mail addresses and mail/registry headers.
-      for (const [, host] of text.matchAll(/(?:https?:\/\/|@|Domain Name: |by |from |<code>)([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)) {
+      // Hosts in addresses of pages and emails, and domains on their own.
+      for (const [, host] of text.matchAll(/(?:https?:\/\/|@|<code>)([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)) {
         if (host === "www.w3.org") continue; // the SVG namespace URI, not a link
         hosts++;
         assert.ok(host.toLowerCase().endsWith(".example"), host);
@@ -238,7 +249,7 @@ test("collision seed retains three distinct badges and exactly one unsupported v
 
 test("initial countdown and each second boundary agree with the starting-minute answer", () => {
   const scenario = scenarioFor(SEED);
-  const script = /<script>([\s\S]*?)<\/script>/.exec(renderLanding(scenario))[1];
+  const script = /<script>\s*(\(\(\) => {[\s\S]*?)<\/script>/.exec(renderLanding(scenario))[1];
   const duration = scenario.countdownMinutes * 60 * 1000;
   for (const offset of [0, 1, 999, 1000, duration, duration + 1]) {
     let calls = 0;
