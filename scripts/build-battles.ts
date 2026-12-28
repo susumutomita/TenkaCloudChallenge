@@ -21,7 +21,6 @@ const PANEL_PACKAGES = ["react", "react-dom", "scheduler"];
 /** Rules, seeds and answers that only the host may know. A participant can read every panel. */
 const SERVER_ONLY = [
   /^battles\/crypto-battle\/game\/src\/(?:reducer|fixtures|prng|secret|seed)/u,
-  /^battles\/forensic-casebook\/(?:game|coordination)\//u,
 ];
 
 interface Finished {

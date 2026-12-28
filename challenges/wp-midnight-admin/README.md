@@ -4,8 +4,7 @@
 
 A local, **AWS-free** teaching problem built on a **real, current WordPress + MariaDB**
 running in an isolated Docker stack. It is the **incident-response** companion to the
-WordPress operational-neglect problems (`wp-exposed-backup` discovery, `wp-harden-leaks`
-remediation): instead of hunting leftover files, you investigate a live account-compromise
+WordPress operational-neglect problem `wp-exposed-backup`: instead of hunting leftover files, you investigate a live account-compromise
 incident. An administrator account nobody added appeared overnight — you reconstruct WHO,
 HOW, and WHAT they left behind. It is aimed at people who operate a WordPress site. There
 is **no exploit, no CVE, and no admin login required** — every signal is externally

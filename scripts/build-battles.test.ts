@@ -14,9 +14,6 @@ test("a panel takes only what participants may read", () => {
   ]);
   for (const module of ["reducer", "fixtures", "prng"].map((name) => `${battle}/game/src/${name}.ts`))
     expect(() => assertForBrowsers(battle, [module])).toThrow("only for the host");
-  expect(() => assertForBrowsers("battles/forensic-casebook", ["battles/forensic-casebook/game/fixtures.ts"])).toThrow(
-    "only for the host",
-  );
   for (const module of ["battles/stackstack/portal/StatusPanel.tsx", "node_modules/yaml/index.js", "README.md"])
     expect(() => assertForBrowsers(battle, [module])).toThrow("nobody reviewed");
 });

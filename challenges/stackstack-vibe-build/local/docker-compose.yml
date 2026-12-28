@@ -1,9 +1,7 @@
 # Local-play container for stackstack-vibe-build.
 #
-# The image is the shared StackStack base app (../../../runtimes/stackstack), not a
-# copy of it: this problem acts on the same board stackstack-onboarding did, with
-# `SCENARIO=vibe-build` adding the archive, the search surfaces, and the
-# self-check on top.
+# The image is the message board in ./board. Its `app/problem.mjs` adds the archive,
+# the search surfaces, and the self-check.
 #
 # Both published ports are bound to 127.0.0.1 only: nothing here leaves the box.
 # That matters more than usual for this problem. The search page embeds whatever
@@ -14,10 +12,9 @@ name: stackstack-vibe-build
 services:
   stackstack-vibe-build:
     build:
-      context: ../../../runtimes/stackstack
+      context: ./board
       dockerfile: Dockerfile
     environment:
-      SCENARIO: vibe-build
       # Per-deploy random secret injected by `make local`. Nothing this problem
       # grades is derived from it — the gate receipts come from a secret the app
       # generates at boot, because participant code runs inside this container.

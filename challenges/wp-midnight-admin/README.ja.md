@@ -3,7 +3,7 @@
 > TenkaCloud Challenge · `challenges/wp-midnight-admin` · 難易度 3 · 約45分 · `multi-verify` 採点 (4 チェックポイント・200点)
 
 実際の現行 WordPress と MariaDB をローカル Docker で起動する、AWS 不要の教材です。
-WordPress の運用不備問題 (`wp-exposed-backup` = 発見、`wp-harden-leaks` = 是正) の
+WordPress の運用不備を外から見つける問題 (`wp-exposed-backup`) の
 **インシデント対応**版です。置き忘れたファイルを探すのではなく、進行中のアカウント侵害
 インシデントを調査します。夜間に見覚えのない管理者アカウントが増えたので、「誰が・どうやって・
 何を残したか」を突き止めます。WordPress サイトを運用する人が対象です。**攻撃も CVE も、
