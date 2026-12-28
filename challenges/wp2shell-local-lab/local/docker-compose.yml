@@ -25,7 +25,7 @@
 #   - Both published ports are bound to 127.0.0.1 only.
 #   - No `privileged`, no `cap_add`, no host bind mounts, no docker.sock.
 #   - The app itself has no shell/exec/eval capability -- see server.mjs's
-#     top-of-file comment and scripts/wp2shell-local-lab.test.ts, which greps the
+#     top-of-file comment and challenges/wp2shell-local-lab/lab.test.mjs, which greps the
 #     shipped source for child_process/exec/eval/spawn and fails the build if any
 #     of them appear.
 name: wp2shell-local-lab

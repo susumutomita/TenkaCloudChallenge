@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
+import { page } from "./page.mjs";
 
 /**
  * wp2shell-local-lab -- a SELF-CONTAINED SIMULATOR for TenkaCloud local play.
@@ -15,7 +16,7 @@ import { DatabaseSync } from "node:sqlite";
  * network call is ever made (the lab network is `internal: true`, and the second
  * network that exists only to publish the loopback ports has IP masquerade
  * disabled, so it has no return route either; see docker-compose.yml).
- * scripts/wp2shell-local-lab.test.ts asserts both of those facts so a regression
+ * challenges/wp2shell-local-lab/lab.test.mjs asserts both of those facts so a regression
  * fails CI, not just a reviewer's eyeball.
  *
  * Two servers run in one process (same pattern as challenges/sqli-demo):
@@ -66,7 +67,7 @@ const FLAG_SEED = process.env.FLAG_SEED ?? "local-dev-seed";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const flagFor = (checkId, label) => `TC{${label}_${sha256(`flag:${checkId}:${FLAG_SEED}`).slice(0, 20)}}`;
 
-// Port overrides exist only so scripts/wp2shell-local-lab.test.ts can run this
+// Port overrides exist only so challenges/wp2shell-local-lab/lab.test.mjs can run this
 // exact file as a real child process on unused ports without colliding with the
 // Docker-published 8080/8081. docker-compose.yml never sets these -- the shipped
 // container always uses the defaults below.
@@ -253,6 +254,13 @@ const challenge = createServer(async (request, response) => {
 
   if (request.method === "GET" && pathname === "/healthz") {
     return send(response, 200, { status: "ok" });
+  }
+
+  // The page that sends the requests, in the language asked for (`?lang=`, else the browser's).
+  if (request.method === "GET" && pathname === "/") {
+    const asked = searchParams.get("lang") ?? request.headers["accept-language"] ?? "";
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    return response.end(page(/^ja\b/i.test(asked) ? "ja" : "en"));
   }
 
   if (request.method === "GET" && pathname === "/wp-json/") {

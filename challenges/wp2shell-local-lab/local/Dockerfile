@@ -4,7 +4,7 @@
 # vendored or adapted). Only Node.js core modules are used (node:http, node:crypto,
 # node:sqlite): no child_process, no exec/eval anywhere in server.mjs, and no
 # outbound fetch target other than the app's own loopback port. See
-# scripts/wp2shell-local-lab.test.ts, which fails CI if either guarantee regresses.
+# challenges/wp2shell-local-lab/lab.test.mjs, which fails CI if either guarantee regresses.
 # The compose file binds this service to 127.0.0.1 only and attaches it to an
 # `internal: true` network -- never expose it off loopback, and it could not reach
 # the public internet even if it tried.

@@ -63,11 +63,11 @@ inside the app), no other services:
 
 This is the part of the issue this problem ships against, and it is enforced two ways —
 by construction, and by an automated test that fails the build if either guarantee ever
-regresses (`scripts/wp2shell-local-lab.test.ts`):
+regresses (`challenges/wp2shell-local-lab/lab.test.mjs`):
 
-- **No shell, no command execution, ever.** `local/app/server.mjs` never calls
-  `child_process`, `exec`, `execSync`, `spawn`, or `eval` — the test asserts none of those
-  identifiers appear anywhere in the shipped source.
+- **No shell, no command execution, ever.** `local/app/server.mjs` imports only
+  `node:crypto`, `node:http`, `node:sqlite` and its own page — the test asserts this list,
+  and that the program never calls `eval` or loads code by a name it computes.
 - **No outbound network, structurally, not by policy.** `local/docker-compose.yml` attaches
   the app to a compose network declared `internal: true` — Docker gives that network *no
   route* to the internet or the host's external interface at all. It is not a firewall rule
@@ -92,9 +92,9 @@ regresses (`scripts/wp2shell-local-lab.test.ts`):
 1. `make local PROBLEM=wp2shell-local-lab` starts the stack, the scoring API, and the
    portal.
 2. Log in to the portal with any non-empty key.
-3. Open `http://127.0.0.1:18080/admin` (browser or curl) for the SRE console token and action list (you will need it
-   for stage 2 — write it down now).
-4. **Stage 1**: `curl http://127.0.0.1:18080/wp-json/` to see the namespaces, then work out
+3. Open the problem's **Web** address. The page **Send a request** sends every request of this lab.
+   Note the SRE console token and the actions with `GET /admin` (you need them for stage 2).
+4. **Stage 1**: `GET /wp-json/` to see the namespaces, then work out
    how a bundled (batch) request can reach the internal-only report unauthenticated, and
    how the report's category filter can be turned into a data leak. Submit both
    passphrases.
@@ -139,7 +139,8 @@ first run pulls it.
 - `local/Dockerfile` — `node:22-alpine`, no extra packages.
 - `local/app/server.mjs` — the whole simulator: the mock REST surface, the batch-routing
   bug, the SQL flaw, the SRE console, and the multi-verify scorer, in one file.
+- `local/app/page.mjs` — the page that sends the requests, so that a browser is enough.
 - `metadata.json` — catalog entry, eight-checkpoint scoring, per-checkpoint hints.
-- `scripts/wp2shell-local-lab.test.ts` (repo root) — asserts the safety boundary (no
+- `challenges/wp2shell-local-lab/lab.test.mjs` — asserts the safety boundary (no
   exec/eval, loopback-only, `internal: true` network, every additional network
   masquerade-disabled) and the scoring/template cross-references.
