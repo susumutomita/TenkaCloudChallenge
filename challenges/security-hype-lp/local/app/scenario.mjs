@@ -20,7 +20,13 @@ const LOOKALIKE_DOMAINS = [
   "kageroshield-support.example",
 ];
 
-const OTHER_HOLDERS = ["ナギサ物流株式会社", "ひばり製菓株式会社", "こだま運輸株式会社", "あおば精工株式会社"];
+/** The companies in English and in Japanese. */
+const OTHER_HOLDERS = [
+  ["Nagisa Logistics", "ナギサ物流株式会社"],
+  ["Hibari Foods", "ひばり製菓株式会社"],
+  ["Kodama Logistics", "こだま運輸株式会社"],
+  ["Aoba Seiko", "あおば精工株式会社"],
+];
 
 function assertSeed(seed) {
   if (typeof seed !== "string" || !/^[a-f0-9]{64}$/.test(seed)) {

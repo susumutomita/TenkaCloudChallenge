@@ -11,7 +11,7 @@
 # Deliberately tiny (5 posts) -- a teaching probe, not a real flood. Run only
 # against stacks you operate.
 #
-# Inputs:  $1 / $APP_URL   (e.g. http://<app-host-dns>  -- the registered AppUrlHint)
+# Inputs:  $1 / $APP_URL   (e.g. http://<app-host-dns>  -- RegisteredUrlHint)
 # Output:  PASS (defended, all rejected) / FAIL (some landed)
 set -uo pipefail
 

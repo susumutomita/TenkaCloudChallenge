@@ -1,16 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   TenkaCloud problem -- microservice-migration-battle.
-  Single EC2 (Amazon Linux 2023, t3.small) running 3 Node.js + Hono services
-  (users / orders / catalog) behind an nginx reverse proxy on port 80. Competitors
-  peel each service off the box and re-host it onto Lambda + API Gateway,
-  ECS Fargate, or App Runner during a 90-120 min Battle. The score engine,
-  phase progression, and the EC2 degradation disruption are all driven by
-  metadata.json + this template (no follow-up PR required).
-
-  So multiple teams' problem stacks can coexist in the same (Account, Region),
-  every resource name is prefixed with ${NamePrefix} (= "tc-{problemSlug}-{teamSlug}",
-  matches the UI's buildStackPrefix).
+  One EC2 server (Amazon Linux 2023) runs three small web services behind nginx. It also stores
+  their images in Amazon ECR. The team moves the services to AWS Lambda and Amazon ECS Express Mode.
+  Everything the team creates has one of three fixed names, so removing this stack removes it too.
 
 Parameters:
   NamePrefix:
@@ -35,7 +28,7 @@ Parameters:
     AllowedValues:
       - t3.small
       - t3.medium
-    Description: EC2 instance type. t3.small recommended because 3 Node.js processes + nginx run side by side.
+    Description: EC2 instance type. The server also builds the images, so nothing smaller than t3.small.
   AmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-x86_64
@@ -62,7 +55,20 @@ Parameters:
     Description: ExternalId for ParticipantViewerRole trust (passed by deploy chain).
 
 Resources:
-  # ----- VPC + Networking -----
+  # A short name for what the team creates: ${NamePrefix} can be longer than the name of a
+  # function or the first part of a web address may be. It comes from the ID of the stack, so
+  # two stacks in one account do not collide.
+  Shop:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Type: String
+      Value: !Join
+        - "-"
+        - - shop
+          - !Select [0, !Split ["-", !Select [2, !Split ["/", !Ref AWS::StackId]]]]
+      Description: !Sub "Short name of the resources of ${NamePrefix}"
+
+  # ----- Network -----
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
@@ -75,7 +81,8 @@ Resources:
         - Key: TenkaCloud:NamePrefix
           Value: !Ref NamePrefix
 
-  PublicSubnet:
+  # The load balancer of ECS Express Mode needs public subnets in two Availability Zones.
+  PublicSubnetA:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
@@ -84,7 +91,20 @@ Resources:
       MapPublicIpOnLaunch: true
       Tags:
         - Key: Name
-          Value: !Sub "${NamePrefix}-subnet"
+          Value: !Sub "${NamePrefix}-subnet-a"
+        - Key: TenkaCloud:NamePrefix
+          Value: !Ref NamePrefix
+
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.99.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${NamePrefix}-subnet-b"
         - Key: TenkaCloud:NamePrefix
           Value: !Ref NamePrefix
 
@@ -121,13 +141,18 @@ Resources:
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref Igw
 
-  RtAssoc:
+  RtAssocA:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
       RouteTableId: !Ref Rt
-      SubnetId: !Ref PublicSubnet
+      SubnetId: !Ref PublicSubnetA
 
-  # ----- Security Group -----
+  RtAssocB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref Rt
+      SubnetId: !Ref PublicSubnetB
+
   Sg:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -138,58 +163,92 @@ Resources:
           FromPort: 80
           ToPort: 80
           CidrIp: !Ref AllowedCidr
-          Description: nginx reverse proxy (users / orders / catalog)
+          Description: nginx in front of users, orders and catalog
       Tags:
         - Key: Name
           Value: !Sub "${NamePrefix}-sg"
         - Key: TenkaCloud:NamePrefix
           Value: !Ref NamePrefix
 
-  # ----- IAM -----
-  # Permissions boundary for every execution role a participant creates (#951).
-  # The participant role below may create / inline-policy / attach only roles that
-  # carry THIS boundary (iam:PermissionsBoundary Condition), and it is never granted
-  # iam:PutRolePermissionsBoundary / iam:DeleteRolePermissionsBoundary, so a
-  # participant-made role can never exceed the statements here, whatever inline
-  # policy is put on it. The boundary is the union of the three AWS-managed
-  # policies AttachOnlySafeManagedPolicies allows -- AWSLambdaBasicExecutionRole,
-  # AmazonECSTaskExecutionRolePolicy and AWSAppRunnerServicePolicyForECRAccess --
-  # which is exactly what the Lambda / ECS Fargate / App Runner migration route
-  # needs from its execution roles. No iam:* inside.
-  #
-  # AWS::IAM::ManagedPolicy has no Tags property in CloudFormation, so the team
-  # identity lives in the policy name (${NamePrefix}) instead of a
-  # TenkaCloud:NamePrefix tag.
-  ExecutionRoleBoundary:
-    Type: AWS::IAM::ManagedPolicy
+  # ----- Images -----
+  UsersRepository:
+    Type: AWS::ECR::Repository
     Properties:
-      ManagedPolicyName: !Sub "${NamePrefix}-execution-role-boundary"
-      Description: !Sub "Permissions boundary for execution roles created by the ${NamePrefix} participant role (Lambda / ECS Fargate / App Runner migration)."
-      PolicyDocument:
+      RepositoryName: !Sub "${Shop.Value}-users"
+      # Removing the environment removes the images with it.
+      EmptyOnDelete: true
+      Tags:
+        - Key: TenkaCloud:NamePrefix
+          Value: !Ref NamePrefix
+
+  OrdersRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub "${Shop.Value}-orders"
+      # Removing the environment removes the images with it.
+      EmptyOnDelete: true
+      Tags:
+        - Key: TenkaCloud:NamePrefix
+          Value: !Ref NamePrefix
+
+  CatalogRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub "${Shop.Value}-catalog"
+      # Removing the environment removes the images with it.
+      EmptyOnDelete: true
+      Tags:
+        - Key: TenkaCloud:NamePrefix
+          Value: !Ref NamePrefix
+
+  # ----- Roles that the team hands to Lambda and ECS -----
+  # The team chooses among these three and cannot create or change a role.
+  LambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
-          # = AWSLambdaBasicExecutionRole (+ the ECS task execution role's log writes).
-          - Sid: WriteRuntimeLogs
-            Effect: Allow
-            Action:
-              - logs:CreateLogGroup
-              - logs:CreateLogStream
-              - logs:PutLogEvents
-            Resource: "*"
-          # = AmazonECSTaskExecutionRolePolicy / AWSAppRunnerServicePolicyForECRAccess
-          # image pulls. ecr:GetAuthorizationToken does not accept a resource ARN.
-          - Sid: PullContainerImages
-            Effect: Allow
-            Action:
-              - ecr:GetAuthorizationToken
-              - ecr:BatchCheckLayerAvailability
-              - ecr:GetDownloadUrlForLayer
-              - ecr:BatchGetImage
-              - ecr:DescribeImages
-            Resource: "*"
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
 
+  EcsTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  # ECS makes the load balancer, its certificate and its security groups with this role.
+  EcsInfrastructureRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
+
+  # ----- The team -----
   ParticipantViewerRole:
     Type: AWS::IAM::Role
+    # On removal the team loses its access first, so that nothing new appears while the rest is
+    # being cleared.
+    DependsOn: ClearWhatTheTeamMade
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -202,14 +261,8 @@ Resources:
               StringEquals:
                 sts:ExternalId: !Ref ExternalId
       MaxSessionDuration: 3600
-      # Participant access baseline (same across every problem in this catalog):
-      #   * SignInLocalDevelopmentAccess -- `aws login` (2025-11) OAuth2 flow
-      #     needs signin:* on the role's own oauth2/public-client/{localhost,remote}.
-      #     AWS-managed policy scoped narrowly to exactly that.
-      #   * cloudshell:* allow-list (in ProblemSpecific below) -- browser shell
-      #     with this role's creds. Resource:* is unavoidable (envs are per-identity);
-      #     action set narrowed to the interactive open / use / close + creds-rotation.
-      # Both are validated by scripts/validate-problems.ts; do not remove.
+      # Every problem grants these two, and scripts/validate-problems.ts checks them:
+      # SignInLocalDevelopmentAccess for `aws login`, and the CloudShell actions below.
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess
       Policies:
@@ -227,42 +280,6 @@ Resources:
                   - cloudshell:StopEnvironment
                   - cloudshell:DeleteEnvironment
                   - cloudshell:PutCredentials
-                Resource: "*"
-              # Issue #1038 P2 #10: ec2:Describe* APIs do NOT accept resource-level ARN
-              # permissions per AWS IAM (= "Amazon EC2 Describe API actions don't support
-              # resource-level permissions"). Scoping by ARN makes IAM deny with AccessDenied
-              # even though the role has the permission (user-observed bug:
-              # "is not authorized to perform: ec2:DescribeInstances").
-              #
-              # ADR-021 (#820 retraction) "do not leak other tenants' resources" is preserved
-              # via tag-based IAM Condition: aws:ResourceTag/TenkaCloud:NamePrefix must
-              # match this team's prefix. The Describe call returns ONLY resources whose
-              # tag matches, even though the IAM Resource is "*".
-              - Sid: ConsoleEc2Describe
-                Effect: Allow
-                Action:
-                  - ec2:Describe*
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              # ec2 metadata APIs (= DescribeRegions / DescribeAvailabilityZones) don't carry
-              # tags. Per-team dedicated AWS account makes account-wide read of these
-              # metadata-only APIs safe (= no resource leakage; these return generic AWS
-              # info, not customer resources).
-              - Sid: ConsoleEc2Metadata
-                Effect: Allow
-                Action:
-                  - ec2:DescribeRegions
-                  - ec2:DescribeAvailabilityZones
-                  - ec2:DescribeAccountAttributes
-                Resource: "*"
-              # Self-identity (= competitors often run `aws sts get-caller-identity` to
-              # confirm which account they're in).
-              - Sid: ConsoleSelfIdentity
-                Effect: Allow
-                Action:
-                  - sts:GetCallerIdentity
                 Resource: "*"
               - Sid: StartSessionToOwnInstance
                 Effect: Allow
@@ -300,335 +317,270 @@ Resources:
                 Action:
                   - cloudformation:DescribeStacks
                 Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${NamePrefix}/*"
-              - Sid: InspectOwnLambdaFunctions
+              # The lists that the pages of the AWS console open with. They have no resource
+              # ARN. They show names, and change nothing.
+              - Sid: LookAround
                 Effect: Allow
                 Action:
-                  - lambda:GetFunction
-                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${NamePrefix}*"
-              - Sid: FilterOwnLambdaLogs
-                Effect: Allow
-                Action:
-                  - logs:FilterLogEvents
-                Resource:
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${NamePrefix}*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${NamePrefix}*:*"
-              # ----- Migration deploy permissions -----
-              # The problem statement is "peel services off EC2 and re-host them on Lambda /
-              # ECS Fargate / App Runner." That requires the participant role to actually
-              # deploy onto those services. Every resource ARN below is scoped to
-              # ${NamePrefix}* so per-team isolation under ADR-021 holds.
-              #
-              # List-style API calls (lambda:ListFunctions, ecs:ListClusters etc.) that
-              # don't accept resource ARNs are intentionally NOT granted -- they would
-              # leak other teams' resource names. Players use the AWS Console deep links
-              # / `aws cli get-<x>` against their own ${NamePrefix}* ARNs.
-              - Sid: DeployOwnLambdaFunctions
-                Effect: Allow
-                Action:
-                  - lambda:CreateFunction
-                  - lambda:UpdateFunctionCode
-                  - lambda:UpdateFunctionConfiguration
-                  - lambda:DeleteFunction
-                  - lambda:GetFunctionConfiguration
-                  - lambda:GetPolicy
-                  - lambda:AddPermission
-                  - lambda:RemovePermission
-                  - lambda:TagResource
-                  - lambda:UntagResource
-                  - lambda:CreateFunctionUrlConfig
-                  - lambda:UpdateFunctionUrlConfig
-                  - lambda:DeleteFunctionUrlConfig
-                  - lambda:GetFunctionUrlConfig
-                  - lambda:InvokeFunction
-                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${NamePrefix}*"
-              # #951: every action that can widen a participant-made role
-              # (CreateRole / PutRolePolicy / AttachRolePolicy) is conditioned on the
-              # role carrying ExecutionRoleBoundary. `aws iam create-role` without
-              # `--permissions-boundary <ExecutionRoleBoundaryArn>` is denied, and the
-              # role's effective permissions can never exceed the boundary.
-              # iam:PutRolePermissionsBoundary / iam:DeleteRolePermissionsBoundary stay
-              # ungranted so the boundary cannot be swapped or removed afterwards.
-              - Sid: CreateOwnBoundedExecutionRoles
-                Effect: Allow
-                Action:
-                  - iam:CreateRole
-                  - iam:PutRolePolicy
-                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${NamePrefix}*"
-                Condition:
-                  StringEquals:
-                    iam:PermissionsBoundary: !Ref ExecutionRoleBoundary
-              - Sid: ManageOwnExecutionRoles
-                Effect: Allow
-                Action:
-                  - iam:DeleteRole
-                  - iam:GetRole
-                  - iam:UpdateRoleDescription
-                  - iam:DeleteRolePolicy
-                  - iam:GetRolePolicy
-                  - iam:ListRolePolicies
-                  - iam:ListAttachedRolePolicies
-                  - iam:TagRole
-                  - iam:UntagRole
-                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${NamePrefix}*"
-              - Sid: AttachOnlySafeManagedPolicies
-                Effect: Allow
-                Action:
-                  - iam:AttachRolePolicy
-                  - iam:DetachRolePolicy
-                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${NamePrefix}*"
-                Condition:
-                  ArnEquals:
-                    iam:PolicyARN:
-                      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-                      - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
-                      - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
-                  StringEquals:
-                    iam:PermissionsBoundary: !Ref ExecutionRoleBoundary
-              - Sid: PassExecutionRoleToServiceSelf
-                Effect: Allow
-                Action: iam:PassRole
-                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${NamePrefix}*"
-                Condition:
-                  StringEquals:
-                    iam:PassedToService:
-                      - lambda.amazonaws.com
-                      - ecs-tasks.amazonaws.com
-                      - tasks.apprunner.amazonaws.com
-                      - build.apprunner.amazonaws.com
-              - Sid: DeployOwnEcsCluster
-                Effect: Allow
-                Action:
-                  - ecs:CreateCluster
-                  - ecs:DeleteCluster
-                  - ecs:DescribeClusters
-                  - ecs:CreateService
-                  - ecs:UpdateService
-                  - ecs:DeleteService
-                  - ecs:DescribeServices
-                  - ecs:RunTask
-                  - ecs:StopTask
-                  - ecs:DescribeTasks
-                  - ecs:TagResource
-                  - ecs:UntagResource
-                Resource:
-                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${NamePrefix}*"
-                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/${NamePrefix}*/${NamePrefix}*"
-                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/${NamePrefix}*/*"
-              - Sid: ManageOwnTaskDefinitions
-                # ecs:RegisterTaskDefinition has no resource scoping per the AWS docs
-                # ("Actions that don't support resource-level permissions"); resource MUST
-                # be "*". Per-team isolation rests on the role's other ARN-scoped grants
-                # (= other teams' clusters / services are still unreachable).
-                Effect: Allow
-                Action:
-                  - ecs:RegisterTaskDefinition
-                  - ecs:DeregisterTaskDefinition
-                  - ecs:DescribeTaskDefinition
-                Resource: "*"
-              - Sid: DeployOwnAppRunnerService
-                Effect: Allow
-                Action:
-                  - apprunner:CreateService
-                  - apprunner:UpdateService
-                  - apprunner:DeleteService
-                  - apprunner:DescribeService
-                  - apprunner:PauseService
-                  - apprunner:ResumeService
-                  - apprunner:StartDeployment
-                  - apprunner:TagResource
-                  - apprunner:UntagResource
-                Resource: !Sub "arn:aws:apprunner:${AWS::Region}:${AWS::AccountId}:service/${NamePrefix}*/*"
-              - Sid: ManageOwnApiGatewayHttpApis
-                # API Gateway resource ARNs use auto-generated IDs, so name-prefix scoping
-                # doesn't apply. Tag-based scoping (= require the player to tag their API
-                # with TenkaCloud:NamePrefix at create time) is enforced via the request
-                # tag condition below. Players who skip tagging won't be able to manage
-                # the API afterwards -- which surfaces the missing tag fast.
-                Effect: Allow
-                Action:
-                  - apigateway:GET
-                  - apigateway:POST
-                  - apigateway:PUT
-                  - apigateway:PATCH
-                  - apigateway:DELETE
-                Resource:
-                  - !Sub "arn:aws:apigateway:${AWS::Region}::/apis*"
-                  - !Sub "arn:aws:apigateway:${AWS::Region}::/v2/apis*"
-                  - !Sub "arn:aws:apigateway:${AWS::Region}::/tags*"
-              - Sid: PushOwnContainerImagesToEcr
-                Effect: Allow
-                Action:
-                  - ecr:CreateRepository
-                  - ecr:DeleteRepository
+                  - sts:GetCallerIdentity
+                  - ec2:DescribeAvailabilityZones
+                  - ec2:DescribeInstances
+                  - ec2:DescribeRegions
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeVpcs
                   - ecr:DescribeRepositories
-                  - ecr:PutImage
-                  - ecr:InitiateLayerUpload
-                  - ecr:UploadLayerPart
-                  - ecr:CompleteLayerUpload
+                  - ecs:Describe*
+                  - ecs:List*
+                  - elasticloadbalancing:Describe*
+                  - iam:ListRoles
+                  - lambda:GetAccountSettings
+                  - lambda:ListFunctions
+                  - logs:DescribeLogGroups
+                Resource: "*"
+              - Sid: UseOwnImages
+                Effect: Allow
+                Action:
                   - ecr:BatchCheckLayerAvailability
                   - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:DescribeImages
                   - ecr:GetDownloadUrlForLayer
-                  - ecr:TagResource
-                  - ecr:UntagResource
-                Resource: !Sub "arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/${NamePrefix}*"
-              - Sid: EcrAuthForOwnPush
-                # ecr:GetAuthorizationToken returns a 12-hour token tied to the calling
-                # principal. It's account-scoped and doesn't accept a resource ARN, so
-                # Resource:* is required. The token itself only grants access to
-                # repositories the calling role already has ARN-level permission for.
+                  - ecr:InitiateLayerUpload
+                  - ecr:ListImages
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                  # Lambda writes its own access into the repository with these two.
+                  - ecr:GetRepositoryPolicy
+                  - ecr:SetRepositoryPolicy
+                Resource:
+                  - !GetAtt UsersRepository.Arn
+                  - !GetAtt OrdersRepository.Arn
+                  - !GetAtt CatalogRepository.Arn
+              # For `docker login`. The action has no resource ARN.
+              - Sid: SignInToRegistry
                 Effect: Allow
                 Action: ecr:GetAuthorizationToken
                 Resource: "*"
-              - Sid: CreateOwnRuntimeLogGroups
+              - Sid: RunOwnFunctions
                 Effect: Allow
                 Action:
-                  - logs:CreateLogGroup
-                  - logs:CreateLogStream
-                  - logs:PutRetentionPolicy
-                  - logs:PutLogEvents
-                  - logs:DeleteLogGroup
+                  - lambda:AddPermission
+                  - lambda:CreateFunction
+                  - lambda:CreateFunctionUrlConfig
+                  - lambda:DeleteFunction
+                  - lambda:DeleteFunctionUrlConfig
+                  - lambda:Get*
+                  - lambda:InvokeFunction
+                  - lambda:InvokeFunctionUrl
+                  - lambda:List*
+                  - lambda:RemovePermission
+                  - lambda:TagResource
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
+                  - lambda:UpdateFunctionUrlConfig
+                Resource:
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-users"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-orders"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-catalog"
+              - Sid: RunOwnEcsServices
+                Effect: Allow
+                Action:
+                  - ecs:CreateExpressGatewayService
+                  - ecs:DeleteExpressGatewayService
+                  - ecs:TagResource
+                  - ecs:UpdateExpressGatewayService
+                Resource:
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-users"
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-orders"
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-catalog"
+              # What ECS Express Mode does on the way, in the name of whoever creates a service.
+              # The service authorization reference lists these actions.
+              - Sid: PrepareEcs
+                Effect: Allow
+                Action:
+                  - ecs:AssociateGatewayWithCluster
+                  - ecs:CreateCluster
+                  - ecs:CreateGateway
+                  - ecs:RegisterTaskDefinition
+                Resource: "*"
+              - Sid: TagTaskDefinitions
+                Effect: Allow
+                Action: ecs:TagResource
+                Resource: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/*"
+              # The first use of ECS in an account creates this role of AWS.
+              - Sid: PrepareEcsAccount
+                Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS"
+                Condition:
+                  StringEquals:
+                    iam:AWSServiceName: ecs.amazonaws.com
+              - Sid: HandRoleToLambda
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt LambdaRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Sid: HandRoleToEcsTasks
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt EcsTaskRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
+              - Sid: HandRoleToEcs
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt EcsInfrastructureRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs.amazonaws.com
+              - Sid: ReadOwnLogs
+                Effect: Allow
+                Action:
                   - logs:DescribeLogStreams
+                  - logs:FilterLogEvents
+                  - logs:GetLogEvents
                 Resource:
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${NamePrefix}*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${NamePrefix}*:*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apprunner/${NamePrefix}*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apprunner/${NamePrefix}*:*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/${NamePrefix}*"
-                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/${NamePrefix}*:*"
-              # ===== ECS Fargate path completion =====
-              # The problem advertises Lambda + API GW / ECS Fargate / App Runner
-              # as the three hosting tiers. ECS Fargate needs a security group
-              # that opens the container port and (typically) an ALB to expose a
-              # stable URL. The grants below close that path.
-              - Sid: CreateOwnSecurityGroup
-                Effect: Allow
-                Action: ec2:CreateSecurityGroup
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Shop.Value}-*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/ecs/default/${Shop.Value}-*"
+
+  # ----- Removal of what the team made -----
+  # The functions and services of the team are not part of this stack. Left alone, a service
+  # would go on costing money, and its load balancer would keep the network from being removed.
+  ClearRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: ClearWhatTheTeamMade
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:DeleteFunction
                 Resource:
-                  - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*"
-                  - !Sub "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:vpc/*"
-                Condition:
-                  StringEquals:
-                    aws:RequestTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: ModifyOwnSecurityGroups
-                Effect: Allow
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-users"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-orders"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${Shop.Value}-catalog"
+              - Effect: Allow
                 Action:
-                  - ec2:AuthorizeSecurityGroupIngress
-                  - ec2:RevokeSecurityGroupIngress
-                  - ec2:AuthorizeSecurityGroupEgress
-                  - ec2:RevokeSecurityGroupEgress
-                  - ec2:DeleteSecurityGroup
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: TagOwnEc2Resources
-                Effect: Allow
-                Action: ec2:CreateTags
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:RequestTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: ManageOwnLoadBalancers
-                Effect: Allow
+                  - ecs:DeleteExpressGatewayService
+                  - ecs:DescribeServices
+                Resource:
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-users"
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-orders"
+                  - !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value}-catalog"
+              - Effect: Allow
+                Action: logs:DeleteLogGroup
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${Shop.Value}-*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/ecs/default/${Shop.Value}-*"
+              - Effect: Allow
                 Action:
-                  - elasticloadbalancing:CreateLoadBalancer
-                  - elasticloadbalancing:DeleteLoadBalancer
-                  - elasticloadbalancing:ModifyLoadBalancerAttributes
-                  - elasticloadbalancing:CreateTargetGroup
-                  - elasticloadbalancing:DeleteTargetGroup
-                  - elasticloadbalancing:ModifyTargetGroup
-                  - elasticloadbalancing:ModifyTargetGroupAttributes
-                  - elasticloadbalancing:RegisterTargets
-                  - elasticloadbalancing:DeregisterTargets
-                  - elasticloadbalancing:CreateListener
-                  - elasticloadbalancing:DeleteListener
-                  - elasticloadbalancing:ModifyListener
-                  - elasticloadbalancing:CreateRule
-                  - elasticloadbalancing:DeleteRule
-                  - elasticloadbalancing:ModifyRule
-                  - elasticloadbalancing:AddTags
-                  - elasticloadbalancing:RemoveTags
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: ReadLoadBalancerState
-                Effect: Allow
-                Action:
-                  - elasticloadbalancing:DescribeLoadBalancers
-                  - elasticloadbalancing:DescribeTargetGroups
-                  - elasticloadbalancing:DescribeListeners
-                  - elasticloadbalancing:DescribeRules
-                  - elasticloadbalancing:DescribeTargetHealth
-                  - elasticloadbalancing:DescribeTags
-                  - elasticloadbalancing:DescribeLoadBalancerAttributes
-                  - elasticloadbalancing:DescribeTargetGroupAttributes
-                  - elasticloadbalancing:DescribeAccountLimits
-                Resource: "*"
-              # ===== Console-navigation list permissions =====
-              # ADR-021 originally forbade list-style actions on Resource:* to keep
-              # cross-tenant resource names private inside a shared account. That
-              # breaks the Console workflow players use during a 90-min Battle
-              # (Lambda / ECS / App Runner consoles all open by listing). For
-              # this problem we accept name visibility as a tradeoff for Console
-              # UX; ACCESS to cross-tenant resources remains blocked by the
-              # ARN-scoped grants above.
-              - Sid: ConsoleListLambda
-                Effect: Allow
-                Action:
-                  - lambda:ListFunctions
-                  - lambda:ListLayers
-                  - lambda:ListFunctionUrlConfigs
-                  - lambda:ListTags
-                Resource: "*"
-              - Sid: ConsoleListEcs
-                Effect: Allow
-                Action:
-                  - ecs:ListClusters
-                  - ecs:ListServices
-                  - ecs:ListTasks
-                  - ecs:ListTaskDefinitions
-                  - ecs:ListTaskDefinitionFamilies
-                  - ecs:ListAccountSettings
-                Resource: "*"
-              - Sid: ConsoleListAppRunner
-                Effect: Allow
-                Action:
-                  - apprunner:ListServices
-                  - apprunner:ListOperations
-                  - apprunner:ListTagsForResource
-                Resource: "*"
-              - Sid: ConsoleListEcr
-                Effect: Allow
-                Action:
-                  - ecr:DescribeRepositories
-                  - ecr:DescribeImages
-                  - ecr:ListImages
-                  - ecr:ListTagsForResource
-                Resource: "*"
-              - Sid: ConsoleListLogs
-                Effect: Allow
-                Action:
+                  - ec2:DescribeSecurityGroups
                   - logs:DescribeLogGroups
                 Resource: "*"
-              - Sid: ConsoleListIamRoles
-                # Console role-picker (Lambda / ECS / App Runner) needs ListRoles
-                # to populate.
-                Effect: Allow
-                Action:
-                  - iam:ListRoles
-                  - iam:ListAttachedRolePolicies
-                  - iam:ListRolePolicies
-                  - iam:ListPolicies
-                Resource: "*"
-              - Sid: ConsoleListApiGatewayAccount
-                Effect: Allow
-                Action:
-                  - apigateway:GET
-                Resource:
-                  - !Sub "arn:aws:apigateway:${AWS::Region}::/account"
-                  - !Sub "arn:aws:apigateway:${AWS::Region}::/usage"
 
+  ClearFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: !Sub "Removes the functions and services of ${NamePrefix} when its environment is removed."
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt ClearRole.Arn
+      Timeout: 900
+      Code:
+        ZipFile: |
+          import json
+          import time
+          import urllib.request
+
+          import boto3
+
+          ecs, functions = boto3.client("ecs"), boto3.client("lambda")
+          ec2, logs = boto3.client("ec2"), boto3.client("logs")
+
+
+          def running(names):
+              """The ECS services that still exist, by their addresses."""
+              try:
+                  found = ecs.describe_services(cluster="default", services=names)["services"]
+              except ecs.exceptions.ClusterNotFoundException:
+                  return []
+              return [each for each in found if each["status"] != "INACTIVE"]
+
+
+          def network_in_use(vpc):
+              """Whether ECS still keeps the security groups of its load balancer here."""
+              tagged = [
+                  {"Name": "vpc-id", "Values": [vpc]},
+                  {"Name": "tag:AmazonECSManaged", "Values": ["true"]},
+              ]
+              return bool(ec2.describe_security_groups(Filters=tagged)["SecurityGroups"])
+
+
+          def clear(wanted, seconds_left):
+              names = wanted["Names"]
+              for name in names:
+                  try:
+                      functions.delete_function(FunctionName=name)
+                  except functions.exceptions.ResourceNotFoundException:
+                      pass
+              for service in running(names):
+                  if service["status"] == "ACTIVE":
+                      ecs.delete_express_gateway_service(serviceArn=wanted["Services"] + service["serviceName"])
+              while running(names) or network_in_use(wanted["Vpc"]):
+                  if seconds_left() < 30:
+                      raise TimeoutError("ECS is still removing the team's services. Remove the environment again in a few minutes.")
+                  time.sleep(10)
+              for name in names:
+                  for prefix in ("/aws/lambda/", "/aws/ecs/default/"):
+                      for group in logs.describe_log_groups(logGroupNamePrefix=prefix + name)["logGroups"]:
+                          logs.delete_log_group(logGroupName=group["logGroupName"])
+
+
+          def handler(event, context):
+              status, reason = "SUCCESS", "Done"
+              try:
+                  if event["RequestType"] == "Delete":
+                      clear(event["ResourceProperties"], lambda: context.get_remaining_time_in_millis() / 1000)
+              except Exception as error:
+                  status, reason = "FAILED", str(error)
+              answer = {key: event[key] for key in ("StackId", "RequestId", "LogicalResourceId")}
+              answer |= {"Status": status, "Reason": reason, "PhysicalResourceId": "team-resources"}
+              request = urllib.request.Request(
+                  event["ResponseURL"], json.dumps(answer).encode(), {"Content-Type": ""}, method="PUT"
+              )
+              urllib.request.urlopen(request, timeout=10)
+      Tags:
+        - Key: TenkaCloud:NamePrefix
+          Value: !Ref NamePrefix
+
+  ClearWhatTheTeamMade:
+    Type: Custom::ClearWhatTheTeamMade
+    # It runs before any of these is removed.
+    DependsOn: [RtRoute, RtAssocA, RtAssocB, LambdaRole, EcsTaskRole, EcsInfrastructureRole]
+    Properties:
+      ServiceToken: !GetAtt ClearFunction.Arn
+      Vpc: !Ref Vpc
+      Services: !Sub "arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/"
+      Names:
+        - !Sub "${Shop.Value}-users"
+        - !Sub "${Shop.Value}-orders"
+        - !Sub "${Shop.Value}-catalog"
+
+  # ----- The server -----
   InstanceRole:
     Type: AWS::IAM::Role
     Properties:
@@ -641,6 +593,27 @@ Resources:
             Action: sts:AssumeRole
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: StoreImages
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource:
+                  - !GetAtt UsersRepository.Arn
+                  - !GetAtt OrdersRepository.Arn
+                  - !GetAtt CatalogRepository.Arn
 
   InstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -649,14 +622,14 @@ Resources:
       Roles:
         - !Ref InstanceRole
 
-  # ----- EC2 -----
   Ec2:
     Type: AWS::EC2::Instance
+    DependsOn: RtRoute
     Properties:
       ImageId: !Ref AmiId
       InstanceType: !Ref InstanceType
       IamInstanceProfile: !Ref InstanceProfile
-      SubnetId: !Ref PublicSubnet
+      SubnetId: !Ref PublicSubnetA
       SecurityGroupIds:
         - !Ref Sg
       Tags:
@@ -670,75 +643,62 @@ Resources:
         Fn::Base64: !Sub |
           #!/bin/bash
           set -euxo pipefail
-          dnf update -y
-          dnf install -y docker git
+          dnf install -y docker git nano awscli-2 iproute-tc
           systemctl enable --now docker
-          mkdir -p /usr/local/lib/docker/cli-plugins
-          curl -fsSL "https://github.com/docker/compose/releases/download/v2.27.0/docker-compose-linux-x86_64" \
-            -o /usr/local/lib/docker/cli-plugins/docker-compose
-          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
-          mkdir -p /opt/tenkacloud
-          cd /opt/tenkacloud
-          # shallow fetch + checkout pattern so branch / tag / commit can all be targeted
-          git clone "${RepoUrl}" repo
-          cd repo
-          git fetch origin "${RepoRef}" || git fetch --all
-          git checkout "${RepoRef}" || git checkout FETCH_HEAD
+          compose=/usr/local/lib/docker/cli-plugins/docker-compose
+          mkdir -p "$(dirname "$compose")"
+          curl -fsSL -o "$compose" "https://github.com/docker/compose/releases/download/v2.27.0/docker-compose-linux-x86_64"
+          echo "f3ba3bf1e4ab18e96c2d36526a075a02a78fb5f8e80d3e3ca9c5bf256d81d0a0  $compose" | sha256sum --check
+          chmod +x "$compose"
 
-          # Locate the problem services dir. When RepoUrl points at the OSS catalog
-          # (= the default), assets live at `battles/microservice-migration-battle/`.
-          # When RepoUrl points at the TenkaCloud platform repo (catalog mounted as a
-          # git submodule under `problems/`), the path is one level deeper. Try both.
-          if [ -d "/opt/tenkacloud/repo/battles/microservice-migration-battle/services" ]; then
-            PROBLEM_ROOT=/opt/tenkacloud/repo/battles/microservice-migration-battle
-          else
-            PROBLEM_ROOT=/opt/tenkacloud/repo/problems/battles/microservice-migration-battle
-          fi
-          cd "$PROBLEM_ROOT/services"
+          # Only the services stay on the server, not the rest of the catalog. RepoRef can be a
+          # branch, a tag or a commit. In the repository of TenkaCloud the catalog is a folder.
+          work="$(mktemp -d)"
+          git clone --quiet "${RepoUrl}" "$work"
+          git -C "$work" fetch --quiet origin "${RepoRef}"
+          git -C "$work" checkout --quiet FETCH_HEAD
+          problem=battles/microservice-migration-battle
+          [ -d "$work/$problem" ] || problem="problems/$problem"
+          cp -r "$work/$problem/services" /opt/shop
+          rm -rf "$work" /opt/shop/simulator
 
-          cat > .env <<ENVEOF
-          NAME_PREFIX=${NamePrefix}
-          REGION=${AWS::Region}
-          ENVEOF
+          cd /opt/shop
+          cat > server.env <<'ENV'
+          AWS_REGION=${AWS::Region}
+          IMAGES=${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/${Shop.Value}
+          ENV
+          # The team edits the services without sudo.
+          chmod -R a+rwX users orders catalog
 
-          docker compose up -d --build
-
-  # ----- Disruption delivery (ADR-031) -----
-  # The EC2 network-latency fault is delivered solely by the platform executor via
-  # metadata.json disruptions[].action (ssm-run-command on InstanceId, with a mandatory
-  # revert per ADR-029), matching the battles/hello-world-battle reference. No in-template
-  # self-firing Scheduler/Lambda -- that duplicated the delivery, never reverted, and
-  # re-fired on rate(). The action discovers the default NIC (ens5 on AL2023 nitro) at
-  # runtime, so it lands on the real interface.
+          docker compose up --detach --build
+          for service in users orders catalog; do ./publish.sh "$service"; done
 
 Outputs:
-  # BaseUrl is intentionally EMPTY (invariant #9 in AGENTS.md: a Battle uptime
-  # problem must not start awarding points the instant the deploy completes).
-  # Scoring engine resolves effective URL per slot as `override ?? default`;
-  # with default="" and no override registered, the probe gets an empty URL
-  # and produces no points. Competitors paste their EC2 host (= Ec2HostHint
-  # below) into the Participant Portal Endpoint Override panel to start the
-  # Battle. Once a service is peeled off onto Lambda / ECS / App Runner, the
-  # competitor swaps the override to the new managed URL.
+  # BaseUrl is intentionally EMPTY: nothing scores before the team starts. TenkaCloud builds
+  # the three addresses from BaseUrlHint and registers them when the team presses
+  # "Start scoring".
   BaseUrl:
-    Description: Empty by default; competitors register their EC2 host (or per-service managed URL) via the Participant Portal Endpoint Override to start scoring.
+    Description: Empty until the team starts scoring.
     Value: ""
-  Ec2HostHint:
-    Description: EC2 public DNS for this stack. Paste the per-service path URL into each slot override -- http://<host>/users into users, http://<host>/orders into orders, http://<host>/catalog into catalog -- to start the Battle on EC2. nginx only routes /users /orders /catalog, so a bare http://<host> override 404s the /meta probe (-100/slot).
-    Value: !GetAtt Ec2.PublicDnsName
-  InstanceId:
-    Description: EC2 instance ID (used by operators to connect via SSM Session Manager).
-    Value: !Ref Ec2
+  BaseUrlHint:
+    Description: Address of the server. The services are at /users, /orders and /catalog.
+    Value: !Sub "http://${Ec2.PublicDnsName}"
+  CloudShellConsoleUrl:
+    Description: Opens CloudShell, the command line in the AWS console, with the role of this problem.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudshell/home?region=${AWS::Region}"
+  SetupCommand:
+    Description: Paste this into CloudShell first. It gives the commands of the text their names.
+    Value: !Sub "export AWS_PAGER= AWS_REGION=${AWS::Region} SHOP=${Shop.Value} IMAGES=${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/${Shop.Value} LAMBDA_ROLE=${LambdaRole.Arn} ECS_TASK_ROLE=${EcsTaskRole.Arn} ECS_ROLE=${EcsInfrastructureRole.Arn} ECS_SERVICES=arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/${Shop.Value} SUBNETS=${PublicSubnetA},${PublicSubnetB}"
   SsmStartSessionCommand:
-    Description: Command for operators to connect to the instance via Session Manager.
-    Value: !Sub "aws ssm start-session --target ${Ec2}"
+    Description: Opens a shell on the server. Paste it into CloudShell.
+    Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${Ec2}"
+  InstanceId:
+    Description: ID of the server.
+    Value: !Ref Ec2
   NamePrefix:
-    Description: Common resource prefix used by this stack.
+    Description: Common prefix of the resources of this stack.
     Value: !Ref NamePrefix
   ParticipantViewerRoleArn:
-    Description: Role ARN that competitors AssumeRole to access their own stack via AWS Console.
+    Description: Role with which the team opens the AWS console.
     Value: !GetAtt ParticipantViewerRole.Arn
-  ExecutionRoleBoundaryArn:
-    Description: Permissions boundary for execution roles you create during the migration. Pass it as --permissions-boundary to `aws iam create-role` (or set it in the Console's role wizard) when making a Lambda / ECS / App Runner execution role; creation is denied without it.
-    Value: !Ref ExecutionRoleBoundary

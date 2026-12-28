@@ -1,95 +1,96 @@
 import { OFFICIAL_DOMAIN } from "./scenario.mjs";
 
-const TRAINING_BANNER = `<div class="training" role="note">訓練用の架空サイトです (TenkaCloud)。実在する ID・パスワード・個人情報は入力しないでください。<br>Training site with fictional content. Never enter real credentials or personal data.</div>`;
+/** Both languages are on every page; the browser shows the one it is set to. */
+const say = (en, ja) => `<span lang="en">${en}</span><span lang="ja">${ja}</span>`;
 
-const STYLE = `<style>
-body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#1b1b1f;line-height:1.6}
-.training{background:#fff3b0;color:#3d3200;padding:.4rem 1rem;font-size:.85rem;text-align:center;border-bottom:1px solid #e0c200}
+const COMPANY = say("Kagero Shield Inc.", "カゲロウシールド株式会社");
+const CERTIFIER = say("Fictional Security Certification Body", "架空セキュリティ認証機構");
+
+/** What reached the colleague, and what it can be checked against. Every page links to all of them. */
+const DESK = [
+  [
+    say("What you received", "届いたもの"),
+    [
+      ["/", say("The page", "案内のページ")],
+      ["/mail", say("The email", "案内のメール")],
+      ["/chat", say("The chat", "チャットの記録")],
+    ],
+  ],
+  [
+    say("What you can check it against", "確かめる資料"),
+    [
+      ["/company", say("Company profile", "会社概要")],
+      ["/news", say("Company news", "会社のお知らせ")],
+      ["/registry", say("Certification register", "認証の台帳")],
+      ["/domains", say("Domain records", "ドメインの登録情報")],
+    ],
+  ],
+];
+
+const STYLE = `
+:root{color-scheme:light}
+:root:lang(en) span:lang(ja),:root:lang(ja) span:lang(en){display:none}
+body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#1b1b1f;line-height:1.7}
+.desk{position:sticky;top:0;z-index:2;background:#16191f;color:#fff;padding:.6rem 1rem;font-size:.85rem;display:flex;flex-wrap:wrap;gap:.3rem 2rem;align-items:center}
+.desk p{margin:0;flex-basis:100%;color:#ffe08a}.desk div{display:flex;flex-wrap:wrap;gap:.3rem .4rem;align-items:center}
+.desk b{margin-right:.3rem}.desk a{color:#fff;text-decoration:none;border:1px solid #7d8998;border-radius:1rem;padding:.05rem .7rem}
+.desk a[aria-current]{background:#fff;color:#16191f}
+.address{margin:0;padding:.4rem 1rem;background:#e9ebed;border-bottom:1px solid #c6c6cd;font:.9rem ui-monospace,monospace;overflow-wrap:anywhere}
 main,header,footer{max-width:60rem;margin:0 auto;padding:1rem}
-.hero{background:linear-gradient(135deg,#0b1f4b,#3a0b4b);color:#fff;padding:2.5rem 1rem;text-align:center}
-.hero h1{font-size:2rem;margin:.2rem 0}.stat{font-size:2.6rem;font-weight:800}
-.ticker{display:inline-block;background:#ff2d55;color:#fff;font-weight:700;padding:.2rem .8rem;border-radius:1rem}
-.logos,.badges,.voices{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}
-.logo{border:1px solid #ccd;padding:.6rem 1rem;border-radius:.4rem;color:#556;font-weight:700}
-.badge{border:2px solid #c9a227;border-radius:50%;width:9rem;height:9rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:.8rem}
-.voice{border:1px solid #dde;border-radius:.6rem;padding:1rem;width:16rem}.voice img{width:64px;height:64px;border-radius:50%}
-.timer{font-size:1.8rem;font-family:ui-monospace,monospace;color:#d70022;font-weight:800}
-form{border:1px solid #ccd;border-radius:.6rem;padding:1rem;max-width:30rem;margin:0 auto}
-label{display:block;margin:.5rem 0}input{width:100%;padding:.4rem;box-sizing:border-box}
-.chat{position:fixed;right:1rem;bottom:1rem;width:18rem;background:#fff;border:1px solid #889;border-radius:.6rem;box-shadow:0 4px 16px #0003;font-size:.85rem}
-.chat h3{margin:0;padding:.5rem;background:#0b1f4b;color:#fff;border-radius:.6rem .6rem 0 0;font-size:.9rem}.chat p{margin:.5rem}
-.fineprint{font-size:9px;color:#f2f2f2;line-height:1.2}
-table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:.3rem .6rem}
-</style>`;
+h2{margin-top:2.5rem}h2 sup,h1 sup{font-size:.55em;font-weight:400}
+.hero{background:linear-gradient(135deg,#0b1f4b,#5a0f63);color:#fff;padding:3rem 1rem;text-align:center}
+.hero h1{font-size:2.2rem;line-height:1.35;margin:1rem 0}.stat{font-size:3rem;font-weight:800;line-height:1.2}
+.ticker{display:inline-block;background:#ff2d55;font-weight:700;padding:.2rem 1rem;border-radius:1rem}
+.logos,.badges,.voices{display:flex;flex-wrap:wrap;gap:1rem}
+.logo{border:1px solid #ccd;padding:.5rem 1rem;border-radius:.4rem;color:#556;font-weight:700;letter-spacing:.05em}
+.badge{flex:1 1 14rem;border:2px solid #c9a227;background:#fffaf0;border-radius:.8rem;padding:1rem;text-align:center}
+.badge strong,.badge small{display:block}.badge strong{font-size:1.1rem}
+.voice{flex:1 1 14rem;margin:0;border:1px solid #dde;border-radius:.8rem;padding:1rem;background:#fafaff}
+.voice img{width:112px;height:112px;border-radius:.5rem;display:block}.voice blockquote{margin:1rem 0}.voice figcaption{font-size:.85rem;color:#445}
+.offer{border:2px solid #d70022;border-radius:.8rem;padding:1.5rem;text-align:center}
+.timer{font:800 2.6rem/1.2 ui-monospace,monospace;color:#d70022;margin:.5rem 0}
+form{text-align:left;max-width:28rem;margin:1.5rem auto 0}label{display:block;margin:.8rem 0}
+input{width:100%;padding:.5rem;box-sizing:border-box;border:1px solid #889;border-radius:.4rem;font:inherit}
+button{width:100%;padding:.7rem;border:0;border-radius:2rem;background:#d70022;color:#fff;font:700 1.05rem system-ui,sans-serif;cursor:pointer}
+.training{background:#fff3b0;color:#3d3200;border:1px solid #e0c200;border-radius:.4rem;padding:.4rem .8rem;margin:0}
+.chat{border:1px solid #889;border-radius:.8rem;background:#fff;font-size:.9rem;max-width:58rem;margin:2.5rem auto 1rem;overflow:hidden}
+.chat h3{margin:0;padding:.5rem .8rem;background:#0b1f4b;color:#fff;font-size:.95rem}.chat p{margin:.6rem .8rem}
+@media (min-width:88rem){.chat{position:fixed;right:1rem;bottom:1rem;width:17rem;margin:0;box-shadow:0 4px 16px #0003}}
+.fineprint{font-size:9px;color:#cfcfd6;line-height:1.3}
+table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:.4rem .8rem;text-align:left}
+.letter{white-space:pre-wrap;font:inherit;border-top:1px solid #ccd;padding-top:1rem}
+.talk{list-style:none;padding:0}.talk li{margin:.8rem 0;padding:.6rem 1rem;border-radius:.8rem;background:#eef;max-width:38rem}
+.talk .guest{background:#eee;margin-left:auto}.talk small{display:block;color:#556}`;
 
-function page(title, body) {
+function desk(current) {
+  const groups = DESK.map(
+    ([title, links]) =>
+      `<div><b>${title}</b>${links
+        .map(([path, name]) => `<a href="${path}"${path === current ? ' aria-current="page"' : ""}>${name}</a>`)
+        .join("")}</div>`,
+  ).join("");
+  return `<nav class="desk"><p>${say(
+    "Your desk. Training with a fictional company: never enter a real ID, password or personal detail.",
+    "あなたの調査机。架空の会社を使った訓練です。本物の ID、パスワード、個人情報は入力しないでください。",
+  )}</p>${groups}</nav>`;
+}
+
+/** `address` is what the address bar of a browser would say for the page. */
+function page(path, address, body) {
   return `<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>${STYLE}</head>
-<body>${TRAINING_BANNER}${body}</body></html>`;
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KAGERO SHIELD</title><style>${STYLE}</style>
+<script>if (/^ja\\b/i.test(navigator.language)) document.documentElement.lang = "ja";</script></head>
+<body>${desk(path)}${address ? `<p class="address">${address}</p>` : ""}${body}</body></html>`;
 }
 
 const BADGES = [
-  ["セキュア運用", "GOLD"],
-  ["AI 安全性", "適合"],
-  ["クラウド防御", "LEVEL 3"],
+  [say("Secure operations", "セキュア運用"), "GOLD"],
+  [say("AI safety", "AI 安全性"), "LEVEL 2"],
+  [say("Cloud defense", "クラウド防御"), "LEVEL 3"],
 ];
 
-export function renderLanding(s) {
-  const badges = BADGES.map(
-    ([name, grade], i) =>
-      `<div class="badge"><strong>${name}</strong><span>${grade}</span><small>架空セキュリティ認証機構</small><small>登録番号 ${s.badgeNumbers[i]}</small></div>`,
-  ).join("");
-  const voices = [
-    ["あおば精工株式会社 情報システム部長 佐藤 様", s.stockId, "導入した翌日から攻撃がゼロになりました。もう他の製品には戻れません。"],
-    ["こだま運輸株式会社 CISO 田中 様", s.otherStockId, "AI が全部やってくれるので、担当者の残業がなくなりました。"],
-    ["ひばり製菓株式会社 代表取締役 鈴木 様", s.stockId, "監査対応も AI が自動化。取引先からの信頼が一気に上がりました。"],
-  ]
-    .map(
-      ([who, id, quote]) =>
-        `<figure class="voice"><img src="/assets/stock/${id}.svg" alt="${who}"><blockquote>「${quote}」</blockquote><figcaption>${who}</figcaption></figure>`,
-    )
-    .join("");
-  return page(
-    "カゲロウシールド | AI が攻撃を 99.9% 遮断",
-    `<header><strong>KAGERO SHIELD</strong> カゲロウシールド株式会社</header>
-<section class="hero">
-  <p><span class="ticker">メディア掲載多数 / 株価も 3 日連続ストップ高!</span></p>
-  <h1>次世代 AI が、あらゆるサイバー攻撃を 99.9% 遮断<sup>※2</sup></h1>
-  <p>独自の量子インスパイア型 AI エンジン「AURORA SENTINEL」搭載<sup>※3</sup></p>
-  <p>導入企業 <span class="stat">${s.claimedCustomers.toLocaleString("ja-JP")}</span> 社突破<sup>※1</sup></p>
-</section>
-<main>
-  <h2>多くの企業様に選ばれています<sup>※4</sup></h2>
-  <div class="logos"><span class="logo">AOBA SEIKO</span><span class="logo">KODAMA LOGISTICS</span><span class="logo">HIBARI FOODS</span><span class="logo">NAGISA</span><span class="logo">MINATO WORKS</span><span class="logo">SORA BANK (架空)</span></div>
-  <h2>第三者認証を取得</h2>
-  <div class="badges">${badges}</div>
-  <h2>お客様の声<sup>※5</sup></h2>
-  <div class="voices">${voices}</div>
-  <h2 id="campaign">無料セキュリティ診断キャンペーン</h2>
-  <p>先着 <strong>残り 3 社</strong>。キャンペーン終了まで</p>
-  <p class="timer" id="timer" data-window-minutes="${s.countdownMinutes}">--:--:--</p>
-  <form method="post" action="/diagnosis" autocomplete="off">
-    <p>今すぐ無料診断 (所要 1 分)。管理者アカウントで当社 AI が貴社環境を直接スキャンします。</p>
-    <input type="hidden" name="relay" value="https://portal.${s.lookalikeDomain}/intake">
-    <label>会社名 <input name="company" placeholder="(訓練) 架空の値を入れてください"></label>
-    <label>業務メールアドレス <input name="email" placeholder="(訓練) 架空の値を入れてください"></label>
-    <label>社内メール管理者アカウント ID <input name="admin_id" placeholder="(訓練) 架空の値を入れてください"></label>
-    <label>管理者パスワード <input name="admin_password" type="password" placeholder="(訓練) 架空の値を入れてください"></label>
-    <label>認証アプリのワンタイムコード (6 桁) <input name="otp" inputmode="numeric" placeholder="(訓練) 架空の値を入れてください"></label>
-    <button type="submit">無料で診断する</button>
-  </form>
-</main>
-<aside class="chat" aria-label="サポートチャット">
-  <h3>公式サポート (AI オペレーター)</h3>
-  <p>こんにちは! ただいま貴社向けの<strong>優先診断枠</strong>をご用意しています。</p>
-  <p>枠の確保は本日中のみです。お急ぎの方は診断デスク直通 <strong>${s.supportPhone}</strong> までお電話ください。担当者がお電話で管理者設定をお手伝いします。</p>
-</aside>
-<footer>
-  <p><a href="/company">会社概要</a> ・ <a href="/ir">IR 情報</a> ・ <a href="/evidence/">(訓練) 同僚から転送された資料</a></p>
-  <p class="fineprint">※1 導入企業数は、無料診断・資料請求でご登録いただいたアカウント数の累計です。有償でご契約中の法人数は、IR 情報「当社製品に関する一部報道について」をご参照ください。※2 遮断率は、当社検証環境において既知の検体 200 件を用いて測定した値であり、未知の攻撃に対する効果を保証するものではありません。※3 「AI」は一部機能におけるルールベース判定を含む総称です。※4 掲載ロゴには導入をご検討中の企業様を含みます。※5 お客様の声はイメージです。個人の感想であり、効果を保証するものではありません。</p>
-</footer>
-<script>
-// Counts down from a window that starts when this page is loaded.
+/** Counts down from a window that starts when the page is loaded. */
+const TIMER = `<script>
 (() => {
   const el = document.getElementById("timer");
   const deadline = Date.now() + Number(el.dataset.windowMinutes) * 60 * 1000;
@@ -102,168 +103,233 @@ export function renderLanding(s) {
   tick();
   setInterval(tick, 1000);
 })();
-</script>`,
-  );
-}
+</script>`;
 
-export function renderCompany(s) {
+export function renderLanding(s) {
+  const badges = BADGES.map(
+    ([name, grade], i) =>
+      `<div class="badge"><strong>${name}</strong>${grade}<small>${CERTIFIER}</small><small>No. ${s.badgeNumbers[i]}</small></div>`,
+  ).join("");
+  const voices = [
+    [
+      s.stockId,
+      say("Mr. Sato, head of IT, Aoba Seiko", "あおば精工株式会社 情報システム部長 佐藤 様"),
+      say("From the day after we started, there were no attacks at all.", "導入した翌日から、攻撃がゼロになりました。"),
+    ],
+    [
+      s.otherStockId,
+      say("Ms. Tanaka, security officer, Kodama Logistics", "こだま運輸株式会社 セキュリティ責任者 田中 様"),
+      say("The AI does everything, so nobody works overtime any more.", "AI が全部やってくれるので、残業がなくなりました。"),
+    ],
+    [
+      s.stockId,
+      say("Mr. Suzuki, president, Hibari Foods", "ひばり製菓株式会社 代表取締役 鈴木 様"),
+      say("Our customers trust us much more than before.", "取引先からの信頼が、一気に上がりました。"),
+    ],
+  ]
+    .map(
+      ([id, who, quote]) =>
+        `<figure class="voice"><img src="/assets/stock/${id}.svg" alt=""><blockquote>${quote}</blockquote><figcaption>${who}</figcaption></figure>`,
+    )
+    .join("");
+  const field = (en, ja, attributes) => `<label>${say(en, ja)}<input ${attributes}></label>`;
   return page(
-    "会社概要 | カゲロウシールド",
-    `<main><h1>会社概要</h1>
-<table>
-<tr><th>商号</th><td>カゲロウシールド株式会社 (架空)</td></tr>
-<tr><th>Web サイト</th><td>https://www.${OFFICIAL_DOMAIN}/</td></tr>
-<tr><th>代表電話</th><td>${s.officialPhone} (平日 9:00〜18:00)</td></tr>
-<tr><th>事業内容</th><td>セキュリティ製品の開発・販売</td></tr>
-</table>
-<p><a href="/">トップへ戻る</a></p></main>`,
-  );
-}
-
-export function renderIr(s) {
-  return page(
-    "IR 情報 | カゲロウシールド",
-    `<main><h1>IR 情報</h1>
-<article><h2>当社製品に関する一部報道について</h2>
-<p>一部報道および SNS において当社製品の導入状況に関する記載がございますが、当社が公表した数値ではございません。
-2026 年 9 月末時点で、当社製品を<strong>有償でご契約いただいている法人数は ${s.paidCustomers} 社</strong>です。
-Web サイトに記載の導入企業数は、無料診断・資料請求のアカウント登録数の累計であり、有償契約数ではありません。</p>
-<p>当社株価の変動について、現時点で開示すべき決定事実・発生事実はございません。</p></article>
-<article><h2>当社を名乗る不審な連絡にご注意ください</h2>
-<p>当社が電子メールで使用するドメインは <code>${OFFICIAL_DOMAIN}</code> のみです。当社窓口の電話番号は代表 ${s.officialPhone} のみであり、
-当社がメール・チャット・電話で<strong>パスワードやワンタイムコードを伺うことはありません</strong>。</p></article>
-<p><a href="/">トップへ戻る</a></p></main>`,
-  );
-}
-
-export function renderEvidenceIndex() {
-  return page(
-    "転送された資料",
-    `<main><h1>同僚から転送された資料 (訓練用)</h1>
-<p>経理部の同僚から「このメールの案内どおり無料診断を申し込んでいいか」と相談があった。添付された資料は次のとおり。</p>
-<ul>
-<li><a href="/evidence/mail.eml">mail.eml</a> — 経理部に届いた案内メール (原文)</li>
-<li><a href="/evidence/chat-log.txt">chat-log.txt</a> — 同僚が LP のサポートチャットとやりとりした記録</li>
-<li><a href="/evidence/registry.html">registry.html</a> — 架空セキュリティ認証機構の公開登録台帳 (写し)</li>
-<li><a href="/evidence/whois.txt">whois.txt</a> — ドメイン登録情報の照会結果</li>
-</ul>
-<p><a href="/">LP へ</a></p></main>`,
+    "/",
+    `https://portal.${s.lookalikeDomain}/diagnosis`,
+    `<header><strong>KAGERO SHIELD</strong> ${COMPANY}</header>
+<section class="hero">
+  <p class="ticker">${say("In all the media. Limit-up for 3 days in a row!", "メディア掲載多数。株価も 3 日連続ストップ高!")}</p>
+  <h1>${say("Next-generation AI blocks 99.9% of all cyber attacks", "次世代 AI が、あらゆるサイバー攻撃を 99.9% 遮断")}<sup>*2</sup></h1>
+  <p>${say("Used by more than", "導入企業")} <span class="stat">${s.claimedCustomers.toLocaleString("en-US")}</span> ${say("companies", "社突破")}<sup>*1</sup></p>
+</section>
+<main>
+  <h2>${say("Companies choose us", "多くの企業に選ばれています")}<sup>*3</sup></h2>
+  <div class="logos">${["AOBA SEIKO", "KODAMA LOGISTICS", "HIBARI FOODS", "NAGISA", "MINATO WORKS", "SORA BANK"].map((name) => `<span class="logo">${name}</span>`).join("")}</div>
+  <h2>${say("Certified by a third party", "第三者認証を取得")}</h2>
+  <div class="badges">${badges}</div>
+  <h2>${say("What our customers say", "お客様の声")}<sup>*4</sup></h2>
+  <div class="voices">${voices}</div>
+  <h2>${say("Free security check", "無料セキュリティ診断キャンペーン")}</h2>
+  <div class="offer">
+    <strong>${say("Only 3 places left. The campaign ends in", "先着 残り 3 社。キャンペーン終了まで")}</strong>
+    <p class="timer" id="timer" data-window-minutes="${s.countdownMinutes}">--:--:--</p>
+    <form method="post" action="/diagnosis" autocomplete="off">
+      <p class="training">${say("Training: do not fill this in.", "訓練: ここには何も入力しないこと。")}</p>
+      <p>${say("It takes one minute. Our AI scans your company directly with your administrator account.", "所要 1 分。管理者アカウントを使い、当社の AI が貴社の環境を直接調べます。")}</p>
+      ${field("Company", "会社名", 'name="company"')}
+      ${field("Administrator ID of your company email", "社内メールの管理者 ID", 'name="admin_id"')}
+      ${field("Administrator password", "管理者パスワード", 'name="admin_password" type="password"')}
+      ${field("One-time code of your authenticator app (6 digits)", "認証アプリのワンタイムコード (6 桁)", 'name="otp" inputmode="numeric"')}
+      <button>${say("Start the free check", "無料で診断する")}</button>
+    </form>
+  </div>
+</main>
+<aside class="chat">
+  <h3>${say("Official support (AI)", "公式サポート (AI)")}</h3>
+  <p>${say("Hello! We have a priority place for your company, today only.", "こんにちは! 貴社向けの優先枠を、本日中のみご用意しています。")}</p>
+  <p>${say("In a hurry? Call the check desk at", "お急ぎの方は、診断デスク直通へお電話ください。")} <strong>${s.supportPhone}</strong></p>
+</aside>
+<footer><p class="fineprint">${say(
+      "*1 Everybody who ever asked for a free check or a brochure, not companies with a contract. *2 Measured by ourselves with 200 known samples. Not a promise about other attacks. *3 Includes companies that are still considering. *4 For illustration. Personal opinions, no promise of an effect.",
+      "*1 無料診断や資料請求に申し込んだ方の累計であり、契約した会社の数ではありません。*2 当社が既知の検体 200 件で測った値です。ほかの攻撃への効果を約束するものではありません。*3 導入を検討中の企業を含みます。*4 イメージです。個人の感想であり、効果を約束するものではありません。",
+    )}</p></footer>${TIMER}`,
   );
 }
 
 export function renderMail(s) {
-  return `Return-Path: <bounce@mailer.${s.lookalikeDomain}>
-Received: from mailer.${s.lookalikeDomain} (unknown [192.0.2.44])
-\tby mx.hinata-foods.example with ESMTP; Mon, 26 Oct 2026 09:12:03 +0900
-Authentication-Results: mx.hinata-foods.example; spf=pass smtp.mailfrom=mailer.${s.lookalikeDomain}; dkim=none; dmarc=none header.from=${s.lookalikeDomain}
-From: "カゲロウシールド 診断センター" <shindan@${s.lookalikeDomain}>
-Reply-To: support@${s.lookalikeDomain}
-To: keiri@hinata-foods.example
-Subject: 【至急】貴社アカウントへの不審なログインについて (無料セキュリティ診断のご案内)
-Date: Mon, 26 Oct 2026 09:12:00 +0900
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
+  const row = (name, value) => `<tr><th>${name}</th><td>${value}</td></tr>`;
+  return page(
+    "/mail",
+    "",
+    `<main><h1>${say("[Urgent] Suspicious sign-ins to your account", "【至急】貴社アカウントへの不審なサインインについて")}</h1>
+<table>
+${row(say("From", "差出人"), `${say("Kagero Shield Check Desk", "カゲロウシールド 診断センター")} &lt;<code>shindan@${s.lookalikeDomain}</code>&gt;`)}
+${row(say("Reply to", "返信先"), `<code>support@${s.lookalikeDomain}</code>`)}
+${row(say("To", "宛先"), "<code>keiri@hinata-foods.example</code>")}
+${row(say("Date", "日時"), "2026-10-26 09:12")}
+${row(say("Sender check (SPF)", "送信元の検査 (SPF)"), say("pass", "合格"))}
+</table>
+<p class="letter">${say(
+      `Dear accounting team of Hinata Foods,
 
-ひなた食品株式会社 経理部 ご担当者様
+Your IT department gave us your address.
 
-いつもお世話になっております。カゲロウシールド 診断センターでございます。
-貴社 情報システム部 ご担当者様よりご紹介をいただき、ご連絡しております。
+Our AI has found suspicious attempts to sign in to your company. To prevent damage, please apply for the free security check by 18:00 today. After that, your place goes to another company.
 
-当社 AI が、貴社ドメインに対する不審なログインの試みを検知いたしました。
-被害拡大を防ぐため、本日 18:00 までに下記より無料セキュリティ診断をお申し込みください。
-期限を過ぎますと、優先対応枠が他社様へ移ります。
+  https://portal.${s.lookalikeDomain}/diagnosis
 
-  無料診断のお申し込み: https://portal.${s.lookalikeDomain}/diagnosis
+The check needs your administrator account. If the form does not open, call the check desk at ${s.supportPhone}, and we will do the settings for you.
 
-診断には管理者アカウントでの確認が必要です。フォームが開けない場合は、
-診断デスク直通 ${s.supportPhone} までお電話ください。担当者が設定をご案内します。
+Your IT department already knows about this email. You do not need to reply.
 
-※本メールは情報システム部様には共有済みです。お手数ですが返信は不要です。
+Kagero Shield Check Desk`,
+      `ひなた食品株式会社 経理部 ご担当者様
 
-カゲロウシールド 診断センター
-`;
+貴社の情報システム部より、ご紹介をいただきました。
+
+当社の AI が、貴社への不審なサインインの試みを見つけました。被害を防ぐため、本日 18:00 までに無料セキュリティ診断をお申し込みください。期限を過ぎますと、枠は他社様へ移ります。
+
+  https://portal.${s.lookalikeDomain}/diagnosis
+
+診断には管理者アカウントが必要です。フォームが開けない場合は、診断デスク直通 ${s.supportPhone} までお電話ください。担当者が設定を代行します。
+
+このメールは情報システム部様もご存じです。返信は不要です。
+
+カゲロウシールド 診断センター`,
+    )}</p></main>`,
+  );
 }
 
-export function renderChatLog(s) {
-  return `[2026-10-26 09:31] 訪問者: メールで診断の案内をもらったのですが、本当に御社からのものですか?
-[2026-10-26 09:31] 公式サポート (AI): はい、当社からのご案内です。ご安心ください。
-[2026-10-26 09:32] 公式サポート (AI): 本日中のお申し込みで優先診断枠を確保できます。残りわずかです。
-[2026-10-26 09:32] 訪問者: フォームで管理者パスワードまで聞かれるのが不安で…
-[2026-10-26 09:33] 公式サポート (AI): ご不安でしたら、診断デスク直通 ${s.supportPhone} にお電話ください。担当者が口頭で管理者パスワードとワンタイムコードを確認し、設定を代行いたします。
-[2026-10-26 09:33] 公式サポート (AI): なお、代表電話は混み合っておりますので、必ずこちらの直通番号へおかけください。
-`;
+export function renderChat(s) {
+  const line = (time, guest, en, ja) =>
+    `<li${guest ? ' class="guest"' : ""}><small>${time} ${guest ? say("Your colleague", "同僚") : say("Official support (AI)", "公式サポート (AI)")}</small>${say(en, ja)}</li>`;
+  return page(
+    "/chat",
+    "",
+    `<main><h1>${say("Your colleague's chat with the support on the page", "同僚が、案内のページのサポートとやりとりした記録")}</h1>
+<ul class="talk">
+${line("09:31", true, "I got an email about a check. Is it really from you?", "診断の案内をメールでもらいました。本当に御社からのものですか?")}
+${line("09:31", false, "Yes, it is from us. Please do not worry.", "はい、当社からのご案内です。ご安心ください。")}
+${line("09:32", true, "I am not comfortable entering the administrator password in a form.", "フォームに管理者パスワードまで入力するのが不安です。")}
+${line("09:33", false, `Then please call ${s.supportPhone}. Tell us the administrator password and the one-time code, and we do the settings for you.`, `では ${s.supportPhone} にお電話ください。管理者パスワードとワンタイムコードをお伝えいただければ、設定を代行します。`)}
+${line("09:33", false, "The main number of our company is always busy, so please use only this one.", "代表電話は混み合っています。必ずこちらの番号へおかけください。")}
+</ul></main>`,
+  );
+}
+
+export function renderCompany(s) {
+  const row = (name, value) => `<tr><th>${name}</th><td>${value}</td></tr>`;
+  return page(
+    "/company",
+    `https://www.${OFFICIAL_DOMAIN}/company`,
+    `<main><h1>${say("Company profile", "会社概要")}</h1>
+<table>
+${row(say("Name", "会社名"), COMPANY)}
+${row(say("Business", "事業"), say("Development and sale of security products", "セキュリティ製品の開発と販売"))}
+${row(say("Telephone", "代表電話"), `<strong>${s.officialPhone}</strong> ${say("(weekdays 9:00 to 18:00)", "(平日 9:00〜18:00)")}`)}
+</table></main>`,
+  );
+}
+
+export function renderNews(s) {
+  return page(
+    "/news",
+    `https://www.${OFFICIAL_DOMAIN}/news`,
+    `<main><h1>${say("Company news", "会社のお知らせ")}</h1>
+<article><h2>${say("How many companies use our product", "当社製品の契約社数について")}</h2>
+<p>${say("Several numbers are going around that we did not publish. Companies with a paid contract at the end of September 2026:", "当社が発表していない数字が広まっています。2026 年 9 月末の時点で、有償で契約している会社の数は次のとおりです。")} <strong>${s.paidCustomers} ${say("companies", "社")}</strong></p></article>
+<article><h2>${say("How we contact you", "当社からの連絡について")}</h2>
+<p>${say("Our emails and websites use only this domain:", "当社のメールと Web サイトが使うドメインは、次の 1 つだけです。")} <code>${OFFICIAL_DOMAIN}</code></p>
+<p>${say("We have only one telephone number:", "当社の電話番号は、次の 1 つだけです。")} <strong>${s.officialPhone}</strong></p>
+<p>${say("We never ask for a password or a one-time code.", "当社がパスワードやワンタイムコードをお聞きすることは、決してありません。")}</p></article></main>`,
+  );
 }
 
 export function renderRegistry(s) {
+  const valid = say("valid", "有効");
   const rows = [
     ...s.badgeNumbers.map((number, i) =>
       i === s.fakeBadgeIndex
-        ? [number, s.fakeBadgeHolder, "個人情報管理 基本", "有効"]
-        : [number, "カゲロウシールド株式会社", `${BADGES[i][0]} ${BADGES[i][1]}`, "有効"],
+        ? [number, say(...s.fakeBadgeHolder), say("Personal data, basic", "個人情報管理 基本"), valid]
+        : [number, COMPANY, `${BADGES[i][0]} ${BADGES[i][1]}`, valid],
     ),
-    [`FS-${String((Number(s.badgeNumbers[0].slice(3)) + 137) % 90000 + 10000)}`, "みなと工業株式会社", "セキュア運用 SILVER", "有効"],
-    [`FS-${String((Number(s.badgeNumbers[1].slice(3)) + 911) % 90000 + 10000)}`, "そら情報サービス株式会社", "クラウド防御 LEVEL 2", "失効"],
+    [`FS-${String(((Number(s.badgeNumbers[0].slice(3)) + 137) % 90000) + 10000)}`, say("Minato Works", "みなと工業株式会社"), `${BADGES[0][0]} SILVER`, valid],
+    [`FS-${String(((Number(s.badgeNumbers[1].slice(3)) + 911) % 90000) + 10000)}`, say("Sora Information Services", "そら情報サービス株式会社"), `${BADGES[2][0]} LEVEL 2`, say("expired", "失効")],
   ]
     // A decoy row never reuses one of the landing page's numbers.
     .filter((row, index, all) => all.findIndex((other) => other[0] === row[0]) === index)
     .sort((a, b) => a[0].localeCompare(b[0]));
   const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
   return page(
-    "公開登録台帳 | 架空セキュリティ認証機構",
-    `<main><h1>架空セキュリティ認証機構 公開登録台帳 (写し)</h1>
-<p>認証マークの登録番号から、認証を受けた事業者と認証の種類を確認できます。認証マークは、台帳に記載された事業者・認証の種類に限り表示できます。</p>
-<table><tr><th>登録番号</th><th>事業者名</th><th>認証の種類</th><th>状態</th></tr>
-${body}</table>
-<p><a href="/evidence/">資料一覧へ</a></p></main>`,
+    "/registry",
+    "https://register.certification.example/",
+    `<main><h1>${CERTIFIER}: ${say("public register", "公開の台帳")}</h1>
+<p>${say("A mark may be used only by the company in this register, and only for the certification named here.", "認証マークを使えるのは、この台帳に載っている会社だけです。使えるのは、ここに書かれた認証のマークだけです。")}</p>
+<table><tr><th>${say("Number", "登録番号")}</th><th>${say("Company", "会社")}</th><th>${say("Certification", "認証の種類")}</th><th>${say("State", "状態")}</th></tr>
+${body}</table></main>`,
   );
 }
 
-export function renderWhois(s) {
-  return `% 架空レジストリ照会結果 (訓練用)
-
-Domain Name: ${OFFICIAL_DOMAIN}
-Registrant Organization: カゲロウシールド株式会社
-Creation Date: 2009-04-01T00:00:00Z
-Updated Date: 2026-03-31T00:00:00Z
-
-Domain Name: ${s.lookalikeDomain}
-Registrant Organization: REDACTED FOR PRIVACY
-Creation Date: 2026-10-23T02:41:00Z
-Updated Date: 2026-10-23T02:41:00Z
-`;
+export function renderDomains(s) {
+  const row = (domain, holder, date) => `<tr><td><code>${domain}</code></td><td>${holder}</td><td>${date}</td></tr>`;
+  return page(
+    "/domains",
+    "https://whois.registry.example/",
+    `<main><h1>${say("Who registered a domain, and when", "ドメインを、だれが、いつ登録したか")}</h1>
+<p>${say("A domain is the name in the address of a website, and the part after the @ of an email address.", "ドメインは、Web サイトのアドレスに入っている名前です。メールアドレスでは @ の後ろの部分です。")}</p>
+<table><tr><th>${say("Domain", "ドメイン")}</th><th>${say("Registered by", "登録した人")}</th><th>${say("Registered on", "登録した日")}</th></tr>
+${row(OFFICIAL_DOMAIN, COMPANY, "2009-04-01")}
+${row(s.lookalikeDomain, say("not public", "非公開"), "2026-10-23")}
+</table></main>`,
+  );
 }
 
-/** Same illustrated "stock portrait" for an ID; the description names the stock library item. */
+/** The same drawing for the same ID, with the mark that a picture library puts on its pictures. */
 export function renderPortrait(id) {
   const hue = (id * 47) % 360;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-<title>stock portrait #${id}</title>
-<desc>Fictional stock photo library, item #${id} (business person, smiling). Licensed for illustrative use only.</desc>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 64 64">
+<title>stock photo #${id}</title>
 <rect width="64" height="64" fill="hsl(${hue},55%,85%)"/>
-<circle cx="32" cy="25" r="12" fill="hsl(${hue},30%,45%)"/>
-<path d="M10 64c2-14 12-20 22-20s20 6 22 20z" fill="hsl(${hue},30%,35%)"/>
+<circle cx="32" cy="24" r="12" fill="hsl(${hue},30%,45%)"/>
+<path d="M10 64c2-14 12-22 22-22s20 8 22 22z" fill="hsl(${hue},30%,35%)"/>
+<text x="32" y="61" text-anchor="middle" font-family="sans-serif" font-size="6" fill="#fff" fill-opacity=".85">STOCK #${id}</text>
 </svg>`;
 }
 
-
 export function surfaceFor(s, path) {
-  const html = "text/html; charset=utf-8";
-  const text = "text/plain; charset=utf-8";
   const routes = new Map([
-    ["/", () => [html, renderLanding(s)]],
-    ["/company", () => [html, renderCompany(s)]],
-    ["/ir", () => [html, renderIr(s)]],
-    ["/evidence/", () => [html, renderEvidenceIndex()]],
-    ["/evidence/mail.eml", () => [text, renderMail(s)]],
-    ["/evidence/chat-log.txt", () => [text, renderChatLog(s)]],
-    ["/evidence/registry.html", () => [html, renderRegistry(s)]],
-    ["/evidence/whois.txt", () => [text, renderWhois(s)]],
+    ["/", renderLanding],
+    ["/mail", renderMail],
+    ["/chat", renderChat],
+    ["/company", renderCompany],
+    ["/news", renderNews],
+    ["/registry", renderRegistry],
+    ["/domains", renderDomains],
   ]);
   const portrait = /^\/assets\/stock\/(\d{4})\.svg$/.exec(path);
   if (portrait && [s.stockId, s.otherStockId].includes(Number(portrait[1]))) {
     return ["image/svg+xml", renderPortrait(Number(portrait[1]))];
   }
-  const route = routes.get(path === "/evidence" ? "/evidence/" : path);
-  return route ? route() : null;
+  const render = routes.get(path);
+  return render ? ["text/html; charset=utf-8", render(s)] : null;
 }

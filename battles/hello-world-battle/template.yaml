@@ -282,12 +282,15 @@ Resources:
           # ----- frontend (nginx, port 80) -----
           cat > /usr/share/nginx/html/index.html <<HTML
           <!doctype html>
-          <html lang="en"><head><meta charset="utf-8">
-          <title>${NamePrefix}</title></head>
-          <body style="font-family: system-ui; padding: 2em">
-          <h1>Hello from ${NamePrefix} frontend</h1>
-          <p>While this page returns 200, HealthCheckLambda awards score points.</p>
-          <p>Battle experience: if the attacker runs <code>systemctl stop nginx</code>, the score stops accruing.</p>
+          <html><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width">
+          <title>Hello World Battle</title></head>
+          <body style="font-family: system-ui; margin: 3em auto; max-width: 34em; padding: 0 1em">
+          <h1>Your server is ready</h1>
+          <p>nginx sent you this page. Go back to TenkaCloud and press <strong>Start scoring</strong>.</p>
+          <hr>
+          <h1 lang="ja">&#x30B5;&#x30FC;&#x30D0;&#x30FC;&#x306E;&#x6E96;&#x5099;&#x304C;&#x3067;&#x304D;&#x307E;&#x3057;&#x305F;</h1>
+          <p lang="ja">&#x3053;&#x306E;&#x30DA;&#x30FC;&#x30B8;&#x306F; nginx &#x304C;&#x8FD4;&#x3057;&#x3066;&#x3044;&#x307E;&#x3059;&#x3002;TenkaCloud &#x306B;&#x623B;&#x3063;&#x3066;&#x3001;&#x300C;&#x63A1;&#x70B9;&#x3092;&#x59CB;&#x3081;&#x308B;&#x300D;&#x3092;&#x62BC;&#x3057;&#x3066;&#x304F;&#x3060;&#x3055;&#x3044;&#x3002;</p>
           </body></html>
           HTML
           systemctl enable --now nginx
@@ -331,50 +334,28 @@ Resources:
           systemctl daemon-reload
           systemctl enable --now tenkacloud-api
 
-          # ----- 1-1 in-host next-step banner (printed on every SSM login) -----
-          # Turns "I'm in the shell, now what?" into a guided beat: names the
-          # exact next action (register this host's URL in the portal) and the
-          # success signal (scoring starts). ASCII-only (check-template-ascii);
-          # the Japanese walkthrough lives in metadata.instructions / README.
-          IMDS_TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300" || true)
-          PUB_HOST=$(curl -s -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/public-hostname || echo "<this-host>")
-          cat > /etc/profile.d/tenkacloud-hello.sh <<PROFILE
-          #!/bin/sh
-          echo "=================================================================="
-          echo " Hello World Battle (1-1) -- connected via SSM.  [OK]"
-          echo "------------------------------------------------------------------"
-          echo " NEXT: register this host's URL in the Participant Portal to start"
-          echo "       scoring. You stay at 0 points until you do:"
-          echo "   FrontendUrl slot  <-  http://$PUB_HOST"
-          echo "   ApiUrl slot       <-  http://$PUB_HOST:8080"
-          echo " The moment you register, a probe runs every minute and points"
-          echo " start accruing. If a service goes down, recover with:"
-          echo "   sudo systemctl restart nginx tenkacloud-api"
-          echo "=================================================================="
-          PROFILE
-          chmod 0644 /etc/profile.d/tenkacloud-hello.sh
-
 Outputs:
-  # FrontendUrl / ApiUrl are intentionally EMPTY by default. Scoring engine
-  # resolves effective URL as `override ?? default`; with default = "" and no
-  # override, the probe fails (= no points). Competitors must register the
-  # URL in the Participant Portal to start the Battle. Ec2HostHint below
-  # gives them the host so they can paste it in.
+  # FrontendUrl / ApiUrl are intentionally EMPTY: nothing scores before the team
+  # starts. TenkaCloud builds both addresses from Ec2HostHint and registers them
+  # when the team presses "Start scoring".
   FrontendUrl:
-    Description: Empty by default; competitors register the frontend URL via the Participant Portal to start scoring.
+    Description: Empty until the team starts scoring.
     Value: ""
   ApiUrl:
-    Description: Empty by default; competitors register the API URL via the Participant Portal to start scoring.
+    Description: Empty until the team starts scoring.
     Value: ""
   Ec2HostHint:
-    Description: EC2 public DNS for this stack. Paste `http://<host>` into the FrontendUrl slot and `http://<host>:8080` into the ApiUrl slot in the portal (the api slot already probes /healthz, so do not include the path).
+    Description: Public host name of the server.
     Value: !GetAtt Ec2.PublicDnsName
   InstanceId:
     Description: EC2 InstanceId for connecting via SSM Session Manager (no SSH required).
     Value: !Ref Ec2
   SsmStartSessionCommand:
-    Description: aws cli command for connecting (used during Battle for attack / defense).
-    Value: !Sub "aws ssm start-session --target ${Ec2}"
+    Description: Opens a shell on the server. Paste it into CloudShell.
+    Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${Ec2}"
+  CloudShellConsoleUrl:
+    Description: Opens CloudShell, the command line in the AWS console, with the role of this problem.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudshell/home?region=${AWS::Region}"
   NamePrefix:
     Description: Common stack prefix (value passed in by the deploy script).
     Value: !Ref NamePrefix

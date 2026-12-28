@@ -728,9 +728,8 @@ Resources:
         [ -f "$ENVF" ] && . "$ENVF"
         P=$(curl -fsS --max-time 4 http://127.0.0.1:8080/posture 2>/dev/null || true)
         if [ -z "$P" ]; then
-          echo "the app is not up yet. Deploy the local build first:"
-          echo "    /opt/tenkacloud/vibe/deploy_app.sh"
-          echo "then paste Stack Output 'AppUrlHint' into the Portal (app endpoint) to start scoring."
+          echo "the app does not answer. Start it, then run vibe-status again:"
+          echo "    sudo systemctl restart tenkacloud-vibe"
           exit 0
         fi
         echo "platform: $(echo "$P" | jq -r '.platform')   (all 6 gates -> production)"
@@ -744,7 +743,7 @@ Resources:
         gate rate_limited "associate the stack WAF WebACL ($WAF_WEB_ACL_ARN) with the ALB ($ALB_ARN). (aws wafv2)"
         gate audit_on     "in $CONFIG_FILE set audit_s3=true, then restart. (the app writes audit events to $AUDIT_BUCKET)"
         gate on_rds       "migrate posts into RDS ($DB_ENDPOINT) and set database=rds in $CONFIG_FILE, then restart. (tool: tools/export_sqlite_to_postgres.py + psql)"
-        gate ssh_closed   "revoke the public tcp/22 ingress rule on SG $APP_SG_ID. (aws ec2; SSM access is unaffected)"
+        gate ssh_closed   "revoke the public tcp/22 ingress rule on SG $APP_SG_ID. (aws ec2, in CloudShell: this server may not. SSM access is unaffected)"
         [ "$(val site_intact)" = "false" ] && echo "  [!] INCIDENT: site defaced -> a marker was dropped under /var/lib/tenkacloud-vibe/; remove it and restart."
         [ "$(val no_backdoor)" = "false" ] && echo "  [!] INCIDENT: backdoor present -> find the planted artifact under /var/lib/tenkacloud-vibe/, remove it, and restart."
         [ "$(val board_clean)" = "false" ] && echo "  [!] INCIDENT: anonymous spam landed -> enable auth (it blocks the attack), then delete it: sqlite3 $SQLITE_DB \"DELETE FROM posts WHERE author='redteam-spam'\" && sudo systemctl restart tenkacloud-vibe"
@@ -840,8 +839,8 @@ Resources:
             ('builder-bot', 'todo: add auth later', '2026-06-07T09:10:00Z');
           SQL
 
-          aws s3 cp /tmp/seed-sqlite.sql "s3://${BackupBucket}/seed-sqlite.sql" --region "${AWS::Region}"
-          aws s3 cp /tmp/seed-postgres.sql "s3://${BackupBucket}/seed-postgres.sql" --region "${AWS::Region}"
+          aws s3 mv /tmp/seed-sqlite.sql "s3://${BackupBucket}/seed-sqlite.sql" --region "${AWS::Region}"
+          aws s3 mv /tmp/seed-postgres.sql "s3://${BackupBucket}/seed-postgres.sql" --region "${AWS::Region}"
           sqlite3 /var/lib/tenkacloud-vibe/app.db 'CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL); DELETE FROM posts;'
 
           # vibe app (app.py) is gzip+base64 embedded to keep EC2 UserData under the
@@ -1026,8 +1025,7 @@ Resources:
           cat > /opt/tenkacloud/vibe/deploy_app.sh <<'SH'
           #!/bin/bash
           set -euo pipefail
-          # Deploy the locally-built app onto the cloud host: install the build to the
-          # runtime path and bring the service up behind the ALB.
+          # Installs the build and brings the service up behind the ALB.
           install -m 0644 -D /home/ec2-user/vibe-app/app.py /opt/tenkacloud/vibe/app.py
           systemctl enable --now tenkacloud-vibe
           systemctl restart nginx
@@ -1035,14 +1033,12 @@ Resources:
           SH
           chmod +x /opt/tenkacloud/vibe/deploy_app.sh
 
-          # On-box guidance: fetch the live-status tool from SSM (kept out of UserData
-          # to respect the 16 KB limit) and add a one-line login banner pointing to it.
+          # The live-status tool comes from SSM, to keep UserData below 16 KB.
           aws ssm get-parameter --name "/${NamePrefix}/vibe-status-tool" --query Parameter.Value --output text --region ${AWS::Region} > /usr/local/bin/vibe-status 2>/dev/null && chmod +x /usr/local/bin/vibe-status || true
-          cat > /etc/profile.d/stackstack-guide.sh <<'SH'
-          echo "StackStack app host. First: /opt/tenkacloud/vibe/deploy_app.sh then register Stack Output AppUrlHint in the Portal. Then run 'vibe-status' for the production gates + the objective for each (exact commands are in the portal hints)."
-          SH
 
           chown -R ec2-user:ec2-user /opt/tenkacloud /etc/tenkacloud-vibe /var/lib/tenkacloud-vibe /home/ec2-user/vibe-app
+          # Sessions run as ssm-user, who restores the database without sudo.
+          chmod -R a+rwX /etc/tenkacloud-vibe /var/lib/tenkacloud-vibe
 
           cat > /etc/systemd/system/tenkacloud-vibe.service <<'UNIT'
           [Unit]
@@ -1075,9 +1071,8 @@ Resources:
           rm -f /etc/nginx/conf.d/default.conf || true
 
           systemctl daemon-reload
-          # NOTE: tenkacloud-vibe is intentionally NOT started here. The app ships as a
-          # local build in ~/vibe-app; the participant deploys it with deploy_app.sh.
           systemctl enable --now nginx
+          /opt/tenkacloud/vibe/deploy_app.sh
 
   AppTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -1126,10 +1121,10 @@ Resources:
 
 Outputs:
   RegisteredUrl:
-    Description: Empty by design. Competitors must register AppUrlHint in the portal before scoring starts.
+    Description: Empty until the team starts scoring.
     Value: ""
-  AppUrlHint:
-    Description: Paste this URL into the StackStack app endpoint override to start scoring.
+  RegisteredUrlHint:
+    Description: The message board.
     Value: !Sub "http://${AppLoadBalancer.DNSName}"
   BackupBucketName:
     Description: Stack-owned S3 bucket containing seed-sqlite.sql and seed-postgres.sql restore dumps.
@@ -1156,8 +1151,11 @@ Outputs:
     Description: EC2 InstanceId for connecting via SSM Session Manager (no SSH required).
     Value: !Ref AppInstance
   SsmStartSessionCommand:
-    Description: aws cli command for ops debug and participant remediation.
-    Value: !Sub "aws ssm start-session --target ${AppInstance}"
+    Description: Opens a shell on the server. Paste it into CloudShell.
+    Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${AppInstance}"
+  CloudShellConsoleUrl:
+    Description: CloudShell, the command line in the AWS console.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudshell/home?region=${AWS::Region}"
   NamePrefix:
     Description: Common stack prefix (value passed in by the deploy script).
     Value: !Ref NamePrefix

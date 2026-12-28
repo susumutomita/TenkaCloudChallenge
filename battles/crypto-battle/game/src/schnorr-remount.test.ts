@@ -28,10 +28,13 @@ function setup(storage: { getItem(key: string): string | null; setItem(key: stri
   return () => next - 3;
 }
 
+// The proof is the subject here, so these matches leave the curriculum out: their first Order is then a share Order with a proof.
+const PROOF_FIRST = { ...STREAMING_ORDER_CONFIG, evolutionOrders: false };
+
 test("the real proof component keeps the displayed calculation across other Orders and accepts its response", () => {
   const notes = new Map<string, string>();
   const draws = setup({ getItem: key => notes.get(key) ?? null, setItem: (key, value) => { notes.set(key, value); } });
-  let state = applyOp(initialState({ eventId: "remount", teamIds: ["a", "b"], matchSecret: "unit-fixture" }, STREAMING_ORDER_CONFIG), "a", { kind: "start" });
+  let state = applyOp(initialState({ eventId: "remount", teamIds: ["a", "b"], matchSecret: "unit-fixture" }, PROOF_FIRST), "a", { kind: "start" });
   const ownOrder = () => projectForTeam(state, "a").myContracts[0]!;
   const submit = (op: CryptoBattleOp) => {
     expect(validateOp(state, "a", op)).toEqual({ ok: true });
@@ -63,7 +66,7 @@ test("the real proof component keeps the displayed calculation across other Orde
 
 test("a tab without notes recovers the accepted commitment and can finish the proof", () => {
   const draws = setup({ getItem: () => { throw Error("storage unavailable"); }, setItem: () => { throw Error("storage unavailable"); } });
-  let state = applyOp(initialState({ eventId: "missing-notes", teamIds: ["a", "b"], matchSecret: "unit-fixture" }, STREAMING_ORDER_CONFIG), "a", { kind: "start" });
+  let state = applyOp(initialState({ eventId: "missing-notes", teamIds: ["a", "b"], matchSecret: "unit-fixture" }, PROOF_FIRST), "a", { kind: "start" });
   const order = () => projectForTeam(state, "a").myContracts[0]!;
   const r = 4;
   const commit: CryptoBattleOp = { kind: "schnorr-commit", contractId: order().id, y: order().schnorr!.y, a: power(2, r) };

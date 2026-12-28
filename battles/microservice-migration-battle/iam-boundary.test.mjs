@@ -5,133 +5,96 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 /**
- * #951: a participant may only create / widen execution roles that carry the
- * stack's permissions boundary, and the boundary itself must never grant iam:*.
- * This reads template.yaml as CloudFormation (short-form intrinsics included) and
- * checks the IAM contract statically. It does not prove IAM evaluation on a real
- * account; that stays an event rehearsal.
+ * What a participant may do in the AWS account. They create Lambda functions and ECS services
+ * there, and each of those runs with a role. So the roles they can hand over decide how far they
+ * reach. These tests read template.yaml. They do not prove how AWS evaluates the policies.
  */
 
-const templatePath = fileURLToPath(new URL("./template.yaml", import.meta.url));
+const read = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), "utf8");
 
-// CloudFormation short-form intrinsic tags, mapped to their long-form objects so
-// the parsed template can be walked like the JSON CloudFormation produces.
-const scalarTag = (tag, key) => ({ tag, resolve: (value) => ({ [key]: value }) });
-const seqTag = (tag, key) => ({ tag, collection: "seq", resolve: (seq) => ({ [key]: seq.toJSON() }) });
+// CloudFormation's short forms, as the long forms that it makes of them.
+const scalar = (tag, key) => ({ tag, resolve: (value) => ({ [key]: value }) });
+const list = (tag, key) => ({ tag, collection: "seq", resolve: (seq) => ({ [key]: seq.toJSON() }) });
 const customTags = [
-  scalarTag("!Ref", "Ref"),
-  scalarTag("!Sub", "Fn::Sub"),
-  seqTag("!Sub", "Fn::Sub"),
-  scalarTag("!GetAtt", "Fn::GetAtt"),
-  seqTag("!GetAtt", "Fn::GetAtt"),
-  scalarTag("!GetAZs", "Fn::GetAZs"),
-  seqTag("!Select", "Fn::Select"),
-  seqTag("!Join", "Fn::Join"),
-  seqTag("!If", "Fn::If"),
-  seqTag("!Equals", "Fn::Equals"),
-  seqTag("!Not", "Fn::Not"),
-  seqTag("!And", "Fn::And"),
-  seqTag("!Or", "Fn::Or"),
-  seqTag("!FindInMap", "Fn::FindInMap"),
-  scalarTag("!Condition", "Condition"),
-  scalarTag("!ImportValue", "Fn::ImportValue"),
-  scalarTag("!Base64", "Fn::Base64"),
+  scalar("!Ref", "Ref"),
+  scalar("!Sub", "Fn::Sub"),
+  scalar("!GetAtt", "Fn::GetAtt"),
+  scalar("!GetAZs", "Fn::GetAZs"),
+  list("!Select", "Fn::Select"),
+  list("!Split", "Fn::Split"),
+  list("!Join", "Fn::Join"),
 ];
-
-const template = parse(readFileSync(templatePath, "utf8"), { customTags });
-const resources = template.Resources;
-
-const BOUNDARY_LOGICAL_ID = "ExecutionRoleBoundary";
-const BOUNDARY_REF = { Ref: BOUNDARY_LOGICAL_ID };
-const ROLE_WIDENING_ACTIONS = ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"];
-const NEVER_GRANTED = ["iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary"];
+const template = parse(read("./template.yaml"), { customTags });
+const metadata = JSON.parse(read("./metadata.json"));
 
 const asList = (value) => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+const statements = (role) =>
+  asList(template.Resources[role].Properties.Policies).flatMap((policy) => policy.PolicyDocument.Statement);
+const participant = statements("ParticipantViewerRole");
+const allows = (action) => participant.filter((statement) => asList(statement.Action).includes(action));
+const SERVICES = ["users", "orders", "catalog"];
+const named = (kind) => SERVICES.map((name) => ({ "Fn::Sub": `${kind}\${Shop.Value}-${name}` }));
 
-/** Every statement of the participant role's inline policies plus its Sid. */
-function participantStatements() {
-  const role = resources.ParticipantViewerRole;
-  assert.equal(role?.Type, "AWS::IAM::Role");
-  return role.Properties.Policies.flatMap((policy) => policy.PolicyDocument.Statement);
-}
+test("a participant cannot create or change a role", () => {
+  const iam = participant.flatMap((statement) => asList(statement.Action)).filter((action) => /^(iam:|\*)/.test(action));
+  assert.deepEqual([...new Set(iam)].sort(), ["iam:CreateServiceLinkedRole", "iam:ListRoles", "iam:PassRole"]);
+  for (const statement of allows("iam:CreateServiceLinkedRole")) {
+    assert.deepEqual(statement.Condition, { StringEquals: { "iam:AWSServiceName": "ecs.amazonaws.com" } });
+  }
+});
 
-function boundaryStatements() {
-  const boundary = resources[BOUNDARY_LOGICAL_ID];
-  assert.equal(boundary?.Type, "AWS::IAM::ManagedPolicy", `${BOUNDARY_LOGICAL_ID} must be an AWS::IAM::ManagedPolicy`);
-  return boundary.Properties.PolicyDocument.Statement;
-}
+test("a participant hands over only the three roles of the stack, each to its own service", () => {
+  const handed = allows("iam:PassRole").map((statement) => [
+    statement.Resource["Fn::GetAtt"],
+    statement.Condition.StringEquals["iam:PassedToService"],
+  ]);
+  assert.deepEqual(handed, [
+    ["LambdaRole.Arn", "lambda.amazonaws.com"],
+    ["EcsTaskRole.Arn", "ecs-tasks.amazonaws.com"],
+    ["EcsInfrastructureRole.Arn", "ecs.amazonaws.com"],
+  ]);
+  for (const role of ["LambdaRole", "EcsTaskRole", "EcsInfrastructureRole"]) {
+    const { ManagedPolicyArns, Policies } = template.Resources[role].Properties;
+    assert.equal(Policies, undefined, `${role} has rights beyond AWS's own policy`);
+    assert.equal(ManagedPolicyArns.length, 1);
+    assert.match(ManagedPolicyArns[0], /^arn:aws:iam::aws:policy\/service-role\//);
+  }
+});
 
-test("the boundary policy exists, is named per team, and carries the three allowed managed policies' permissions without iam:*", () => {
-  const boundary = resources[BOUNDARY_LOGICAL_ID];
-  const name = boundary.Properties.ManagedPolicyName;
-  assert.ok(
-    typeof name?.["Fn::Sub"] === "string" && name["Fn::Sub"].includes("${NamePrefix}"),
-    "ManagedPolicyName must include ${NamePrefix} so teams in one account do not collide",
+test("whatever a participant can create has a name that the removal looks for", () => {
+  const functions = named("arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:");
+  const services = named("arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/default/");
+  assert.deepEqual(allows("lambda:CreateFunction").map((statement) => statement.Resource), [functions]);
+  assert.deepEqual(allows("ecs:CreateExpressGatewayService").map((statement) => statement.Resource), [services]);
+
+  const removal = statements("ClearRole");
+  const removes = (action) => removal.filter((statement) => asList(statement.Action).includes(action));
+  assert.deepEqual(removes("lambda:DeleteFunction").map((statement) => statement.Resource), [functions]);
+  assert.deepEqual(removes("ecs:DeleteExpressGatewayService").map((statement) => statement.Resource), [services]);
+  assert.deepEqual(template.Resources.ClearWhatTheTeamMade.Properties.Names, named(""));
+});
+
+test("the removal runs before the network and the roles that ECS needs for it are gone", () => {
+  const first = template.Resources.ClearWhatTheTeamMade.DependsOn;
+  for (const needed of ["RtRoute", "RtAssocA", "RtAssocB", "EcsInfrastructureRole"]) assert.ok(first.includes(needed), needed);
+  assert.equal(template.Resources.ParticipantViewerRole.DependsOn, "ClearWhatTheTeamMade");
+});
+
+test("nothing scores before the team starts, and one press registers every service", () => {
+  assert.equal(template.Outputs.BaseUrl.Value, "");
+  assert.deepEqual(template.Outputs.BaseUrlHint.Value, { "Fn::Sub": "http://${Ec2.PublicDnsName}" });
+  assert.deepEqual(
+    metadata.endpoints.map(({ slot, default: { key, appendPath } }) => [slot, key, appendPath]),
+    SERVICES.map((name) => [name, "BaseUrl", `/${name}`]),
   );
-
-  const allowed = new Set();
-  for (const statement of boundaryStatements()) {
-    assert.equal(statement.Effect, "Allow");
-    for (const action of asList(statement.Action)) {
-      assert.doesNotMatch(action, /^iam:/, `boundary must not grant IAM actions (found ${action})`);
-      assert.notEqual(action, "*", "boundary must not grant *");
-      allowed.add(action);
-    }
-  }
-  // Union of AWSLambdaBasicExecutionRole, AmazonECSTaskExecutionRolePolicy and
-  // AWSAppRunnerServicePolicyForECRAccess: what the canonical Lambda / ECS Fargate /
-  // App Runner execution roles need.
-  const required = [
-    "logs:CreateLogGroup",
-    "logs:CreateLogStream",
-    "logs:PutLogEvents",
-    "ecr:GetAuthorizationToken",
-    "ecr:BatchCheckLayerAvailability",
-    "ecr:GetDownloadUrlForLayer",
-    "ecr:BatchGetImage",
-    "ecr:DescribeImages",
-  ];
-  for (const action of required) {
-    assert.ok(allowed.has(action), `boundary is missing ${action}, which an allowed managed policy grants`);
-  }
-  const extra = [...allowed].filter((action) => !required.includes(action));
-  assert.deepEqual(extra, [], `boundary grants more than the migration route needs: ${extra.join(", ")}`);
 });
 
-test("every Allow statement that can widen a participant-made role requires the boundary", () => {
-  let seen = 0;
-  for (const statement of participantStatements()) {
-    const actions = asList(statement.Action);
-    if (statement.Effect !== "Allow" || !actions.some((action) => ROLE_WIDENING_ACTIONS.includes(action))) continue;
-    seen++;
-    const condition = statement.Condition?.StringEquals?.["iam:PermissionsBoundary"];
-    assert.deepEqual(
-      condition,
-      BOUNDARY_REF,
-      `statement ${statement.Sid ?? "(no Sid)"} grants ${actions.filter((a) => ROLE_WIDENING_ACTIONS.includes(a)).join(", ")} without Condition StringEquals iam:PermissionsBoundary = !Ref ${BOUNDARY_LOGICAL_ID}`,
-    );
+test("the first command of the text sets every name that the other commands use", () => {
+  const setup = template.Outputs.SetupCommand.Value["Fn::Sub"];
+  const set = new Set([...setup.matchAll(/ ([A-Z_]+)=/g)].map((match) => match[1]));
+  for (const texts of [metadata, metadata.i18n.en]) {
+    const used = [...texts.instructions.matchAll(/\$([A-Z_]{4,})/g)].map((match) => match[1]);
+    assert.deepEqual([...new Set(used)].filter((name) => !set.has(name)), []);
+    assert.ok(used.length > 10);
   }
-  assert.ok(seen >= 2, `expected the CreateRole/PutRolePolicy and AttachRolePolicy statements, found ${seen}`);
-  for (const action of ROLE_WIDENING_ACTIONS) {
-    assert.ok(
-      participantStatements().some((statement) => asList(statement.Action).includes(action)),
-      `${action} must stay granted (bounded) so the migration route still works`,
-    );
-  }
-});
-
-test("the participant role never gets to swap or remove a role's boundary, and never gets iam wildcards", () => {
-  for (const statement of participantStatements()) {
-    for (const action of asList(statement.Action)) {
-      assert.ok(!NEVER_GRANTED.includes(action), `${action} must not be granted (statement ${statement.Sid})`);
-      assert.doesNotMatch(action, /^iam:\*|^\*$/, `wildcard IAM grant in statement ${statement.Sid}`);
-    }
-  }
-});
-
-test("Outputs expose the boundary ARN so participants can pass it as --permissions-boundary", () => {
-  const output = template.Outputs.ExecutionRoleBoundaryArn;
-  assert.ok(output, "Outputs.ExecutionRoleBoundaryArn is missing");
-  assert.deepEqual(output.Value, BOUNDARY_REF, "ExecutionRoleBoundaryArn must be !Ref ExecutionRoleBoundary (= the policy ARN)");
-  assert.match(output.Description, /--permissions-boundary/);
 });

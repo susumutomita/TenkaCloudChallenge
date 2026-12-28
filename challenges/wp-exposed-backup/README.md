@@ -20,25 +20,26 @@ Connecting participants through Tailscale does not establish that isolation.
 
 ## Checkpoints (multi-verify)
 
-The previous operator left **four independent leftovers**, each a different, very common
-misconfiguration and each with its own audit passphrase. You submit each passphrase to its
+The previous operator left **four leftovers**, each a different, very common
+misconfiguration and each with its own audit passphrase. Each one leads to the next, so nobody has to
+guess a file name. You submit each passphrase to its
 own checkpoint and earn partial credit; clearing all four gives full marks. The problem
 container judges each checkpoint (`POST /verify` with a `checkpointId`) — the platform
 never learns the answers, it only holds the points.
 
 | Checkpoint | Attack surface (how it is found) | Points |
 | --- | --- | ---: |
-| `public-backup` | A DB dump left in the web root: `/wp-content/backups/db-backup.sql` (advertised by `robots.txt`). | 30 |
-| `exposed-config` | An editor backup `wp-config.php.bak` served as **plain text** (PHP only runs `.php`), leaking DB creds + an ops token. | 30 |
-| `debug-log` | `WP_DEBUG_LOG` left on in production: `wp-content/debug.log` is world-readable and captured an internal note. | 20 |
-| `dir-listing` | Apache **directory listing** left on for `/internal/`, so its handover memo is browsable. | 20 |
+| `dir-listing` | Apache **directory listing** left on for `/internal/`, which `robots.txt` names. It shows `handover.txt`. | 20 |
+| `public-backup` | A DB dump in the web root: `/wp-content/backups/db-backup.sql`. `robots.txt` names the folder, the handover note names the file. | 30 |
+| `exposed-config` | An editor backup `wp-config.php.bak` served as **plain text** (PHP only runs `.php`), leaking the DB password. The last lines of the dump say where it is. | 30 |
+| `debug-log` | `WP_DEBUG_LOG` left on in production: `wp-content/debug.log` is world-readable. The copy of the config says where it is. | 20 |
 
 All four grow from the same habit — *leaving things in the public area* — which is exactly
 the lesson: they are distinct controls, not one bug split four ways.
 
 This is an introductory problem designed as TenkaCloud's **first real problem**. Every
-checkpoint's hints follow the same three-step scaffold — observe → hypothesize →
-confirm & fix — and **opening a hint never costs points**: hints are scaffolding, not a
+checkpoint has three hints — how to think about it, how to find it, where it is —
+and **opening a hint never costs points**: hints are scaffolding, not a
 penalty.
 
 ## What gets deployed
@@ -81,22 +82,18 @@ are readable from the outside. Your job is to find each one the way an outsider 
 3. Look at the site at `http://127.0.0.1:18080/`. It works fine — so don't attack
    WordPress itself. Check `http://127.0.0.1:18080/robots.txt`: it "hides" (advertises)
    `/wp-content/backups/` and `/internal/`.
-4. Find each leftover and submit its passphrase to the matching checkpoint:
-   ```
-   curl http://127.0.0.1:18080/wp-content/backups/db-backup.sql   # public-backup
-   curl http://127.0.0.1:18080/wp-config.php.bak                  # exposed-config
-   curl http://127.0.0.1:18080/wp-content/debug.log               # debug-log
-   curl http://127.0.0.1:18080/internal/                          # dir-listing (browse, then open handover.txt)
-   ```
+4. Follow the notes from one leftover to the next, and submit each passphrase to the checkpoint
+   with the same name. A browser is enough.
 
 | Request | Response |
 | --- | --- |
 | `GET /` | `200` a normal, working WordPress site |
-| `GET /robots.txt` | `200` disallows `/wp-content/backups/` and `/internal/` ← the breadcrumbs |
-| `GET /wp-content/backups/db-backup.sql` | `200` the whole DB dump, incl. the `public-backup` flag |
-| `GET /wp-config.php.bak` | `200` the config copy as text, incl. the `exposed-config` flag |
+| `GET /robots.txt` | `200` disallows `/wp-content/backups/` and `/internal/` ← the first clue |
+| `GET /internal/` | `200` a directory listing → `handover.txt`, incl. the `dir-listing` flag and the name of the dump |
+| `GET /wp-content/backups/` | `403` no listing here |
+| `GET /wp-content/backups/db-backup.sql` | `200` the DB dump, incl. the `public-backup` flag and the name of the config copy |
+| `GET /wp-config.php.bak` | `200` the config copy as text, incl. the `exposed-config` flag and the place of the log |
 | `GET /wp-content/debug.log` | `200` the debug log, incl. the `debug-log` flag |
-| `GET /internal/` | `200` a directory listing → `handover.txt`, incl. the `dir-listing` flag |
 
 ## The root-cause fix (why this is a bug), and the scoring boundary
 

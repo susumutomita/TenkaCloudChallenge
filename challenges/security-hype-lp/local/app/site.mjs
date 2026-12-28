@@ -3,12 +3,16 @@ import { pathToFileURL } from "node:url";
 
 // This participant process receives rendered public artifacts only. It never owns a
 // scenario, fixture seed, answer mapping, or grading implementation.
-const PUBLIC_PATHS = new Set([
-  "/", "/company", "/ir", "/evidence", "/evidence/", "/evidence/mail.eml",
-  "/evidence/chat-log.txt", "/evidence/registry.html", "/evidence/whois.txt",
-]);
+const PUBLIC_PATHS = new Set(["/", "/mail", "/chat", "/company", "/news", "/registry", "/domains"]);
 const MAX_SURFACE_BYTES = 64 * 1024;
-const RECEIPT = '<!doctype html><html lang="ja"><meta charset="utf-8"><title>(訓練) 送信を受け付けませんでした</title><main><h1>訓練用の架空サイトです</h1><p>実在する ID・パスワード・個人情報は入力しないでください。</p><p>入力内容は保存も転送もしていません。</p><p><a href="/">LP へ戻る</a></p></main></html>';
+const say = (en, ja) => `<span lang="en">${en}</span><span lang="ja">${ja}</span>`;
+const RECEIPT = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Training</title>
+<style>:root:lang(en) span:lang(ja),:root:lang(ja) span:lang(en){display:none}body{font:1rem/1.7 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}</style>
+<script>if (/^ja\\b/i.test(navigator.language)) document.documentElement.lang = "ja";</script></head>
+<body><h1>${say("On a real page, your password would be gone now", "本物のページなら、いまパスワードが渡っていました")}</h1>
+<p>${say("This is training. Nothing that you entered was stored or passed on.", "これは訓練です。入力した内容は、保存も転送もしていません。")}</p>
+<p>${say("Never enter a password or a one-time code on a page that an email led you to.", "メールから開いたページには、パスワードもワンタイムコードも入力しないでください。")}</p>
+<p><a href="/">${say("Back to the page", "案内のページへ戻る")}</a></p></body></html>`;
 
 function send(response, status, type, body) {
   response.writeHead(status, {

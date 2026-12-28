@@ -1,9 +1,0 @@
-{
-  "name": "@tenkacloud/stackstack-vibe-build-board",
-  "private": true,
-  "type": "module",
-  "description": "The message board of this problem. The only dependency is the Swagger UI bundle, vendored into the image so the API console works with no network at run time.",
-  "dependencies": {
-    "swagger-ui-dist": "5.29.4"
-  }
-}
