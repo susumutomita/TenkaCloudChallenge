@@ -21,7 +21,7 @@ test('gate correctness and copy correctness are separate constraints',()=>{
 });
 test('SNARK worksheet is graded by the owned order, pays once, and rejects foreign or expired submissions',()=>{
  let s=applyOp(initialState({eventId:'snark',teamIds:['a','b'],matchSecret:'snark-test'},STREAMING_ORDER_CONFIG),'a',{kind:'start'});
- for(let t=0;t<=1_200_000;t+=30_000){s=tick(s,t);if(s.contracts.some(c=>c.teamId==='a'&&c.status==='open'&&c.task.kind==='snark-constraints'))break;}
+ for(let t=0;t<=1_800_000;t+=30_000){s=tick(s,t);if(s.contracts.some(c=>c.teamId==='a'&&c.status==='open'&&c.task.kind==='snark-constraints'))break;}
  const order=s.contracts.find(c=>c.teamId==='a'&&c.status==='open'&&c.task.kind==='snark-constraints')!;
  expect(order).toBeDefined();if(order.task.kind!=='snark-constraints')throw new Error('wrong task');
  expect(order.allowedMethods).toEqual(['snark']);

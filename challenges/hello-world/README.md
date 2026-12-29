@@ -2,23 +2,19 @@
 
 > 日本語版: [README.ja.md](./README.ja.md)
 
-The minimal sample for Challenge / flag submission. Read a value from SSM Parameter Store, paste it into the Participant Portal, and earn +100 pt. Use it as a sanity check for the deploy → flag-submit → score path end-to-end.
+The minimal sample for Challenge / flag submission. Participants read one value from the Parameter Store of AWS and submit it for 100 points. Use it to show newcomers how a competition works, and to check that environments, answers and scoring work together.
 
 | Field          | Value                                                       |
 | -------------- | ----------------------------------------------------------- |
 | Category       | Challenge (self-paced)                                      |
 | Difficulty     | 1 / 5 (beginner)                                            |
-| Estimated time | 1 min                                                       |
+| Estimated time | 5 to 10 min                                                 |
 | status         | `ready`                                                     |
 | Scoring        | `flag` (`points`: 100, `wrongAnswerPenalty`: 5)             |
 
 ## Story
 
-Welcome to TenkaCloud Inc. Today is your first day. Your predecessor abruptly resigned last week and left a single mysterious SSM Parameter in production.
-
-The CTO says: "I think it was for smoke testing... probably." Details are unknown. Searching Slack DMs turns up nothing. The Notion handover note just says: "look at SSM `hello`."
-
-Your mission: open AWS Console or CLI, read the value at `/{NamePrefix}/hello`, and paste it into the Participant Portal flag-submission box. Correct match → +100 pt.
+It is the first day at TenkaCloud Inc. The predecessor left last week, and all that is left is a note with one line: "look at hello in SSM". Participants read the value at `/{NamePrefix}/hello` in the Parameter Store and submit it as it is.
 
 ## What gets deployed
 
@@ -27,31 +23,31 @@ Your mission: open AWS Console or CLI, read the value at `/{NamePrefix}/hello`, 
   - `ssm:GetParameter` / `GetParameters` / `GetParametersByPath` scoped only to their own prefix
   - `ssm:DescribeParameters` allowed only inside the team's dedicated AWS account so the Console detail view works
 
-No EC2 / VPC / public endpoint is created. SSM Standard tier is free.
+No EC2 / VPC / public endpoint is created. SSM Standard tier is free. Everything is created in the AWS Region that TenkaCloud uses. "Cloud connections" on the organizer's screen shows which one.
 
 ## How to solve
 
-Start with **Tools -> SSO Credentials** and use only the access methods shown for this problem. The current cloud-hosting path provides CLI credentials for at most 15 minutes, restricted to this one parameter. It does not provide Console or CloudShell access. Follow the credential panel's setup instructions in a terminal with the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), and check the displayed expiry. Do not share or commit the keys.
+**In an event on AWS:** select **Open in AWS** at `ParameterConsoleUrl` on the problem page. It signs in with this problem's role and lands on the page of this stack's parameter. Submit the `TC{…}` in the field "Value".
 
-The template retains its existing Console/CloudShell permissions for dedicated-account hosting. A platform can narrow those permissions with an inline STS policy; the template alone is not evidence that shared-account Console access is isolated. The screen steps below apply only when the corresponding Console entry is available.
+**In a local competition:** select **Open Simulator Console** at the top of the page, then **Systems Manager**, then the name that ends with `/hello`, and look at the field "Value".
 
-Open the `ParameterConsoleUrl` output from the Participant Portal. It lands directly on this stack's SSM Parameter detail page in the AWS Console. The `TC{…}` string in the Value field is the flag. Or use the CLI:
+**With a command:** issue keys under **SSO Credentials**, **CLI / SDK temporary credentials**, prepare a terminal as the page says, and type:
 
 ```bash
 aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --output text
-# → "TC{per-deploy-random-value}"
+# → "TC{random value of this deployment}"
 ```
 
-The value cannot be derived from `NamePrefix`. Read the actual Parameter value and submit everything from `TC{` through `}`.
+The value is random for every deployment and cannot be derived from `NamePrefix`. The keys have the rights of this problem's role and expire at the time shown.
 
-Paste the value into the Participant Portal flag submission box and submit. Correct → +100 pt. Wrong → -5 pt.
+The role's permissions for the Console and CloudShell are meant for an account that one team has to itself.
 
-## Hints (cost score if used)
+## Hints (cost points)
 
-| hint   | Content                                                                                                            | Penalty |
-| ------ | ------------------------------------------------------------------------------------------------------------------ | ------- |
-| hint-1 | Click the `ParameterConsoleUrl` Output for a deep link to the parameter detail page, or run `aws ssm get-parameter --name /{NamePrefix}/hello`. | -20     |
-| hint-2 | The value follows the form `TC{…}`. Read the actual Parameter value and paste the complete string. | -30     |
+| Hint   | Content | Penalty |
+| ------ | ------- | ------- |
+| hint-1 | If `hello` is not there, check the region of the screen | -20 |
+| hint-2 | Paste all of the field "Value", not the name | -30 |
 
 ## Scoring
 
@@ -60,10 +56,12 @@ Paste the value into the Participant Portal flag submission box and submit. Corr
 | Correct (= value matches)     | +100  |
 | Wrong                         | -5    |
 
+The score on the page does not go below 0, but what was lost is taken off the 100 points for the right answer.
+
 ## Learning goals
 
-- Experience reading a value from SSM Parameter Store via AWS Console / CLI.
-- Verify that TenkaCloud's deploy → flag-submit → score pipeline works end-to-end.
+- Read a value that is stored in the Parameter Store of AWS
+- Go once through what every problem asks for: read something, submit it, and get points
 
 ## Related files
 

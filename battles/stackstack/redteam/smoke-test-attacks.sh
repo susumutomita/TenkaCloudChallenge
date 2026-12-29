@@ -3,7 +3,7 @@
 #
 # Inputs:
 #   $1 / $INSTANCE_ID — EC2 instance id (InstanceId stack output)
-#   $2 / $BASE_URL    — app URL (AppUrlHint stack output)
+#   $2 / $BASE_URL    — app URL (RegisteredUrlHint stack output)
 #
 # Requires operator-side credentials with ssm:SendCommand on the instance.
 
@@ -74,8 +74,6 @@ echo "  base url: $BASE_URL"
 echo
 
 echo "=== baseline ==="
-# App ships as a local build and is NOT running until deployed.
-ssm_shell "/opt/tenkacloud/vibe/deploy_app.sh || true"
 http_code_until /healthz 200
 ssm_shell ". /etc/tenkacloud-vibe/runtime.env; aws s3 cp s3://\$BACKUP_BUCKET/seed-sqlite.sql /tmp/seed-sqlite.sql --region \$AWS_REGION || true; sqlite3 \$SQLITE_DB < /tmp/seed-sqlite.sql || true; systemctl restart tenkacloud-vibe || true"
 posture_until db_present true

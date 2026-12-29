@@ -1,0 +1,11 @@
+.legacy-contact-form fieldset {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.legacy-contact-form label {
+  display: grid;
+  gap: 0.25rem;
+}

@@ -5,8 +5,11 @@ import { SchnorrModelNotice } from "../../portal/SchnorrModelNotice.tsx";
 import { SchnorrLesson } from "../../portal/SchnorrLesson.tsx";
 import { SchnorrProof } from "../../portal/SchnorrProof.tsx";
 import { initialState, applyOp, projectForTeam, STREAMING_ORDER_CONFIG } from "./reducer.ts";
+// The proof is the subject here, so these matches leave the curriculum out: their first Order is then a share Order with a proof.
+const PROOF_FIRST={...STREAMING_ORDER_CONFIG,evolutionOrders:false};
+
 for(const locale of ["ja","en"] as const) test(`Schnorr limits appear before interaction or buying hints (${locale})`,()=>{
-  const state=applyOp(initialState({eventId:"boundary",teamIds:["a","b"],matchSecret:"boundary"},STREAMING_ORDER_CONFIG),"a",{kind:"start"});
+  const state=applyOp(initialState({eventId:"boundary",teamIds:["a","b"],matchSecret:"boundary"},PROOF_FIRST),"a",{kind:"start"});
   const order=projectForTeam(state,"a").myContracts.find(c=>c.schnorr)!;
   expect(order).toBeDefined();
   for(const html of [renderToStaticMarkup(createElement(SchnorrModelNotice,{locale})),renderToStaticMarkup(createElement(SchnorrLesson,{locale}))]) {
@@ -18,7 +21,7 @@ for(const locale of ["ja","en"] as const) test(`Schnorr limits appear before int
 });
 
 for(const locale of ["ja","en"] as const) test(`completed Schnorr display does not certify prior knowledge (${locale})`,()=>{
-  const state=applyOp(initialState({eventId:"boundary",teamIds:["a","b"],matchSecret:"boundary"},STREAMING_ORDER_CONFIG),"a",{kind:"start"});
+  const state=applyOp(initialState({eventId:"boundary",teamIds:["a","b"],matchSecret:"boundary"},PROOF_FIRST),"a",{kind:"start"});
   const order=projectForTeam(state,"a").myContracts.find(c=>c.schnorr)!;
   // Render a completed projection fixture; this test checks copy, not protocol acceptance.
   const completed={...order,status:"completed" as const,schnorr:{...order.schnorr!,pending:{y:order.schnorr!.y,a:2,e:1,used:true,outcome:"hit" as const}}};

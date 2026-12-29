@@ -13,15 +13,15 @@ describe("StackStack UI state harness", () => {
     for (const id of SCENARIO_IDS) expect(render(id)).toContain("StackStack — 次にやること");
   });
 
-  it("starts with URL registration, not a misleading measurement message", () => {
+  it("starts with the button, not a misleading measurement message", () => {
     const html = render("unregistered");
-    expect(html).toContain("AppUrlHint");
-    expect(html).not.toContain("URL は登録できました");
+    expect(html).toContain("「採点を始める」を押してください");
+    expect(html).not.toContain("採点を始めました");
   });
 
   it("shows the measurement wait only after a URL exists", () => {
     const html = render("measuring");
-    expect(html).toContain("URL は登録できました");
+    expect(html).toContain("採点を始めました");
     expect(html).toContain("https://alpha.local.example");
   });
 

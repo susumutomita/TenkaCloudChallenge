@@ -34,7 +34,8 @@ import {
 } from "./RegistrationPanelCore.tsx";
 import ConceptExplanation from "./ConceptExplanation.tsx";
 import { RpsHuntStatus, RpsOrderPrediction } from "./RpsHunt.tsx";
-import RpsDuel, { RpsResult, rpsRejection } from "./RpsDuel.tsx";
+import RpsDuel, { RpsResult } from "./RpsDuel.tsx";
+import { rejectionMessage } from "./rejection.ts";
 import MpcMaskDiagram from "./MpcMaskDiagram.tsx";
 import MpcWorksheet from "./MpcWorksheet.tsx";
 import HuntPanel from "./HuntPanel.tsx";
@@ -226,12 +227,12 @@ export const FAST_MOVE_COPY = {
     huntUnread: "HUNT SUBMITTED",
     huntUnreadBody: "The result could not be read. Check your score and the attempts left on the target.",
     huntCipherBody: "Recovered key accepted — this method is completed for the current generation.",
-    rejected: "REJECTED",
+    rejected: "NOT ACCEPTED",
     attemptLabel: (n: number) => ` · attempt ${n}`,
     unavailable: "The match service is unavailable.",
     ended: "MATCH ENDED",
     endedBody:
-      "This match ran its full length and is over. Scores and the Public Ledger are kept as they finished. An organiser can start a fresh match for this event from the admin API; re-deploying the problem does not, on purpose, because it would wipe a match other teams are still playing.",
+      "Time is up. The scores and the public records stay as they were at the end. To play again, ask the organizer for a new match.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
@@ -283,7 +284,9 @@ export const FAST_MOVE_COPY = {
     cipherHelp:
       "DO THIS: shift each symbol forward by your key, wrapping at the end. Symbols or numbers both work",
     cipherKey: "your key (private)",
+    cipherKeyZero: " (adding it changes nothing: write the row itself with the small numbers above)",
     cipherAlphabet: "the symbols, in order",
+    cipherRow: "the row to encrypt",
     cipherAnswer: "your encrypted row",
     cipherCost: (pairs: number) =>
       `LEAK instead and this row is published next to its answer. ${pairs} such pair${pairs === 1 ? "" : "s"} recovers your key.`,
@@ -369,7 +372,7 @@ export const FAST_MOVE_COPY = {
     proveIncomplete: "青い4マスに1〜4を入れてください。",
     proveSuccess: "正解！",
     proveBody: (points: number, group: string) => `+${points} · 付け替えたマス目の${group}が公開記録に載りました。解そのものは載っていません`,
-    proveMiss: "PROVE MISS",
+    proveMiss: "証明が合いませんでした",
     proveMissBody: (cost: number) => `-${cost} · そのマス目は自分の解の付け替えになっていません。表が 1〜4 を 1〜4 へ、同じ数字を 2 回使わずに送っているか確かめてから、全マスに当て直してください。`,
     proveUnread: "PROVE を送信しました",
     proveUnreadBody: "結果を読み取れませんでした。スコアと Order を確認してください。",
@@ -378,19 +381,19 @@ export const FAST_MOVE_COPY = {
     huntSuccess: "秘密を見破った！",
     huntBody: "計算した秘密が正解でした。",
     // [Issue #696] 外れは外れと言う。 ok だけを見て SUCCESS を出していたのが不具合。
-    huntMiss: "HUNT MISS",
+    huntMiss: "はずれ",
     huntMissBody: (cost: number, left: number | undefined) =>
       left === undefined ? `-${cost}` : `-${cost} · あと ${left} 回`,
     huntUnknownPoints: (left?: number) => `この古い結果には得点変化の記録がありません。${left === undefined ? "" : `あと ${left} 回。`}`,
     huntUnread: "HUNT を送信しました",
     huntUnreadBody: "結果を読み取れませんでした。スコアと、相手チップの残り回数を確認してください。",
     huntCipherBody: "割り出した鍵が受理されました。この世代では、この方式の攻撃は完了です。",
-    rejected: "REJECTED",
+    rejected: "受け付けられませんでした",
     attemptLabel: (n: number) => ` · ${n} 回目`,
     unavailable: "試合サービスに接続できません。",
-    ended: "MATCH ENDED",
+    ended: "試合終了",
     endedBody:
-      "この試合は時間いっぱい進んで終了しました。得点と Public Ledger は終了時のまま残ります。新しい試合を始めるには運営が admin API から reset します。問題を deploy し直しても再開しないのは意図的で、他チームが進行中の試合を消してしまうためです。",
+      "時間になりました。得点と公開記録は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
@@ -402,8 +405,8 @@ export const FAST_MOVE_COPY = {
     startAnyway: "全員を待たずに始める",
     start: "試合を始める",
     starting: "開始中…",
-    startSuccess: "MATCH STARTED",
-    startBody: "最初の ORDER が届きました。",
+    startSuccess: "試合開始",
+    startBody: "最初のお題が届きました。",
     fheTitle: "準同型暗号 — 暗号文のまま足す（加算の模型）",
     /*
       [Issue #659] 1 Order = 3 行。「つかいみち / しくみ / やること」。
@@ -449,7 +452,9 @@ export const FAST_MOVE_COPY = {
     cipherHelp:
       "やること: 各記号を鍵の数だけ後ろへずらし、終わりまで来たら先頭へ戻る。記号でも数字でも入力できます",
     cipherKey: "自分の鍵 (非公開)",
+    cipherKeyZero: "（足しても変わりません。暗号にする列を、上の小さな番号で書けば正解です）",
     cipherAlphabet: "記号の並び順",
+    cipherRow: "暗号にする列",
     cipherAnswer: "暗号にした列",
     cipherCost: (pairs: number) =>
       `LEAK すると、この列と答えが対で公開されます。この段は ${pairs} 組で鍵が割れます。`,
@@ -478,27 +483,7 @@ export const FAST_MOVE_COPY = {
 } as const;
 
 export function outcomeError(outcome: PortalCoordinationOutcome, locale: Locale): string {
-  if (outcome.kind === "rejected" && outcome.error === "ciphertext components must be canonical, length-bounded decimal integers") {
-    return locale === "ja" ? "左右の欄に0以上の整数を1つずつ入力してください。小数や記号は使えません。" : "Enter one nonnegative decimal integer in each field, without fractions or symbols.";
-  }
-  if (outcome.kind === "rejected" && outcome.error === "ciphertext components must already be reduced -- take the remainder after dividing by the modulus") {
-    return locale === "ja" ? "合計をそのまま送らず、画面の割る数で割った余りを入力してください。" : "Enter the remainders after division by the displayed divisor, not the unreduced totals.";
-  }
-  if (outcome.kind === "rejected" && (outcome.error === "submitted ciphertext does not decrypt to the requested sum" || outcome.error === "submitted ciphertext's first component is not the sum of the Order's first components")) {
-    return locale === "ja" ? "暗号文の合計が一致しません。左どうし・右どうしを足し、それぞれ割った余りを確認してください。期限内なら再提出できます。" : "The encrypted total does not match. Add each column separately and check both remainders. You can retry before the deadline.";
-  }
-  // The dispatcher returns `event_ended` both before the event starts and after it ends.
-  if (outcome.kind === "rejected" && outcome.error === "event_ended") {
-    return locale === "ja"
-      ? "現在は提出を受け付けていません。イベントの開始前か、終了後です。"
-      : "Submissions are closed. The event has not started yet or has already ended.";
-  }
-  if (outcome.kind === "rejected" && outcome.error === "scoring_locked") {
-    return locale === "ja"
-      ? "運営が採点を一時停止しています。再開してからもう一度送ってください。"
-      : "The organizer has paused scoring. Submit again after it resumes.";
-  }
-  if (outcome.kind === "rejected") return rpsRejection(outcome.error, locale);
+  if (outcome.kind === "rejected") return rejectionMessage(outcome.error, locale);
   if (outcome.kind === "not_configured") return locale === "ja" ? "coordination が未設定です。" : "Coordination is not configured.";
   return FAST_MOVE_COPY[locale].unavailable;
 }
@@ -1226,7 +1211,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const ownGeneration = projection?.vault.generation;
   useEffect(() => {
     setProveCells(emptyCells());
-    setProveOpen(selectedOrderIdForProve?.endsWith("-c0") === true);
+    setProveOpen(false);
     setFheR("");
     setFheY("");
     setMpcPartial("");
@@ -1599,8 +1584,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
                 ))}
               </span>
             </li>
-            <li><DieRow values={selectedOrder.task.plaintext} size={28} /></li>
-            <li>{copy.cipherKey}: <code>{String(selectedOrder.task.myKey)}</code></li>
+            <li>{copy.cipherRow}: <DieRow values={selectedOrder.task.plaintext} size={28} /></li>
+            <li>{copy.cipherKey}: <code>{String(selectedOrder.task.myKey)}</code>{selectedOrder.task.myKey === 0 && copy.cipherKeyZero}</li>
           </ul>
           <div className="tc-card-warn">{copy.cipherCost(selectedOrder.task.pairsToBreak)}</div>
           </>}

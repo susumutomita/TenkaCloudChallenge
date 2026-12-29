@@ -3,7 +3,8 @@ import {orderDisplayState,orderResultLabel} from "../../portal/OrderQueue.tsx";
 import {expect,test} from "bun:test";
 import {initialState,applyOp,tick,validateOp,projectForTeam,STREAMING_ORDER_CONFIG,migrateState} from "./reducer.ts";
 import {power,verifySchnorr} from "./schnorr.ts";
-const create=()=>tick(applyOp(initialState({eventId:"sigma",teamIds:["a","b"],matchSecret:"server-only-randomness"},STREAMING_ORDER_CONFIG),"a",{kind:"start"}),0);
+// The proof is the subject here, so these matches leave the curriculum out: their first Order is then a share Order with a proof.
+const create=()=>tick(applyOp(initialState({eventId:"sigma",teamIds:["a","b"],matchSecret:"server-only-randomness"},{...STREAMING_ORDER_CONFIG,evolutionOrders:false}),"a",{kind:"start"}),0);
 test("commit precedes the unpredictable challenge, public verification awards once",()=>{
   let state=create(); const id="a-c0";
   expect(validateOp(state,"a",{kind:"hunt-sudoku",targetTeamId:"b",generation:1,solution:projectForTeam(state,"b").vault.sudokuSolution}).ok).toBe(false);

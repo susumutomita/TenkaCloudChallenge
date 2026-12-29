@@ -5,22 +5,29 @@
   "category": "Battle",
   "status": "ready",
   "visibility": "public",
-  "difficulty": 4,
+  "difficulty": 3,
   "estimatedDuration": "90〜120 分",
-  "shortDescription": "天下クラウド株式会社、入社 1 ヶ月。前任の担当者が残したのは、サーバ 1 台 (AWS の EC2) にぜんぶ詰め込まれた 3 つのサービス — users / orders / catalog。入口の nginx が、URL のパスを見てどれに渡すかを振り分けています。\n\nCTO 曰く「そろそろマネージド (= サーバの管理を AWS 側が引き受けてくれる置き場) に分けてくれない? Lambda でも ECS でも App Runner でも、サービスごとに違ってていい」。\n\nあなたの仕事は、3 つを 1 つずつ別の置き場へ移し、移した先の URL をポータルに登録し直すこと。採点係は登録された URL を 1 分ごとに叩き、そのサービスがいまどこで動いているかで 1 分あたりの点が変わります。EC2 のままでも点は入りますが、マネージドに移すと大きく上がります。\n\n▶ デプロイしただけでは 1 点も入りません。3 つの枠それぞれに URL を登録したところが、この Battle のスタート地点です。",
-  "instructions": "> **この問題は実 AWS アカウントが必要です。** local play (`make local`) では起動しません。\n> 参加するには、TenkaCloud に自チームの AWS アカウントが登録されている必要があります。\n\n## はじめに\n\n天下クラウド株式会社に入って 1 ヶ月。前任の担当者が残したのは、サーバ 1 台 (AWS の EC2) にぜんぶ詰め込まれた 3 つのサービスです。\n\n- **users** — 利用者の情報を返す担当\n- **orders** — 注文の情報を返す担当\n- **catalog** — 商品の情報を返す担当\n\n1 台のサーバの中で 3 つが同時に動いていて、入口の nginx (= 受け取った URL のパスを見て、担当のプログラムに取り次ぐソフト。この振り分け役を reverse proxy と呼びます) が `/users` は users へ、`/orders` は orders へ、`/catalog` は catalog へと渡しています。\n\nCTO の要望はこうです。「そろそろマネージドに分けてくれない?」\n\n**マネージド (managed)** とは、サーバ本体の管理を AWS 側が引き受けてくれる置き場のことです。この問題で使えるのは 3 種類あります。\n\n- **Lambda** — コードだけを預け、呼ばれたときだけ動く置き場\n- **ECS Fargate** — コンテナ (プログラムと必要なものを 1 つに固めた箱) を預けて動かす置き場\n- **App Runner** — コンテナを預けると URL まで用意してくれる置き場\n\nどのサービスをどれに載せるかは自由です。3 つとも同じでも、1 つずつ別々でも構いません。\n\n## 言葉 (この問題ではじめて出てくるもの)\n\n- **slot (スロット)** = 採点係が見る「枠」。この問題には users / orders / catalog の 3 枠あります。枠ごとに 1 本の URL を登録します。\n- **override (登録・上書き)** = その枠を「この URL にしてください」と自分で指定すること。移し替えるたびに、新しい URL に貼り替えます。\n- **probe (プローブ)** = 採点係が定期的にその URL を叩いて確かめる自動チェック。\n- **cycle (サイクル)** = probe の 1 回ぶん。この問題では 1 分に 1 回です。\n- 各サービスは `/meta` (自分が何者で、どこで動いているかを答える口) と `/score` (採点用の値を返す口) を持っています。probe はこの 2 つを見ます。\n\n## 得点の入り方\n\n登録した URL を 1 分ごとに probe し、`/meta` が自己申告した置き場の種類で 1 サイクルぶんの点が決まります。\n\n| その枠がいまいる場所 | 1 サイクル / 1 枠あたり |\n| --- | --- |\n| EC2 (最初の状態) | +100 点 |\n| Lambda / ECS / App Runner | +1000 点 |\n\n- probe が失敗した枠は、そのサイクル **-100 点**。\n- 応答に 1.5 秒以上かかった枠は、そのサイクル **-10 点**。\n- 3 枠すべてがマネージドに載ると、**1 回だけ +5000 点** のボーナス。EC2 が 1 枠でも残っていると付きません。\n\n## 最初の一手 — 登録するまで 1 点も入りません\n\nデプロイが終わっただけでは、まだ EC2 に 3 つ同居したままで加点は 0 です。**あなたが 3 枠それぞれに URL を登録してはじめて probe が動き出します。**\n\n1. ポータルの問題画面で「デプロイ出力 (詳細)」を開き、`Ec2HostHint` の値 (このサーバのホスト名) を控えます。\n2. 同じ画面の「Endpoint 登録」で、枠ごとに「新しい URL を登録」の欄へ次を入れて「登録」を押します。\n   - `Users service` → `http://<Ec2HostHint の値>/users`\n   - `Orders service` → `http://<Ec2HostHint の値>/orders`\n   - `Catalog service` → `http://<Ec2HostHint の値>/catalog`\n\n   **パスを省いて `http://<host>` だけを登録しないでください。** nginx は `/users` `/orders` `/catalog` しか取り次がないので、パスなしの URL では `/meta` の probe が「そんなページはありません」(404) になり、加点ではなく減点になります。\n3. 「現在の score」が 1 分ごとに増え始めたら、EC2 のままの点数が入り始めています。ここがこの Battle のスタート地点です。\n\n## そこから先\n\n1 つずつサービスをマネージドに移していきます。移すときは 2 つ必要です。\n\n1. 新しい置き場でそのサービスを動かす。各サービスのコンテナ定義 (`services/<名前>/Dockerfile`) は 3 種類どの置き場にもそのまま載せられます。\n2. 新しい置き場の環境変数に `PLATFORM` を設定する。`lambda` / `ecs` / `apprunner` のいずれかです。`/meta` はここに書かれた値をそのまま自己申告するので、設定を忘れると移したのに EC2 扱いのままになります。\n\n新しい置き場が代わりに AWS を呼ぶための**実行ロール** (= その置き場に渡しておく権限のまとまり) を自分で作るときは、「デプロイ出力 (詳細)」の `ExecutionRoleBoundaryArn` を `--permissions-boundary` に付けて作ります。付けないとロールの作成は拒否されます。\n\nそのうえで「Endpoint 登録」のその枠を新しい URL に貼り替えると、次のサイクルから新しい配点になります。1 枠ずつ確認しながら進められます。\n\n## 他チームとの関わり\n\nこの Battle には「サービスルーター」という共有の名簿があります。移行済みのサービスの公開 URL を登録すると全チームの名簿に載り、他チームからも呼び出せるようになります。参加は任意です。\n\n## ゴール\n\n3 つのサービスを段階的にマネージドへ移し、どの枠も落とさず、遅くもさせずに、点を伸ばし続けること。長い勝負なので、序盤に稼げた形のままで最後まで走れるとは限りません。",
-  "description": "Battle problem: 前任の SRE から引き継いだ EC2 モノリス (users / orders / catalog 3 サービスを 1 台に同居) を、 マネージドな hosting に少しずつ切り出していく。\n\n## 初期状態 (deploy 直後)\n\n```\n[Score Engine]──probe──>┌─── EC2 (t3.small) ────────────────┐\n                        │  nginx :80 (service router)        │\n                        │    /users   → users   :3001 (Hono) │\n                        │    /orders  → orders  :3002 (Hono) │\n                        │    /catalog → catalog :3003 (Hono) │\n                        │   docker compose で 3 サービス     │\n                        └────────────────────────────────────┘\n```\n\n- 3 サービスは Node.js 20 + Hono の最小 HTTP サーバー、 `GET /meta` (platform 自己申告) と `GET /score` を公開\n- Dockerfile は Lambda / App Runner / ECS Fargate のいずれにもそのまま載せ替え可能\n- Score engine は 3 slot の effective URL (= override ?? default) を 1 分ごと probe\n\n## やること\n\n1. **切り出す**: 1 サービスを選び、 Lambda + API Gateway / ECS Fargate / App Runner のいずれかに deploy\n2. **登録する**: 新しい URL を Participant Portal の override 欄に貼る (slot 単位)\n3. **次へ**: 残り 2 サービスも別 hosting に切り出す (3 サービス → 3 hosting でフルマーク想定)\n\nどのサービスから切り出すか・どの hosting に振るかは自由。 EC2 routing のまま放置すると徐々に状況が悪化していくので、 早めに動くほど良い。\n\n## レッドチーム (時間経過で悪化)\n\n放置のコストを実感させるため、 運営のレッドチームが 1 つの障害を仕込んでいる:\n\n- **EC2 ネットワーク遅延注入**: deploy から 60 分後 (operator が調整可) に、 EC2 (t3.small) の network へ `tc netem` で +200ms の遅延が注入される。 EC2 に残ったままのサービスは probe latency が悪化し、 加点が鈍る。\n- **対策**: 該当サービスを Lambda / App Runner / ECS Fargate へ切り出して EC2 から逃がせば影響を受けない。 早く移行するほど被害が小さい。\n- **安全網**: ADR-029 に従い、 注入は afterSeconds 後 (既定 10 分) に自動復旧する (= 永続障害にはならない)。\n\n## 学習目的\n\n- モノリス → マイクロサービスの段階的移行 (strangler fig パターン) を実体験する\n- Lambda (serverless) / App Runner (managed container) / ECS Fargate (orchestrated container) のトレードオフを実機で比較する\n- 移行優先順位を score 観点で判断する\n\n## ノート\n\n- 各チームの AWS リソースは ${NamePrefix} prefix で完全分離される (= 他チームの Lambda / ECS を覗けない)\n- 切り出した hosting の deploy には別途 IAM 権限が必要 (= follow-up PR で role 拡張予定)",
-  "tags": ["microservices", "migration", "lambda", "ecs", "apprunner", "ec2", "docker"],
+  "shortDescription": "小さなお店のサイトを引き継ぎました。3 つのサービスが、古いサーバー 1 台 (AWS の EC2) に同居しています。\n\n1 つずつ、Lambda か ECS へ引っ越してください。古いサーバーでは 1 つにつき 1 分あたり +100 点、引っ越すと +1,000 点以上になります。\n\n古いサーバーのサポート期間は、開始から 60 分で終わります。",
+  "instructions": "## あなたの仕事\n\n小さなお店のサイトを引き継ぎました。3 つのサービスが、古いサーバー 1 台 (AWS の EC2) に同居しています。\n\n- **users**: お客さんの情報を返します。\n- **orders**: 注文を返します。\n- **catalog**: 商品を返します。\n\n古いサーバーのサポート期間は、開始から 60 分で終わります。3 つを 1 つずつ、新しい置き場へ引っ越してください。\n\n| 置き場 | 特徴 |\n| --- | --- |\n| Lambda | 問い合わせが来たときだけ動きます。用意が早く済みます |\n| ECS | いつも動いています。用意に数分かかりますが、得点が高くなります |\n\n3 つとも「イメージ」になっています。プログラムと、動かすのに必要なものを 1 つにまとめたものです。同じイメージが、どの置き場でも動きます。\n\n## 1. 採点を始める\n\n「アクセス先 URL」の `BaseUrlHint` を開きます。「サーバーの準備ができました」と出たら、ページの上の「採点を始める」を押します。まだ開けないときは、1 分待って開き直します。\n\n採点係は 1 分ごとに、3 つのサービスそれぞれへ問い合わせます。\n\n| その 1 分の状態 | 1 つのサービスの得点 |\n| --- | --- |\n| 古いサーバーが応答した | +100 点 (60 分後からは +10 点) |\n| Lambda が応答した | +1,000 点 |\n| ECS が応答した | +1,200 点 |\n| 応答に 1.5 秒より長くかかった | さらに -300 点 |\n| 応答しなかった | -100 点 |\n\n3 つとも引っ越すと、1 回だけ +5,000 点が入ります。\n\n## 2. コマンドを打つ場所を開く\n\n1. 「アクセス先 URL」の `CloudShellConsoleUrl` を開きます。ブラウザーの中でコマンドを打てる、CloudShell という AWS の画面が出ます。\n2. 「デプロイ出力 (詳細)」の `SetupCommand` をコピーし、CloudShell に貼り付けて Enter を押します。何も出なければ成功です。\n\nこの 1 行で、`$SHOP` や `$IMAGES` という名前に、あなたのチームの値が入ります。CloudShell を開き直したら、もう一度貼り付けてください。\n\n## 3. users を Lambda へ移す\n\n上から順に、CloudShell に貼り付けます。最初に、イメージから Lambda の関数を作ります。\n\n```\naws lambda create-function --function-name $SHOP-users \\\n  --package-type Image --code ImageUri=$IMAGES-users:v1 \\\n  --role $LAMBDA_ROLE --memory-size 512 --timeout 10\n```\n\n動き出すまで待ちます。\n\n```\naws lambda wait function-active-v2 --function-name $SHOP-users\n```\n\nインターネットから呼べる URL を作り、だれでも呼べるようにします。\n\n```\naws lambda create-function-url-config --function-name $SHOP-users --auth-type NONE\naws lambda add-permission --function-name $SHOP-users --statement-id url \\\n  --principal '*' --action lambda:InvokeFunctionUrl --function-url-auth-type NONE\naws lambda add-permission --function-name $SHOP-users --statement-id call \\\n  --principal '*' --action lambda:InvokeFunction --invoked-via-function-url\n```\n\nできた URL を表示します。\n\n```\naws lambda get-function-url-config --function-name $SHOP-users --query FunctionUrl --output text\n```\n\nURL の後ろに `score` を付けて、ブラウザーで開きます。`{\"score\":42}` と出れば動いています。\n\n「Endpoint 登録」の users の欄に、表示された URL を貼り付けて登録します。`score` は付けません。次の採点から、users の得点が +1,000 点になります。\n\n## 4. orders と catalog を移す\n\n行き先は自由です。Lambda へ移すなら、3 のコマンドの `users` を書き換えます。\n\nECS へ移すなら、次のコマンドを使います。例は orders です。ポート 8080 で動くプログラムを、いつも 1 つ動かす設定です。\n\n```\naws ecs create-express-gateway-service --service-name $SHOP-orders \\\n  --primary-container image=$IMAGES-orders:v1,containerPort=8080 \\\n  --health-check-path /healthz \\\n  --execution-role-arn $ECS_TASK_ROLE --infrastructure-role-arn $ECS_ROLE \\\n  --network-configuration subnets=$SUBNETS \\\n  --scaling-target minTaskCount=1,maxTaskCount=1\n```\n\n数分待ってから、URL を表示します。\n\n```\naws ecs describe-express-gateway-service --service-arn $ECS_SERVICES-orders \\\n  --query 'service.activeConfigurations[].ingressPaths[].endpoint' --output text\n```\n\n`https://` で始まっていなければ、前に付けます。URL の後ろに `/score` を付けて開き、点数が出てから登録します。先に登録すると、つながらないあいだ減点されます。\n\n## 5. これから起きること\n\n| 開始から | 起きること |\n| --- | --- |\n| 60 分 | 古いサーバーのサポート期間が終わります。残っているサービスは、1 分あたり +10 点になります |\n| 90 分 | 古いスマートフォンアプリのお客さんが戻ってきます。採点係も、そのアプリと同じ `/score?legacy=true` に問い合わせます |\n\n古いサーバーは、急に遅くなることがあります。早く引っ越すほど安全です。\n\n90 分後のことは、いまから試せます。かかった秒数が最後の行に出ます。`<URL>` には、登録した URL を入れます。最後に `/` が付いていたら取ります。\n\n```\ncurl -w '\\n%{time_total}\\n' \"<URL>/score?legacy=true\"\n```\n\n1.5 秒より長ければ、プログラムを直します。\n\n1. 「デプロイ出力 (詳細)」の `SsmStartSessionCommand` を CloudShell に貼り付けます。行の先頭が `sh-5.2$` のように変わったら、古いサーバーの中です。\n2. `nano /opt/shop/users/src/app.ts` で users のプログラムを開き、遅い理由を探して直します。Ctrl+O と Enter で保存し、Ctrl+X で閉じます。\n3. `sudo /opt/shop/publish.sh users` で新しいイメージを作ります。最後に、`v2` で終わる名前が出ます。\n4. `exit` で CloudShell に戻り、置き場のイメージを新しいものに替えます。\n\nLambda のとき:\n\n```\naws lambda update-function-code --function-name $SHOP-users --image-uri $IMAGES-users:v2\n```\n\nECS のとき (例は orders):\n\n```\naws ecs update-express-gateway-service --service-arn $ECS_SERVICES-orders \\\n  --primary-container image=$IMAGES-orders:v2,containerPort=8080\n```\n\n同じ理由で遅いサービスが、ほかにもないか確かめてください。\n",
+  "description": "EC2 1 台に同居する 3 つのサービスを、AWS Lambda と Amazon ECS (Express Mode) へ移す Battle です。\n\nテンプレートは、VPC、EC2 t3.small 1 台、ECR のリポジトリ 3 つ、ロールを作ります。サーバーは起動時に 3 つのサービスのイメージを作り、動かしながら ECR にも保存します。参加者は、そのイメージで Lambda の関数か ECS のサービスを作り、新しい URL を登録します。\n\n採点係は 1 分ごとに、3 つの URL の `/meta` と `/score` へ問い合わせます。チームが「採点を始める」を押すまでは何も採点しません。\n\n競技の開始から数えて、40 分後に古いサーバーの通信が 10 分間遅くなります (参加者には知らせません)。60 分後に古いサーバーの得点が 100 から 10 に下がります。90 分後からは `/score?legacy=true` に問い合わせます。直していないサービスは 2 秒待つので、減点されます。競技の長さは 120 分をすすめます。\n\n参加者が作る関数とサービスの名前は 3 つに決まっています。環境を撤去すると、それらも一緒に消えます。Lambda と ECS と EC2 は、動いている時間だけ料金がかかります。",
+  "tags": [
+    "microservices",
+    "migration",
+    "lambda",
+    "ecs",
+    "ec2",
+    "docker"
+  ],
   "exposedPorts": [
     {
       "port": 80,
-      "name": "nginx reverse proxy (users / orders / catalog)"
+      "name": "nginx (users / orders / catalog)"
     }
   ],
   "learningGoals": [
-    "モノリスから 3 ホスティング (Lambda / ECS Fargate / App Runner) へのマイクロサービス分割を体験する",
-    "サーバレス / マネージドコンテナ / オーケストレーションのトレードオフを実機で比較する",
-    "Score 観点でどのサービスから切り出すかの優先順位を判断する"
+    "同じコンテナーイメージを、EC2、Lambda、ECS で動かす",
+    "サービスを止めずに、1 つずつ新しい置き場へ移す",
+    "応答の遅さを測り、理由をプログラムから見つけて直し、新しいイメージに入れ替える"
   ],
   "cfnTemplate": "template.yaml",
   "simulationOverlay": {
@@ -31,30 +38,26 @@
   "i18n": {
     "en": {
       "name": "Microservice Migration Battle",
-      "shortDescription": "Month one at TenkaCloud Inc. What the previous engineer left you is three services — users, orders, catalog — crammed onto a single server (an AWS EC2 instance), with nginx at the front deciding which one gets a request by looking at the URL's path.\n\nThe CTO: \"Time to split these onto managed hosting\" — managed meaning a place where AWS runs the server for you. \"Lambda, ECS, App Runner, whatever you want, and each service can land somewhere different.\"\n\nYour job is to peel the three off one at a time, and re-register each new URL in the portal. The scorer hits the registered URLs every minute, and where a service currently runs decides its points for that minute. Staying on EC2 still scores; moving to managed hosting scores far more.\n\n▶ Deploying alone scores nothing. This Battle starts the moment you have registered a URL in each of the three slots.",
-      "instructions": "> **This problem requires a real AWS account.** It does not run under local play (`make local`).\n> Your team's AWS account has to be registered with TenkaCloud to play it.\n\n## Getting started\n\nYou are one month into TenkaCloud Inc. What the previous engineer left you is three services crammed onto a single server (an AWS EC2 instance):\n\n- **users** — returns user information\n- **orders** — returns order information\n- **catalog** — returns product information\n\nAll three run inside that one box, and nginx at the front (a program that looks at the path of an incoming URL and hands it to the right one — this dispatcher role is called a reverse proxy) sends `/users` to users, `/orders` to orders, and `/catalog` to catalog.\n\nThe CTO's request: \"Time to split these onto managed hosting.\"\n\n**Managed** hosting means a place where AWS takes over running the server itself. Three of them are available here:\n\n- **Lambda** — you hand over just the code, and it runs only when called\n- **ECS Fargate** — you hand over a container (your program and everything it needs, packed into one box) and it runs it\n- **App Runner** — you hand over a container and it also gives you the URL\n\nWhich service lands where is up to you: all three in the same place, or each somewhere different.\n\n## Terms used here for the first time\n\n- **slot** — a \"seat\" the scorer watches. This problem has three: users, orders, catalog. You register one URL per seat.\n- **override (registering)** — telling a seat \"use this URL\". Every time you move a service, you re-point its seat at the new URL.\n- **probe** — an automatic check where the scorer hits the URL on a schedule.\n- **cycle** — one round of probing. Here that is once a minute.\n- Each service answers on `/meta` (who am I and where am I running) and `/score` (a value for scoring). Those two are what the probe reads.\n\n## How points are earned\n\nEvery minute the scorer probes each registered URL, and the hosting kind that `/meta` reports decides that cycle's points.\n\n| Where that seat currently lives | Per cycle, per seat |\n| --- | --- |\n| EC2 (the starting state) | +100 |\n| Lambda / ECS / App Runner | +1000 |\n\n- A seat whose probe fails scores **-100** for that cycle.\n- A seat that takes 1.5 s or more to answer scores **-10** for that cycle.\n- Once all three seats are on managed hosting, a **one-time +5000** bonus lands. It does not pay while even one seat is still on EC2.\n\n## First move — nothing scores until you register\n\nFinishing the deploy leaves all three services co-located on EC2 and scoring zero. **The probes only start once you register a URL in each of the three seats.**\n\n1. In the problem page, open \"Deployment outputs (details)\" and note the value of `Ec2HostHint` (this server's hostname).\n2. On the same page, under \"Endpoint registration\", type these into \"Register new URL\" for each seat and press \"Register\":\n   - `Users service` → `http://<value of Ec2HostHint>/users`\n   - `Orders service` → `http://<value of Ec2HostHint>/orders`\n   - `Catalog service` → `http://<value of Ec2HostHint>/catalog`\n\n   **Do not register a bare `http://<host>` without the path.** nginx only routes `/users`, `/orders` and `/catalog`, so a path-less URL makes the `/meta` probe come back \"no such page\" (404), and the seat loses points instead of earning them.\n3. When \"Current score\" starts climbing every minute, the EC2-tier points are flowing. That is this Battle's starting line.\n\n## From there\n\nMove the services onto managed hosting one at a time. Each move needs two things:\n\n1. Run that service in the new place. Each service's container definition (`services/<name>/Dockerfile`) loads onto all three hosting kinds as-is.\n2. Set the environment variable `PLATFORM` in the new place, to `lambda`, `ecs` or `apprunner`. `/meta` reports back whatever is written there, so forgetting it leaves a migrated service still counted as EC2.\n\nWhen you create an **execution role** yourself (the set of permissions you hand to the new place so it can call AWS for you), pass the `ExecutionRoleBoundaryArn` value from \"Deployment outputs (details)\" as `--permissions-boundary`. Creating the role is denied without it.\n\nThen re-point that seat under \"Endpoint registration\" at the new URL, and the next cycle scores at the new rate. You can do this one seat at a time and confirm each.\n\n## Working with other teams\n\nThis Battle has a shared directory called the Service Router. Register a migrated service's public URL and it is shared with every team's directory, so other teams can call it. Joining in is optional.\n\n## Goal\n\nMigrate the three services to managed hosting step by step, without dropping a seat and without letting one get slow, and keep the score growing. It is a long round, and the shape that earns well early is not guaranteed to carry you to the end.",
-      "description": "Battle problem: take the previous SRE's inherited EC2 monolith (3 services -- users / orders / catalog -- colocated on one box) and gradually split it into managed runtimes.\n\n## Initial state (post-deploy)\n\n```\n[Score Engine]──probe──>┌─── EC2 (t3.small) ───────────────────┐\n                        │  nginx :80 (service router)           │\n                        │    /users   → users   :3001 (Hono)    │\n                        │    /orders  → orders  :3002 (Hono)    │\n                        │    /catalog → catalog :3003 (Hono)    │\n                        │   docker compose runs all three       │\n                        └───────────────────────────────────────┘\n```\n\n- Each service is a minimal Node.js 20 + Hono HTTP server exposing `GET /meta` (platform self-report) and `GET /score`.\n- The Dockerfile loads cleanly on Lambda / App Runner / ECS Fargate.\n- The score engine probes each slot's effective URL (`override ?? default`) every minute.\n\n## What you do\n\n1. **Peel a service off**: pick one (users / orders / catalog), deploy it onto Lambda + API Gateway, ECS Fargate, or App Runner.\n2. **Register the new URL** as the slot override in the Participant Portal.\n3. **Move on**: peel the other two services onto different hosting tiers (3 services × 3 hosting tiers is the suggested full-marks shape).\n\nWhich service goes first, and onto which hosting -- up to you. Sitting on EC2 routing gets progressively worse, so moving early helps.\n\n## Red team (degrades over time)\n\nTo make the cost of standing still tangible, the operator's red team plants one fault:\n\n- **EC2 network latency injection**: 60 minutes after deploy (operator-adjustable), +200 ms of network latency is injected on the EC2 (t3.small) via `tc netem`. Any service still on the EC2 sees its probe latency degrade and earns more slowly.\n- **Mitigation**: move the service off the EC2 to Lambda / App Runner / ECS Fargate and it is unaffected. The earlier you migrate, the smaller the hit.\n- **Safety net**: per ADR-029, the injection auto-reverts after `afterSeconds` (10 min default), so it never becomes a permanent fault.\n\n## Learning goals\n\n- Experience progressive monolith → microservices migration (strangler fig pattern).\n- Compare Lambda (serverless) / App Runner (managed container) / ECS Fargate (orchestrated container) trade-offs on real infrastructure.\n- Judge migration priority from a scoring standpoint.\n\n## Notes\n\n- Each team's AWS resources are fully isolated by the `${NamePrefix}` prefix (no cross-tenant access).\n- Deploying the migrated services requires extra IAM permissions on the participant role (= scoped Lambda / ECS / App Runner deploy actions, planned follow-up PR).",
+      "shortDescription": "You take over the site of a small shop. Three services share one old server (EC2 on AWS).\n\nMove them, one at a time, to Lambda or ECS. On the old server a service earns +100 a minute. After it has moved it earns +1,000 or more.\n\nSupport for the old server ends 60 minutes after the start.",
+      "description": "A Battle about moving three services from one EC2 server to AWS Lambda and Amazon ECS (Express Mode).\n\nThe template creates a VPC, one EC2 t3.small, three ECR repositories and the roles. When the server starts, it builds the images of the three services, runs them, and stores them in ECR. The participants create a Lambda function or an ECS service from each image, and register the new URL.\n\nEvery minute the scorer asks for `/meta` and `/score` at the three URLs. Nothing scores before a team presses \"Start scoring\".\n\nThe times count from the start of the event. After 40 minutes the network of the old server is slow for 10 minutes (the participants are not told). After 60 minutes the points of the old server fall from 100 to 10. After 90 minutes the scorer asks for `/score?legacy=true`. A service that was not repaired waits 2 seconds there and loses points. We recommend an event of 120 minutes.\n\nWhat the participants create has one of three fixed names, and goes away together with the environment. Lambda, ECS and EC2 cost money while they run.",
+      "instructions": "## Your job\n\nYou take over the site of a small shop. Three services share one old server (EC2 on AWS).\n\n- **users** returns the customers.\n- **orders** returns the orders.\n- **catalog** returns the products.\n\nSupport for the old server ends 60 minutes after the start. Move the three services, one at a time, to a new place.\n\n| Place | What it is like |\n| --- | --- |\n| Lambda | Runs only when somebody asks. Quick to set up |\n| ECS | Runs all the time. Takes a few minutes to set up, and earns more points |\n\nEach service is already an \"image\": the program and everything it needs, packed into one piece. The same image runs in every place.\n\n## 1. Start scoring\n\nOpen `BaseUrlHint` under \"Access URLs\". When it says \"Your server is ready\", press \"Start scoring\" at the top of this page. If it does not open yet, wait a minute and try again.\n\nEvery minute the scorer asks each of the three services.\n\n| That minute | Points for one service |\n| --- | --- |\n| The old server answered | +100 (+10 after 60 minutes) |\n| Lambda answered | +1,000 |\n| ECS answered | +1,200 |\n| The answer took longer than 1.5 seconds | another -300 |\n| No answer | -100 |\n\nWhen all three have moved, you get +5,000 once.\n\n## 2. Open the place for commands\n\n1. Open `CloudShellConsoleUrl` under \"Access URLs\". This is CloudShell, a page of AWS where you type commands in your browser.\n2. Copy `SetupCommand` from \"Deployment outputs (details)\", paste it into CloudShell and press Enter. If nothing appears, it worked.\n\nThis line gives names such as `$SHOP` and `$IMAGES` the values of your team. Paste it again whenever you open CloudShell anew.\n\n## 3. Move users to Lambda\n\nPaste these into CloudShell from top to bottom. First, make a Lambda function from the image.\n\n```\naws lambda create-function --function-name $SHOP-users \\\n  --package-type Image --code ImageUri=$IMAGES-users:v1 \\\n  --role $LAMBDA_ROLE --memory-size 512 --timeout 10\n```\n\nWait until it runs.\n\n```\naws lambda wait function-active-v2 --function-name $SHOP-users\n```\n\nGive it a URL on the internet, and let everybody call it.\n\n```\naws lambda create-function-url-config --function-name $SHOP-users --auth-type NONE\naws lambda add-permission --function-name $SHOP-users --statement-id url \\\n  --principal '*' --action lambda:InvokeFunctionUrl --function-url-auth-type NONE\naws lambda add-permission --function-name $SHOP-users --statement-id call \\\n  --principal '*' --action lambda:InvokeFunction --invoked-via-function-url\n```\n\nShow the URL.\n\n```\naws lambda get-function-url-config --function-name $SHOP-users --query FunctionUrl --output text\n```\n\nAdd `score` to the end of the URL and open it in your browser. `{\"score\":42}` means that it works.\n\nPaste the URL into the field of users under \"Endpoint registration\" and register it. Leave out `score`. From the next check on, users earns +1,000.\n\n## 4. Move orders and catalog\n\nThe place is up to you. For Lambda, change `users` in the commands of step 3.\n\nFor ECS, use this command. The example is orders. It keeps one copy of a program that listens on port 8080 running.\n\n```\naws ecs create-express-gateway-service --service-name $SHOP-orders \\\n  --primary-container image=$IMAGES-orders:v1,containerPort=8080 \\\n  --health-check-path /healthz \\\n  --execution-role-arn $ECS_TASK_ROLE --infrastructure-role-arn $ECS_ROLE \\\n  --network-configuration subnets=$SUBNETS \\\n  --scaling-target minTaskCount=1,maxTaskCount=1\n```\n\nWait a few minutes, then show the URL.\n\n```\naws ecs describe-express-gateway-service --service-arn $ECS_SERVICES-orders \\\n  --query 'service.activeConfigurations[].ingressPaths[].endpoint' --output text\n```\n\nPut `https://` in front if it is missing. Add `/score` to the end of the URL and open it. Register the URL after you see a score. If you register it earlier, you lose points while it does not answer.\n\n## 5. What is going to happen\n\n| After the start | What happens |\n| --- | --- |\n| 60 minutes | Support for the old server ends. A service that is still there earns +10 a minute |\n| 90 minutes | Customers with an old phone app come back. The scorer also asks what that app asks: `/score?legacy=true` |\n\nThe old server can suddenly become slow. The sooner you move, the safer you are.\n\nYou can try the 90-minute question now. The last line shows how many seconds it took. Replace `<URL>` with the URL that you registered. Leave out the `/` at its end.\n\n```\ncurl -w '\\n%{time_total}\\n' \"<URL>/score?legacy=true\"\n```\n\nIf it takes longer than 1.5 seconds, repair the program.\n\n1. Paste `SsmStartSessionCommand` from \"Deployment outputs (details)\" into CloudShell. When the line starts with something like `sh-5.2$`, you are inside the old server.\n2. Open the program of users with `nano /opt/shop/users/src/app.ts`. Find out why it is slow and change it. Save with Ctrl+O and Enter, close with Ctrl+X.\n3. Make a new image with `sudo /opt/shop/publish.sh users`. At the end it prints a name that ends in `v2`.\n4. Go back to CloudShell with `exit`, and give the place the new image.\n\nOn Lambda:\n\n```\naws lambda update-function-code --function-name $SHOP-users --image-uri $IMAGES-users:v2\n```\n\nOn ECS (the example is orders):\n\n```\naws ecs update-express-gateway-service --service-arn $ECS_SERVICES-orders \\\n  --primary-container image=$IMAGES-orders:v2,containerPort=8080\n```\n\nCheck whether another service is slow for the same reason.\n",
       "learningGoals": [
-        "Experience splitting a monolith into 3 hosting tiers (Lambda / ECS Fargate / App Runner)",
-        "Compare serverless / managed containers / orchestration tradeoffs on real infrastructure",
-        "Judge migration priority from a scoring standpoint"
+        "Run the same container image on EC2, Lambda and ECS",
+        "Move services to a new place one at a time, without stopping them",
+        "Measure a slow answer, find the reason in the program, and roll out a repaired image"
       ],
       "hints": [
         {
           "id": "hint-1",
-          "content": "The 3 services are colocated via docker compose on the EC2. Deploying alone scores 0 -- paste the EC2 host with its per-service path into each slot of the Participant Portal's Endpoint Override (`http://<Ec2HostHint>/users`, `/orders`, `/catalog`) to start EC2 scoring (= 100 pt/cycle/slot). nginx only routes /users /orders /catalog, so a bare `http://<host>` override 404s the /meta probe."
+          "content": "A good order: press \"Start scoring\" first, so that all three earn +100. Then move users to Lambda. Then create a service on ECS, and while you wait for it, work on the last one and on \"5. What is going to happen\".\n\nWhen something fails:\n\n- `AccessDenied`: check that the function or service is called `$SHOP-users`, `$SHOP-orders` or `$SHOP-catalog`. Other names are not allowed.\n- `$SHOP` is empty: the names are gone after you open CloudShell anew. Paste `SetupCommand` again.\n- The URL of Lambda says `Forbidden`: one of the two `add-permission` commands is missing.\n- ECS says `service linked role`: wait a minute and type the same command again.\n- A new URL does not work: \"Use this address again\" under \"Endpoint registration\" takes you back to the old server."
         },
         {
           "id": "hint-2",
-          "content": "Peel one service off onto Lambda + API GW / ECS Fargate / App Runner and switch the slot override, and the score jumps to 1000 pt/cycle/slot. You can reload `services/<name>/Dockerfile` onto all three hosting tiers as-is."
+          "content": "`/score?legacy=true` is slow because the program waits on purpose. `WAIT_FOR_OLD_APP_MS` in `/opt/shop/users/src/app.ts` is how long it waits. `2_000` is 2,000 milliseconds, which is 2 seconds. The comment above it says why it waits, and that this is no longer needed. orders and catalog have the same line."
         },
         {
           "id": "hint-3",
-          "content": "Get all 3 slots off EC2 onto managed tiers (lambda / ecs / apprunner -- any mix; one each is the suggested shape) and the \"all-slots-on-platforms\" bonus of +5000 pt lands once. If even one slot is left on ec2, the bonus does not apply."
-        },
-        {
-          "id": "hint-4",
-          "content": "Digging only into the EC2 behavior may leave your score stalling in the later stages. Skim each service's `/score` handler and you will find tuning points that pay off toward the endgame."
+          "content": "Repair all three at once, inside the old server.\n\n```\nsed -i 's/2_000/0/' /opt/shop/*/src/app.ts\nfor name in users orders catalog; do sudo /opt/shop/publish.sh $name; done\nexit\n```\n\nBack in CloudShell, change each image to `v2`. The commands are at the end of \"5. What is going to happen\". Replace `users` and `orders` in them with the services that you moved."
         }
       ]
     }
@@ -68,8 +71,8 @@
         "appendPath": "/users"
       },
       "overridable": true,
-      "label": "Users service",
-      "description": "初期は EC2 同居 (nginx :80 → users :3001)。 切り出したら新 URL をここに登録すると score engine が新 URL を probe する。"
+      "label": "users",
+      "description": "お客さんの情報を返すサービス。引っ越したら、新しい URL に書き換えます。"
     },
     {
       "slot": "orders",
@@ -79,8 +82,8 @@
         "appendPath": "/orders"
       },
       "overridable": true,
-      "label": "Orders service",
-      "description": "初期は EC2 同居 (nginx :80 → orders :3002)。 切り出したら新 URL をここに登録。"
+      "label": "orders",
+      "description": "注文を返すサービス。引っ越したら、新しい URL に書き換えます。"
     },
     {
       "slot": "catalog",
@@ -90,8 +93,8 @@
         "appendPath": "/catalog"
       },
       "overridable": true,
-      "label": "Catalog service",
-      "description": "初期は EC2 同居 (nginx :80 → catalog :3003)。 切り出したら新 URL をここに登録。"
+      "label": "catalog",
+      "description": "商品を返すサービス。引っ越したら、新しい URL に書き換えます。"
     }
   ],
   "scoring": {
@@ -110,23 +113,23 @@
         "points": 1000
       },
       "ecs": {
-        "points": 1000
-      },
-      "apprunner": {
-        "points": 1000
+        "points": 1200
       }
     },
     "failurePenalty": -100,
     "responsePenalties": [
       {
         "if": "responseTimeMs > 1500",
-        "points": -10
+        "points": -300
       }
     ],
     "bonuses": [
       {
         "kind": "all-slots-on-platforms",
-        "platforms": ["lambda", "ecs", "apprunner"],
+        "platforms": [
+          "lambda",
+          "ecs"
+        ],
         "points": 5000,
         "once": true
       }
@@ -134,58 +137,65 @@
     "hints": [
       {
         "id": "hint-1",
-        "content": "3 サービスは EC2 上の docker compose で同居しています。 deploy だけでは加点 0 — Participant Portal の Endpoint Override に EC2 host を slot ごとにパス付きで貼る (`http://<Ec2HostHint>/users`、 `/orders`、 `/catalog`) と EC2 加点 (= 100 pt/cycle/slot) が始まります。 nginx は /users /orders /catalog しかルートしないので、 素の `http://<host>` を貼ると /meta probe が 404 になります。",
+        "content": "おすすめの順番です。まず「採点を始める」を押して、3 つとも +100 点にします。次に users を Lambda へ移します。それから ECS のサービスを作り、用意を待つあいだに、残りの 1 つと「5. これから起きること」に取りかかります。\n\nうまくいかないとき:\n\n- `AccessDenied` と出る: 関数やサービスの名前が `$SHOP-users`、`$SHOP-orders`、`$SHOP-catalog` のどれかになっているか確かめます。ほかの名前では作れません。\n- `$SHOP` が空になっている: CloudShell を開き直すと名前が消えます。`SetupCommand` をもう一度貼り付けます。\n- Lambda の URL を開くと `Forbidden` と出る: 2 つの `add-permission` のどちらかが抜けています。\n- ECS で `service linked role` と出る: 1 分待って、同じコマンドをもう一度打ちます。\n- 新しい URL がうまく動かない: 「Endpoint 登録」の「この URL に戻す」で、古いサーバーに戻せます。",
         "penalty": 0
       },
       {
         "id": "hint-2",
-        "content": "1 サービスを Lambda + API GW / ECS Fargate / App Runner のいずれかに切り出して slot override を切替えると加点が 1000 pt/cycle/slot にジャンプします。 `services/<name>/Dockerfile` をそのまま 3 種 hosting に load し直せます。",
-        "penalty": 50
-      },
-      {
-        "id": "hint-3",
-        "content": "3 slot を全て EC2 から managed tier (lambda / ecs / apprunner -- 組み合わせは自由。 1 種ずつが推奨形) に乗せると \"all-slots-on-platforms\" bonus +5000 pt が 1 回入ります。 ec2 が 1 つでも残っていると bonus は付きません。",
+        "content": "`/score?legacy=true` が遅いのは、プログラムがわざと待っているからです。`/opt/shop/users/src/app.ts` の `WAIT_FOR_OLD_APP_MS` が、待つ長さです。`2_000` は 2,000 ミリ秒、つまり 2 秒です。すぐ上のコメントに、待つ理由と、いまは待たなくてよいことが書いてあります。orders と catalog にも同じ行があります。",
         "penalty": 100
       },
       {
-        "id": "hint-4",
-        "content": "EC2 上の挙動だけ深掘りすると後半でスコアが伸び悩む可能性があります。 各 service の `/score` ハンドラに目を通すと、 終盤に効くチューニングポイントが見つかります。",
+        "id": "hint-3",
+        "content": "古いサーバーの中で、3 つともまとめて直します。\n\n```\nsed -i 's/2_000/0/' /opt/shop/*/src/app.ts\nfor name in users orders catalog; do sudo /opt/shop/publish.sh $name; done\nexit\n```\n\nCloudShell に戻ったら、それぞれのイメージを `v2` に替えます。コマンドは「5. これから起きること」の最後にあります。`users` と `orders` の部分は、移したサービスの名前に書き換えます。",
         "penalty": 200
       }
     ]
   },
   "phases": [
     {
-      "name": "degraded",
+      "name": "support-ended",
       "afterMinutes": 60,
       "effect": {
-        "switchPlatformToDegraded": ["ec2"]
+        "switchPlatformToDegraded": [
+          "ec2"
+        ]
       },
-      "description": "EC2 hosting で稼働を続けているとスコア加算が degraded 値に切り替わる予告フェーズ。",
-      "publicHint": false
+      "description": "古いサーバーのサポート期間が終わる。古いサーバーに残っているサービスの得点が、100 から 10 に下がる。",
+      "publicHint": true
     },
     {
-      "name": "legacy",
+      "name": "old-app-returns",
       "afterMinutes": 90,
       "effect": {
         "scorePathOverride": "/score?legacy=true",
-        "switchPlatformToDegraded": ["ec2"]
+        "switchPlatformToDegraded": [
+          "ec2"
+        ]
       },
-      "description": "スコア engine が `/score?legacy=true` に切替わる予告フェーズ。",
-      "publicHint": false
+      "description": "古いスマートフォンアプリのお客さんが戻ってくる。採点係も `/score?legacy=true` に問い合わせる。",
+      "publicHint": true
     }
   ],
   "disruptions": [
     {
       "id": "ec2-latency-injection",
-      "name": "EC2 ネットワーク遅延注入",
+      "name": "古いサーバーの通信が遅くなる",
       "eventDetailType": "DegradedDisruptionFired",
-      "defaultAfterMinutes": 60,
-      "operatorEditable": ["afterMinutes"],
+      "defaultAfterMinutes": 40,
+      "triggers": [
+        {
+          "kind": "after-deploy",
+          "afterMinutes": 40
+        }
+      ],
+      "operatorEditable": [
+        "afterMinutes"
+      ],
       "parameters": {
-        "delayMs": 200
+        "delayMs": 1600
       },
-      "description": "deploy 後 60 分 (default) で EC2 のネットワーク遅延が増加する予告。",
+      "description": "古いサーバーの 80 番ポートの応答を 1.6 秒ずつ遅らせる。古いサーバーに残っているサービスは、1.5 秒を超えて減点される。10 分後に元へ戻る。サーバーへのログインは遅くならない。",
       "publicHint": false,
       "action": {
         "kind": "ssm-run-command",
@@ -193,30 +203,25 @@
         "documentName": "AWS-RunShellScript",
         "paramTemplate": {
           "commands": [
-            "command -v tc >/dev/null 2>&1 || dnf install -y iproute-tc",
-            "DEV=$(ip route show default | awk '{print $5; exit}'); tc qdisc add dev \"$DEV\" root netem delay {{delayMs}}ms || true"
+            "set -e",
+            "dev=$(ip route show default | awk '{print $5; exit}')",
+            "tc qdisc del dev \"$dev\" root 2>/dev/null || true",
+            "tc qdisc add dev \"$dev\" root handle 1: prio bands 4",
+            "tc qdisc add dev \"$dev\" parent 1:4 handle 40: netem delay {{delayMs}}ms",
+            "tc filter add dev \"$dev\" parent 1: protocol ip u32 match ip sport 80 0xffff flowid 1:4"
           ]
         },
         "revert": {
           "afterSeconds": 600,
           "documentName": "AWS-RunShellScript",
           "paramTemplate": {
-            "commands": ["DEV=$(ip route show default | awk '{print $5; exit}'); tc qdisc del dev \"$DEV\" root || true"]
+            "commands": [
+              "dev=$(ip route show default | awk '{print $5; exit}')",
+              "tc qdisc del dev \"$dev\" root 2>/dev/null || true"
+            ]
           }
         }
       }
     }
-  ],
-  "dashboard": {
-    "slots": {
-      "RegistrationPanel": "portal/RegistrationPanel.tsx",
-      "StatusPanel": "portal/StatusPanel.tsx"
-    }
-  },
-  "interTeamCoordination": {
-    "plugin": "coordination/router.ts",
-    "name": "サービスルーター",
-    "description": "切り出した service の公開 URL を register すると、 全チームの route directory に共有される。 他チームが移行済みの service を呼び出せるようになる簡易 service mesh (= 参加者間 interaction)。",
-    "publicHint": true
-  }
+  ]
 }

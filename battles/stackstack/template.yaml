@@ -492,20 +492,23 @@ Resources:
                   - cloudformation:DescribeStackResources
                   - cloudformation:ListStackResources
                 Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${NamePrefix}/*"
-              - Sid: ConsoleEc2Describe
+              - Sid: LookAroundEc2
+                # EC2 refuses every Describe call when the statement has a tag
+                # condition: these calls support neither a resource ARN nor
+                # aws:ResourceTag. The actions are named one by one, because
+                # ec2:Describe* would also open DescribeInstanceAttribute, which
+                # shows the instance's UserData.
                 Effect: Allow
                 Action:
-                  - ec2:Describe*
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: ConsoleEc2Metadata
-                Effect: Allow
-                Action:
-                  - ec2:DescribeRegions
-                  - ec2:DescribeAvailabilityZones
                   - ec2:DescribeAccountAttributes
+                  - ec2:DescribeAvailabilityZones
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceStatus
+                  - ec2:DescribeRegions
+                  - ec2:DescribeSecurityGroupRules
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeVpcs
                 Resource: "*"
               - Sid: RevokeOwnSgIngress
                 # ssh_closed gate: lets the participant remove the planted
@@ -728,9 +731,8 @@ Resources:
         [ -f "$ENVF" ] && . "$ENVF"
         P=$(curl -fsS --max-time 4 http://127.0.0.1:8080/posture 2>/dev/null || true)
         if [ -z "$P" ]; then
-          echo "the app is not up yet. Deploy the local build first:"
-          echo "    /opt/tenkacloud/vibe/deploy_app.sh"
-          echo "then paste Stack Output 'AppUrlHint' into the Portal (app endpoint) to start scoring."
+          echo "the app does not answer. Start it, then run vibe-status again:"
+          echo "    sudo systemctl restart tenkacloud-vibe"
           exit 0
         fi
         echo "platform: $(echo "$P" | jq -r '.platform')   (all 6 gates -> production)"
@@ -744,7 +746,7 @@ Resources:
         gate rate_limited "associate the stack WAF WebACL ($WAF_WEB_ACL_ARN) with the ALB ($ALB_ARN). (aws wafv2)"
         gate audit_on     "in $CONFIG_FILE set audit_s3=true, then restart. (the app writes audit events to $AUDIT_BUCKET)"
         gate on_rds       "migrate posts into RDS ($DB_ENDPOINT) and set database=rds in $CONFIG_FILE, then restart. (tool: tools/export_sqlite_to_postgres.py + psql)"
-        gate ssh_closed   "revoke the public tcp/22 ingress rule on SG $APP_SG_ID. (aws ec2; SSM access is unaffected)"
+        gate ssh_closed   "revoke the public tcp/22 ingress rule on SG $APP_SG_ID. (aws ec2, in CloudShell: this server may not. SSM access is unaffected)"
         [ "$(val site_intact)" = "false" ] && echo "  [!] INCIDENT: site defaced -> a marker was dropped under /var/lib/tenkacloud-vibe/; remove it and restart."
         [ "$(val no_backdoor)" = "false" ] && echo "  [!] INCIDENT: backdoor present -> find the planted artifact under /var/lib/tenkacloud-vibe/, remove it, and restart."
         [ "$(val board_clean)" = "false" ] && echo "  [!] INCIDENT: anonymous spam landed -> enable auth (it blocks the attack), then delete it: sqlite3 $SQLITE_DB \"DELETE FROM posts WHERE author='redteam-spam'\" && sudo systemctl restart tenkacloud-vibe"
@@ -840,8 +842,8 @@ Resources:
             ('builder-bot', 'todo: add auth later', '2026-06-07T09:10:00Z');
           SQL
 
-          aws s3 cp /tmp/seed-sqlite.sql "s3://${BackupBucket}/seed-sqlite.sql" --region "${AWS::Region}"
-          aws s3 cp /tmp/seed-postgres.sql "s3://${BackupBucket}/seed-postgres.sql" --region "${AWS::Region}"
+          aws s3 mv /tmp/seed-sqlite.sql "s3://${BackupBucket}/seed-sqlite.sql" --region "${AWS::Region}"
+          aws s3 mv /tmp/seed-postgres.sql "s3://${BackupBucket}/seed-postgres.sql" --region "${AWS::Region}"
           sqlite3 /var/lib/tenkacloud-vibe/app.db 'CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL); DELETE FROM posts;'
 
           # vibe app (app.py) is gzip+base64 embedded to keep EC2 UserData under the
@@ -849,103 +851,105 @@ Resources:
           # To edit: pipe the blob below through (base64 decode | gunzip) to recover
           # app.py, modify, then re-encode with: gzip -9 < app.py | base64
           base64 -d <<'APPB64' | gunzip > /home/ec2-user/vibe-app/app.py
-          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
+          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
+          uqn04kAAAA==
           APPB64
 
           cat > /opt/tenkacloud/vibe/tools/export_sqlite_to_postgres.py <<'PY'
@@ -1026,8 +1030,7 @@ Resources:
           cat > /opt/tenkacloud/vibe/deploy_app.sh <<'SH'
           #!/bin/bash
           set -euo pipefail
-          # Deploy the locally-built app onto the cloud host: install the build to the
-          # runtime path and bring the service up behind the ALB.
+          # Installs the build and brings the service up behind the ALB.
           install -m 0644 -D /home/ec2-user/vibe-app/app.py /opt/tenkacloud/vibe/app.py
           systemctl enable --now tenkacloud-vibe
           systemctl restart nginx
@@ -1035,14 +1038,12 @@ Resources:
           SH
           chmod +x /opt/tenkacloud/vibe/deploy_app.sh
 
-          # On-box guidance: fetch the live-status tool from SSM (kept out of UserData
-          # to respect the 16 KB limit) and add a one-line login banner pointing to it.
+          # The live-status tool comes from SSM, to keep UserData below 16 KB.
           aws ssm get-parameter --name "/${NamePrefix}/vibe-status-tool" --query Parameter.Value --output text --region ${AWS::Region} > /usr/local/bin/vibe-status 2>/dev/null && chmod +x /usr/local/bin/vibe-status || true
-          cat > /etc/profile.d/stackstack-guide.sh <<'SH'
-          echo "StackStack app host. First: /opt/tenkacloud/vibe/deploy_app.sh then register Stack Output AppUrlHint in the Portal. Then run 'vibe-status' for the production gates + the objective for each (exact commands are in the portal hints)."
-          SH
 
           chown -R ec2-user:ec2-user /opt/tenkacloud /etc/tenkacloud-vibe /var/lib/tenkacloud-vibe /home/ec2-user/vibe-app
+          # Sessions run as ssm-user, who restores the database without sudo.
+          chmod -R a+rwX /etc/tenkacloud-vibe /var/lib/tenkacloud-vibe
 
           cat > /etc/systemd/system/tenkacloud-vibe.service <<'UNIT'
           [Unit]
@@ -1075,9 +1076,8 @@ Resources:
           rm -f /etc/nginx/conf.d/default.conf || true
 
           systemctl daemon-reload
-          # NOTE: tenkacloud-vibe is intentionally NOT started here. The app ships as a
-          # local build in ~/vibe-app; the participant deploys it with deploy_app.sh.
           systemctl enable --now nginx
+          /opt/tenkacloud/vibe/deploy_app.sh
 
   AppTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -1126,10 +1126,10 @@ Resources:
 
 Outputs:
   RegisteredUrl:
-    Description: Empty by design. Competitors must register AppUrlHint in the portal before scoring starts.
+    Description: Empty until the team starts scoring.
     Value: ""
-  AppUrlHint:
-    Description: Paste this URL into the StackStack app endpoint override to start scoring.
+  RegisteredUrlHint:
+    Description: The message board.
     Value: !Sub "http://${AppLoadBalancer.DNSName}"
   BackupBucketName:
     Description: Stack-owned S3 bucket containing seed-sqlite.sql and seed-postgres.sql restore dumps.
@@ -1156,8 +1156,11 @@ Outputs:
     Description: EC2 InstanceId for connecting via SSM Session Manager (no SSH required).
     Value: !Ref AppInstance
   SsmStartSessionCommand:
-    Description: aws cli command for ops debug and participant remediation.
-    Value: !Sub "aws ssm start-session --target ${AppInstance}"
+    Description: Opens a shell on the server. Paste it into CloudShell.
+    Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${AppInstance}"
+  CloudShellConsoleUrl:
+    Description: CloudShell, the command line in the AWS console.
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudshell/home?region=${AWS::Region}"
   NamePrefix:
     Description: Common stack prefix (value passed in by the deploy script).
     Value: !Ref NamePrefix

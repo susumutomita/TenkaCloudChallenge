@@ -58,7 +58,7 @@ The HUNT form shows the reward, deduction and remaining attempts for that method
 
 ## What you can explore
 
-New matches mix topics after the first two Orders, so RSA and other later techniques need not wait until the end of the match.
+A new match starts with a shift cipher and with one Order where you choose between LEAK and PROVE. For about ten minutes after that, you meet Orders that need one short calculation or a few steps in a row, RSA among them. Elliptic curves, SNARK, STARK, iO and anamorphic encryption join afterwards.
 
 - **Encryption and decryption:** shift symbols with Caesar or Vigenère, follow moving wires with Rotor or the Enigma model, and multiply with remainders using RSA. Decryption recovers the original message.
 - **Computing with hidden values:** distribute a secret into shares, combine private inputs without revealing them (MPC), and add ciphertexts without decrypting them (homomorphic addition).

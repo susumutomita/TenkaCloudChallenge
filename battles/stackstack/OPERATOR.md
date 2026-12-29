@@ -2,7 +2,7 @@
 
 > Operator-facing. Reading this as a player spoils the disruption schedule.
 
-StackStack is now an orphan-safe "Vibe to Production" battle. All top-level resources are CloudFormation-owned; participants only register the app URL, modify app config/data on the EC2 host, associate an existing WAF WebACL to an existing ALB, and migrate data into the existing RDS PostgreSQL database.
+StackStack is now an orphan-safe "Vibe to Production" battle. All top-level resources are CloudFormation-owned; participants only start the scoring, modify app config/data on the EC2 host, associate an existing WAF WebACL to an existing ALB, and migrate data into the existing RDS PostgreSQL database.
 
 ## Before the event
 
@@ -24,7 +24,7 @@ replace a team-scoped Portal or deployed scoring check.
 Deploy a throwaway team stack, then collect outputs:
 
 ```bash
-APP_URL="http://<AppUrlHint DNS>"
+APP_URL="<RegisteredUrlHint>"
 INSTANCE_ID="<InstanceId>"
 
 curl -s "$APP_URL/healthz" | jq .
@@ -33,14 +33,7 @@ curl -s "$APP_URL/meta" | jq .
 curl -s "$APP_URL/score" | jq .
 ```
 
-Immediately after the **stack** deploys, the app is **not running yet** (it ships as a local build in `~/vibe-app`). `/healthz` returns 5xx until you deploy it:
-
-```bash
-aws ssm start-session --target "$INSTANCE_ID"
-sudo /opt/tenkacloud/vibe/deploy_app.sh
-```
-
-After deploy, expect:
+The app starts with the server. Expect:
 
 ```json
 {"ok": true}
@@ -79,7 +72,7 @@ INSTANCE_ID="$INSTANCE_ID" BASE_URL="$APP_URL" bash redteam/smoke-test-attacks.s
 In the platform admin console:
 
 1. Confirm the `app` endpoint default is empty from `RegisteredUrl`.
-2. Register `AppUrlHint` as the team override.
+2. Open the problem as the team and press **Start scoring**.
 3. Confirm the score engine probes `/meta` and `/score` once per minute.
 4. Confirm the dashboard `StatusPanel.tsx` renders the endpoint and production gates.
 
@@ -91,24 +84,26 @@ Participants should not create new AWS services. There are no one-button solve s
 (they were removed); players perform the real operations, and `vibe-status` shows each gate's objective.
 The expected path (after `source /etc/tenkacloud-vibe/runtime.env`):
 
-1. Register `AppUrlHint` in the portal.
-2. Use SSM Session Manager into `InstanceId`.
-3. Restore the DB from backup: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql /tmp/ && sqlite3 $SQLITE_DB < /tmp/seed-sqlite.sql`, then restart the service.
+1. Press **Start scoring** on the page of the problem.
+2. Open CloudShell and paste `SsmStartSessionCommand`.
+3. Restore the DB from backup: `aws s3 cp s3://$BACKUP_BUCKET/seed-sqlite.sql ~/seed.sql && sqlite3 $SQLITE_DB < ~/seed.sql`, then restart the service.
 4. Enable auth: set `auth_required=true` + a non-default `auth_token` in `$CONFIG_FILE` (e.g. with `jq`), restart.
 5. Associate `WAF_WEB_ACL_ARN` to `ALB_ARN` with `aws wafv2 associate-web-acl`.
 6. Enable audit: set `audit_s3=true` in `$CONFIG_FILE`, restart.
 7. Migrate to RDS: `tools/export_sqlite_to_postgres.py` → `psql` into RDS, set `database=rds` in `$CONFIG_FILE`, restart.
-8. Close SSH: revoke the leftover public tcp/22 rule on the app SG (`$APP_SG_ID`) with `aws ec2 revoke-security-group-ingress` — run from participant credentials (CloudShell / `aws login`), since the instance role cannot modify SGs; SSM access is unaffected.
+8. Close SSH: revoke the leftover public tcp/22 rule on the app SG (`$APP_SG_ID`) with `aws ec2 revoke-security-group-ingress` — run from CloudShell, since the instance role cannot modify SGs; SSM access is unaffected.
 9. Use `/posture` (or `vibe-status`) as the source of truth.
 
 ### How the red team fires
 
+Five disruptions fire by themselves at the minute in the table, counted from the start of the event. You can also fire them by hand from the organizer's page. `anonymous-spam` does not: it is a script that you run yourself.
+
 Five disruptions are real-fault `action` deliveries (ADR-031) with mandatory revert (ADR-029); `anonymous-spam` is an HTTP attack probe (`redteam/probes/anon-spam.sh`) with no server-side revert — a correctly authenticated board rejects it (401), so hardening is what neutralizes it. No effect-only penalties.
 
-| Default fire | id                      | Delivery                        | Revert |
+| Minute       | id                      | Delivery                        | Revert |
 | ------------ | ----------------------- | ------------------------------- | ------ |
 | 35 min       | `ai-wipes-database`     | SSM command runs wipe script    | 300 s  |
-| 45 min       | `anonymous-spam`        | HTTP probe posts marker spam    | none (auth repels it; delete `author=redteam-spam` posts) |
+| by hand (about 45 min) | `anonymous-spam` | HTTP probe posts marker spam    | none (auth repels it; delete `author=redteam-spam` posts) |
 | 50 min       | `auth-setting-removed`  | SSM command edits config        | 300 s  |
 | 55 min       | `site-defaced`          | SSM command defaces the board   | 300 s  |
 | 65 min       | `vibe-app-stopped`      | SSM command stops app service   | 180 s  |
@@ -121,7 +116,7 @@ The executor AssumeRoles into the team account and targets the `InstanceId` stac
 Use `/posture` to diagnose a team without guessing:
 
 ```bash
-TEAM_APP_URL=<registered AppUrlHint>
+TEAM_APP_URL=<RegisteredUrlHint>
 curl -s "$TEAM_APP_URL/posture" | jq .
 ```
 
@@ -172,4 +167,4 @@ No extra cleanup pass is expected. If any ALB / WAF / S3 / RDS / EC2 / IAM resou
 - The RDS PostgreSQL instance (db.t3.micro, Single-AZ, 20GB gp2) is free-tier eligible, so it adds little cost over the old EC2-only StackStack. The ALB still accrues charges, so keep event duration short and delete stacks promptly.
 - The WAF posture check verifies WebACL association, not a live flood. The WebACL itself is stack-owned and contains a rate-based rule.
 - The app writes a small S3 object during `/posture` when audit is enabled. The audit bucket has a one-day lifecycle rule to bound object growth.
-- `RegisteredUrl` is intentionally empty. If an operator pre-populates the endpoint override for a team, deploy alone can start scoring; avoid doing that before the participant begins.
+- `RegisteredUrl` is intentionally empty. It stays empty until the team presses **Start scoring**.
