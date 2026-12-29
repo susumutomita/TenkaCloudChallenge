@@ -1,7 +1,45 @@
 import { useState } from "react";
-import { MONTHS, limits, points, value } from "../game/src/rules";
+import { MONTHS, limits, points, value, type Kind } from "../game/src/rules";
 import type { Run } from "../game/src/types";
+import { Diagram } from "./Art";
+import { WorkIcon } from "./WorkIcon";
 import { number, type Copy } from "./words";
+
+function WaveIcon({ kind }: { kind: Kind }) {
+  if (kind === "calm") return null;
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+      aria-hidden="true"
+    >
+      {kind === "tv" && (
+        <>
+          <rect x="2" y="7" width="20" height="14" rx="3" />
+          <path d="M7 2l5 5 5-5" />
+        </>
+      )}
+      {kind === "sale" && (
+        <>
+          <path d="M3 3h10l9 9-10 10-9-9z" />
+          <circle cx="8" cy="8" r="1.5" />
+        </>
+      )}
+      {kind === "bot" && (
+        <>
+          <rect x="3" y="7" width="18" height="14" rx="4" />
+          <path d="M12 7V3M8 12v2m8-2v2m-6 3h4" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function Year({
   run,
@@ -16,13 +54,23 @@ export function Year({
   another: () => void;
   retry: (n: number) => void;
 }) {
-  const { marks, badges } = t;
   const { history, company } = run;
   const [month, setMonth] = useState(1);
   const after = history.map((_, i) => history[i + 1]?.before ?? company);
   const peak = Math.max(0, ...after.filter((c) => c.money >= 0).map(value));
-  const height = Math.max(1, ...after.map((c) => Math.log10(1 + c.regulars)));
-  const used = new Set(history.flatMap((h) => (h.work ? [h.work, ...h.stop] : h.stop)));
+  const mostRegulars = Math.max(1, ...after.map((c) => c.regulars));
+  const last = history.at(-1) ?? { server: 0, db: 0, reason: null };
+  const changes = history.flatMap((h, i) => {
+    const items = h.work ? [h.work, ...h.stop] : h.stop;
+    return items.map((work) => (
+      <div className="yearChange" key={i + work}>
+        <span>{t.month(i + 1)}</span>
+        <b className={work === h.work ? "built" : "stopped"}>{work === h.work ? t.built : t.stopped}</b>
+        <WorkIcon work={work} />
+        <strong>{t.names[work]}</strong>
+      </div>
+    ));
+  });
   return (
     <>
       <h2>
@@ -30,11 +78,13 @@ export function Year({
         {t.names[run.service]}
       </h2>
       {run.practice && <b>{t.practice}</b>}
+      <h3>{t.chart}</h3>
       <div className="yearKey">
-        {t.chart}　<span>! {t.fault}</span>
+        <span className="hot">■ {t.full}</span>
+        <span>! {t.fault}</span>
         {(["tv", "sale", "bot"] as const).map((k) => (
           <span key={k}>
-            {marks[k]} {t.names[k]}{" "}
+            <WaveIcon kind={k} /> {t.names[k]}
           </span>
         ))}
       </div>
@@ -42,46 +92,38 @@ export function Year({
         {Array.from({ length: MONTHS }, (_, i) => {
           const h = history[i],
             c = after[i];
-          if (!h || !c) return <div key={i}>{i + 1}</div>;
-          const hot = h.server > limits[c.server] || h.db > limits[c.db];
-          const count = number(c.regulars);
-          return (
-            <div
-              key={i}
-              className={hot ? "hot" : ""}
-              title={t.month(i + 1) + " · " + t.names[h.wave.kind] + (hot ? " · " + t.full : "")}
-            >
-              <b>{i + 1}</b>
-              <span title={t.names[h.wave.kind]}>
-                {marks[h.wave.kind]}
-                {h.wave.failure ? "!" : ""}
-              </span>
-              <div className="bar">
-                <span>{count}</span>
-                <svg
-                  width="100%"
-                  style={{ height: Math.round((104 * Math.log10(c.regulars + 1)) / height) }}
-                  aria-hidden="true"
-                >
-                  <rect width="100%" height="100%" rx="3" fill={hot ? "#c53246" : "#08786e"} />
-                </svg>
+          if (!h || !c) {
+            return (
+              <div key={i} className="emptyMonth">
+                {i + 1}
               </div>
-              {h.work && <b>+{badges[h.work]}</b>}
-              {h.stop.map((p) => (
-                <b key={p}>−{badges[p]}</b>
-              ))}
+            );
+          }
+          const hot = h.server > limits[c.server] || h.db > limits[c.db];
+          const label = [t.month(i + 1), t.names[h.wave.kind], h.wave.failure && t.fault, hot && t.full]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <div key={i} className={hot ? "hot" : ""} title={label} role="group" aria-label={label}>
+              <div className="waveMark">
+                <WaveIcon kind={h.wave.kind} />
+                {h.wave.failure && <b>!</b>}
+              </div>
+              <div className="bar">
+                <span>{number(c.regulars)}</span>
+                <div style={{ height: (128 * c.regulars) / mostRegulars }} />
+              </div>
+              <b>{i + 1}</b>
             </div>
           );
         })}
       </div>
-      <div className="yearKey">
-        {t.changes}　
-        {Array.from(used, (w) => (
-          <span key={w}>
-            {badges[w]} {t.names[w]}{" "}
-          </span>
-        ))}
-      </div>
+      {changes.length > 0 && (
+        <>
+          <h3>{t.changes}</h3>
+          <div className="yearChanges">{changes}</div>
+        </>
+      )}
       <div className="stats">
         <div>
           {t.company}
@@ -110,6 +152,16 @@ export function Year({
               ))}
             </select>
             <button onClick={() => retry(month)}>{t.retry}</button>
+          </div>
+        )}
+      </div>
+      <div className="yearEnd">
+        <h3>{run.end === "finished" ? t.finalSetup : t.lastSetup}</h3>
+        <Diagram t={t} company={company} low={last} high={last} />
+        {company.session !== "none" && (
+          <div className="sessionStatus">
+            <WorkIcon work="session" />
+            {t.sessionStatus[company.session]}
           </div>
         )}
       </div>

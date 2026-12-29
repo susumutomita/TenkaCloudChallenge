@@ -64,17 +64,30 @@ export const style = `
  & .flow {width:100%;padding:0 0 10px}
  & .report {background:white;font-size:16px;padding:16px;border-radius:12px;margin:12px 0;line-height:1.9}
  & .report strong {font-size:19px}
- & .chart {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin:12px 0;text-align:center;font-size:13px}
- & .chart>div {display:flex;flex-direction:column;gap:3px}
- & .bar {display:flex;flex-direction:column;align-items:center;justify-content:end;height:180px;border-bottom:1px solid #91aab8}
- & .bar svg {width:72%;flex:none}
- & .bar span {flex:none;white-space:nowrap;margin-bottom:5px}
+ & .yearKey {display:flex;flex-wrap:wrap;gap:4px 14px}
+ & .yearKey span,& .waveMark {display:flex;align-items:center;justify-content:center;gap:4px}
+ & .waveMark svg {width:22px;height:22px}
+ & .waveMark b {line-height:18px;font-size:18px}
+ & .chart {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px 2px;margin:12px 0 18px;text-align:center;font-size:14px}
+ & .chart>div {display:flex;flex-direction:column;justify-content:end;gap:3px}
+ & .emptyMonth {color:#59728a}
+ & .bar {display:flex;flex-direction:column;align-items:center;border-bottom:1px solid #91aab8}
+ & .bar div {width:68%;flex:none;background:#08786e;border-radius:4px 4px 0 0}
+ & .hot .bar div {background:#c53246}
+ & .bar span {white-space:nowrap;margin-bottom:4px;font-weight:650}
+ & .yearChanges {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:6px;margin-bottom:18px}
+ & .yearChange {display:grid;grid-template-columns:auto auto 30px 1fr;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:9px;font-size:14px}
+ & .yearChange span {color:#415973;white-space:nowrap}
+ & .yearChange b {padding:2px 6px;border-radius:5px;font-size:13px}
+ & .built {color:#065d54;background:#ddf6ee}
+ & .stopped {color:#9f2136;background:#ffe5ea}
+ & .yearEnd {margin-top:18px;padding:14px 0;background:white;border-radius:12px;text-align:center}
+ & .yearEnd h3 {margin:0}
+ & .sessionStatus {display:flex;justify-content:center;align-items:center;gap:6px;font-size:14px}
  & .options button,& .part button {scroll-margin-block:100px 140px}
  & .meters strong {font-size:clamp(13px,3.7cqw,21px)}
  & .meters b {display:block}
  & .selection {font-variant-numeric:tabular-nums}
- & .yearKey {margin:12px 0}
- & .yearKey span {display:inline-block;margin-right:6px}
  & .endActions {display:grid;gap:12px;margin:16px auto 0;max-width:460px}
  & .endActions .row>* {flex:auto}
  @container (max-width:740px) {
@@ -83,15 +96,18 @@ export const style = `
    & .cardBody {padding:10px}
    & .cells {margin:5px 0}
    & .options {grid-template-columns:repeat(2,minmax(0,1fr))}
-   & .bar span {writing-mode:vertical-rl;transform:rotate(180deg)}
+   & .chart {grid-template-columns:repeat(6,minmax(0,1fr))}
  }
  @container (max-width:470px) {
    & .options {grid-template-columns:1fr}
    & .cardBody strong {font-size:16px}
    & .stats,& .mix,& .cell,& .meters {font-size:12px}
    & .stats strong,& .forecast strong {font-size:14px}
-   & .chart {gap:1px;font-size:11px}
-   & .chart b {letter-spacing:-.6px}
+   & .chart {font-size:13px}
+   & .yearChange {padding:7px;gap:6px}
+   & .yearEnd .meters>b {word-break:keep-all}
+   & .yearEnd .meters {grid-template-columns:14% 14% 25% 20% 27%}
+   & .endActions .row>* {width:100%}
    & .meters strong {font-size:12px}
    & .forecast {padding:9px}
    & .note {font-size:13px}

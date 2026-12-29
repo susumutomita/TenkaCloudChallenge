@@ -1,23 +1,9 @@
-import { limits, fullness, ranges, traffic, type Kind, type Service, type Work } from "../game/src/rules";
+import { limits, fullness, ranges, traffic, type Kind, type Service } from "../game/src/rules";
 
 export const number = (n: number) => n.toLocaleString("en-US");
 export function words(locale: "ja" | "en") {
   const ja = locale === "ja";
   const t = (j: string, e: string) => (ja ? j : e);
-  const marks = { tv: "TV", sale: "$", bot: "◆", calm: "·" };
-  const badges: Record<Work, string> = {
-    server2: "S2",
-    server3: "S3",
-    session: "ID",
-    auto: "A",
-    db2: "D2",
-    db3: "D3",
-    cache: "C",
-    cdn: "CD",
-    waf: "W",
-    queue: "Q",
-    standby: "B",
-  };
   const cap = (n: number) => t(`月 ${number(n)} 回まで処理`, `Handle up to ${number(n)} actions/month`);
   const names = {
     photo: t("写真アルバム", "Photo album"),
@@ -93,8 +79,6 @@ export function words(locale: "ja" | "en") {
   };
   return {
     names,
-    marks,
-    badges,
     effects,
     actions,
     mix,
@@ -187,8 +171,16 @@ export function words(locale: "ja" | "en") {
     best: t("最高記録", "Best score"),
     retry: t("この月からやり直す (練習)", "Retry from this month (practice)"),
     another: t("別の年に挑む", "Try another year"),
-    changes: t("＋ 工事　− 停止", "＋ Built　− Stopped"),
-    chart: t("常連の数（桁で比較）", "Regulars (log scale)"),
+    changes: t("工事と停止の記録", "Upgrades and stops"),
+    built: t("工事", "Built"),
+    stopped: t("停止", "Stopped"),
+    chart: t("月末の常連数（人）", "Regulars at the end of each month"),
+    finalSetup: t("年末の構成", "Year-end setup"),
+    lastSetup: t("終了時の構成", "Final setup"),
+    sessionStatus: {
+      building: t("ログイン情報を移動中", "Moving sign-ins"),
+      ready: t("ログイン情報を移動済み", "Sign-ins moved"),
+    },
     rules: t("計算のしかた", "How it works"),
     explanations: [
       t(
