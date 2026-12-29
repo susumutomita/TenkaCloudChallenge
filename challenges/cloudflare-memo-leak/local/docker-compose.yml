@@ -1,0 +1,52 @@
+name: cloudflare-memo-leak
+services:
+  runner:
+    build:
+      context: ./runner
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
+    networks: [inside]
+    volumes:
+      - data:/state
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8786/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  console:
+    build:
+      context: ./console
+    depends_on:
+      runner:
+        condition: service_healthy
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    environment:
+      FLAG_SEED: "${FLAG_SEED:-}"
+    networks: [inside, open]
+    volumes:
+      - versions:/history
+    ports:
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:18082:8082"
+      - "127.0.0.1:18081:8081"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+networks:
+  inside:
+    internal: true
+  open: {}
+volumes:
+  data: {}
+  versions: {}

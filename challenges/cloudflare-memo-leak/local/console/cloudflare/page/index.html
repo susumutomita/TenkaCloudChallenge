@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workers &amp; Pages · TenkaCloud</title>
+  <link rel="stylesheet" href="/page.css">
+  <script type="module" src="/page.js"></script>
+</head>
+<body>
+  <header>
+    <div class="banner" data-t="Practice console. This is not Cloudflare.|練習用の画面です。本物の Cloudflare ではありません"></div>
+    <div class="bar"><strong>TenkaCloud</strong><span data-t="Local workspace|ローカル環境"></span>
+      <button id="language" type="button"></button>
+    </div>
+  </header>
+  <div class="shell">
+    <nav aria-label="Workspace">
+      <button data-to="overview"><span class="icon">&lt;/&gt;</span> Workers &amp; Pages</button>
+      <button data-to="database"><span class="icon">DB</span> D1 <span class="db-name"></span></button>
+      <button data-to="checks" class="tenka"><span class="icon">✓</span> <span data-t="Checks|検査"></span></button>
+    </nav>
+    <main>
+      <div id="alert" role="alert" hidden></div>
+      <div id="worker">
+        <div class="eyebrow">Workers &amp; Pages</div>
+        <h1 class="script-name"></h1>
+        <div class="tabs">
+          <button data-to="overview" data-t="Overview|概要"></button>
+          <button data-to="code" data-t="Edit code|コード"></button>
+          <button data-to="history" data-t="Deployments|デプロイ"></button>
+          <button data-to="logs" data-t="Logs|ログ"></button>
+        </div>
+      </div>
+      <section id="overview" hidden>
+        <dl class="panel stats">
+          <div><dt data-t="Current version|現在のバージョン"></dt><dd id="version"></dd></div>
+          <div><dt data-t="Deployed|デプロイした時刻"></dt><dd id="time"></dd></div>
+          <div><dt data-t="D1 binding|接続先の D1"></dt><dd><button class="link" data-to="database" id="binding"></button></dd></div>
+        </dl>
+        <div class="panel task">
+          <div class="eyebrow">TenkaCloud</div>
+          <h2 class="goal"></h2>
+          <p class="instruction"></p>
+          <div class="row">
+            <button class="primary" data-to="logs" data-t="View logs|ログを見る"></button>
+            <button data-to="database" data-t="Open D1 tables|D1 の表を開く"></button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="row"><h2 data-t="App rules|アプリの約束"></h2>
+            <button class="link" data-to="checks" data-t="Go to checks →|検査へ →"></button></div>
+          <div class="rules"></div>
+        </div>
+      </section>
+      <section id="logs" hidden>
+        <div class="panel">
+          <h2 data-t="Application logs|アプリのログ"></h2>
+          <p class="instruction"></p>
+          <div class="row"><input type="search" id="filter" data-placeholder="Filter by text|文字で絞り込む">
+            <button id="refresh" data-t="Refresh|更新"></button></div>
+          <h3 data-t="Live · latest 500|現在の記録・最新 500 行"></h3>
+          <div id="live"></div>
+          <h3 data-t="Incident archive|連絡があった日の記録"></h3>
+          <div id="archive"></div>
+        </div>
+      </section>
+      <section id="code" hidden>
+        <div class="split">
+          <div class="panel editor">
+            <div class="row"><strong>index.js</strong><button id="copy" data-t="Copy|コピー"></button>
+              <button id="deploy" class="primary" data-t="Deploy|デプロイ"></button></div>
+            <p role="status" id="deployed"></p>
+            <div class="source">
+              <pre id="numbers" aria-hidden="true"></pre>
+              <textarea id="source" aria-label="index.js" wrap="off" spellcheck="false" autocapitalize="off"></textarea>
+            </div>
+          </div>
+          <div class="panel http">
+            <h2>HTTP</h2>
+            <p data-t="Try the deployed code. Choose a practice user.|デプロイ済みのコードを練習用の利用者で試せます。"></p>
+            <label><span data-t="User|利用者"></span><select id="person"></select></label>
+            <label><span data-t="Method|メソッド"></span>
+              <select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select></label>
+            <label><span data-t="Path|パス"></span><input id="path" spellcheck="false"></label>
+            <label><span data-t="Body (JSON)|本文 (JSON)"></span><textarea id="body" rows="3" spellcheck="false"></textarea></label>
+            <button id="send" class="primary" data-t="Send|送信"></button>
+            <h3 data-t="Response|返事"></h3><pre id="output" role="status"></pre>
+          </div>
+        </div>
+      </section>
+      <section id="history" hidden>
+        <div class="panel">
+          <h2 data-t="Deployments|デプロイの履歴"></h2>
+          <p data-t="Rolling back creates a new version. D1 data stays in place.|前のコードを新しいバージョンとして反映します。D1 の中身は変わりません。"></p>
+          <div id="versions"></div>
+        </div>
+      </section>
+      <section id="database" hidden>
+        <div class="eyebrow">D1</div><h1 class="db-name"></h1>
+        <div class="panel">
+          <h2 data-t="Tables|表"></h2>
+          <div class="row" id="tables"></div>
+          <h3 id="selected"></h3><div id="rows"></div>
+        </div>
+        <div class="panel">
+          <h2 data-t="Console|コンソール"></h2>
+          <label>SQL<textarea id="sql" rows="3" spellcheck="false"></textarea></label>
+          <button id="run" class="primary" data-t="Execute|実行"></button>
+          <p role="status" id="changes"></p><div id="results"></div>
+        </div>
+      </section>
+      <section id="checks" hidden>
+        <div class="eyebrow">TenkaCloud</div>
+        <h1 data-t="Checks|検査"></h1>
+        <div class="panel task"><h2 class="goal"></h2><p class="instruction"></p>
+          <p id="submit"></p><button data-to="logs" data-t="View logs|ログを見る"></button></div>
+        <div class="panel"><h2 data-t="App rules|アプリの約束"></h2><div class="rules"></div></div>
+        <div class="panel task">
+          <h2 data-t="Test the deployed code|デプロイ済みのコードを検査"></h2>
+          <p data-t="Submit each receipt on the problem page. Each submission runs that check again.|受領証を問題ページの同じ名前の欄に提出します。提出時にも再検査します。"></p>
+          <div class="row"><button id="check" class="primary" data-t="Run checks|検査を実行"></button>
+            <button data-to="code" data-t="Edit code|コードを編集"></button></div>
+          <div id="outcome" aria-live="polite"></div>
+        </div>
+        <button class="danger" id="reset" data-t="Reset to the initial state|最初の状態に戻す"></button>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

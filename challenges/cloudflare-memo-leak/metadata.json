@@ -1,0 +1,278 @@
+{
+  "$schema": "../../SCHEMA.json",
+  "id": "cloudflare-memo-leak",
+  "name": "あの人のメモが、わたしに見えた",
+  "category": "Challenge",
+  "status": "ready",
+  "visibility": "public",
+  "difficulty": 3,
+  "estimatedDuration": "60〜90 分",
+  "shortDescription": "友人が AI と一晩で作ったメモアプリに「知らない人のメモが見えた」と連絡がありました。管理画面で記録をたどり、必要な人が使えるように直します。",
+  "instructions": "## 朝の連絡\n\n友人は急いで一部の操作を止め、管理画面をあなたに任せて仕事に行きました。ここは練習用です。すべて架空の名前とメモを使います。Cloudflare のアカウントやコマンドは不要です。\n\n## まず記録をたどる\n\n1. 「起動・再開」を押し、準備ができたら「管理画面 / Console」を開きます。右上の「日本語」で切り替えられます。\n2. **ログ**は、誰がいつ何を頼んだかの記録です。「概要」で連絡をくれた人の名前を読み、当日の記録を絞ります。GET は読む操作、200 は成功です。\n3. **D1** はデータを表に保存する場所です。memos はメモ、people は人の表です。id は行の番号、person_id は持ち主の番号です。共有していない他人のメモの番号と持ち主の名前を、空白で区切って「見られてしまったメモ」に提出します。形の例は「42 nao」です。\n\n## 使い方を確かめて直す\n\n**Worker** はアプリに届いた頼みに返事をするプログラムです。「コード」で JavaScript という言語で書かれた index.js を直します。「デプロイ」はそのコードを動かす操作です。前の版には「デプロイ」タブから戻れます。\n\n- 「概要」の R1〜R6 が約束です。HTTP はアプリに頼みを送り返事を見る欄です。二人の練習用の利用者を切り替えられます。POST で作成、PUT で変更、DELETE で削除します。パスは頼みの行き先です。\n- /api/memos に POST してメモを作れます。本文は {\"body\":\"りんご\",\"shared\":false} のように書き、共有するときは true にします。番号が 7 なら /api/memos/7 で読み書きします。「アプリ / App」からは新しい名前で登録して試せます。\n- 「検査」を開き、デプロイした版を検査します。合格したら受領証 TC{...} をこのページの同じ名前の欄に提出します。提出時にも再検査します。\n\n## ゴール\n\n最初の答えと 4 枚の受領証で各 40 点、合計 200 点です。誤答は 1 回 2 点、各欄のヒントは順に 0、8、12 点かかります。",
+  "description": "ローカルの Worker と D1 で、架空の閲覧記録を読み、利用者ごとの動作を確認する問題です。報告後に制限した初期版を、普通の操作と共有範囲の両方を守るように直します。",
+  "writeup": "閲覧記録には、頼んだ人と読めた番号が残ります。表で持ち主と共有の有無を確かめると、普通の共有と報告の対象を区別できます。修正後は読む人と編集する人を別々に考え、保存後に持ち主が読み直して結果を確認します。検索は入力を値として渡し、返事は本文に含めた毎回変わる情報まで比べます。",
+  "tags": [
+    "cloudflare",
+    "workers",
+    "d1",
+    "local-play",
+    "container",
+    "ai-assisted"
+  ],
+  "exposedPorts": [
+    {
+      "port": 18080,
+      "name": "Console"
+    },
+    {
+      "port": 18082,
+      "name": "App"
+    },
+    {
+      "port": 18081,
+      "name": "/verify (loopback)"
+    }
+  ],
+  "learningGoals": [
+    "記録と表を照合して影響を受けたメモを説明できる",
+    "共有の有無と利用者ごとの動作を、修正の前後で確かめられる"
+  ],
+  "i18n": {
+    "en": {
+      "name": "I saw someone else’s memo",
+      "shortDescription": "A friend built a memo app with AI overnight. A reader saw a stranger’s memo. Trace the report in the console and restore normal use.",
+      "instructions": "## Morning report\n\nYour friend restricted some actions and handed you the console before leaving for work. Use fictional names and notes in this local exercise. Everything happens in the browser. You need no Cloudflare account.\n\n## Trace the report\n\n1. Choose Start / resume and open 管理画面 / Console. Switch languages at the top right.\n2. Logs record who asked for what and when. Find the reporter in Overview and filter the incident archive by name. GET means read and 200 means success.\n3. D1 stores data in tables. The memos table lists notes and people lists users. An id identifies a row and person_id identifies the owner. Submit the private memo number and the owner's name under “Which memo was seen?” with a space between them. Example format: 42 nao.\n\n## Restore normal use\n\nA Worker is the program that replies to requests. Edit code opens index.js, written in JavaScript. Deploy starts that version. Use Deployments to return to an earlier version.\n\n- Read rules R1–R6 in Overview. The HTTP panel sends requests and shows replies. Choose between two practice users. POST creates, PUT edits and DELETE removes. The path names where each request goes.\n- POST to /api/memos with a body such as {\"body\":\"apple\",\"shared\":false}. Use true for sharing. For number 7 the path is /api/memos/7. You can also register a new name in アプリ / App.\n- Run checks against the deployed version. Copy each receipt TC{...} into the matching field here. Submitting it repeats the check.\n\n## Goal\n\nSubmit the first answer and four receipts for 40 points each, 200 total. Each wrong submission costs 2 points. Each set of hints costs 0, 8 and 12 points in order.",
+      "description": "Trace a fictional incident in the logs and D1, then restore the restricted Worker while preserving normal use and sharing rules.",
+      "writeup": "The log records who read which memo. Match that number to its owner and sharing field to separate the report from ordinary sharing. Check reading and editing independently and read the data back as its owner. Pass search terms as values and compare the full replies, including any changing fields.",
+      "learningGoals": [
+        "Connect an activity log to the affected memo and its owner.",
+        "Confirm behavior for different people and sharing states before and after a change."
+      ],
+      "checks": [
+        {
+          "id": "who-was-seen",
+          "label": "Which memo was seen?",
+          "hints": [
+            {
+              "id": "memo-who-was-seen-1",
+              "content": "The log records who asked, what they did, the path and the result."
+            },
+            {
+              "id": "memo-who-was-seen-2",
+              "content": "If a path ends in /7, look for id 7 in memos. A 200 response means the app returned the memo."
+            },
+            {
+              "id": "memo-who-was-seen-3",
+              "content": "Filter the archive by the reporter. For each successful read, compare shared and person_id with the name at that id in people."
+            }
+          ]
+        },
+        {
+          "id": "reading",
+          "label": "Read access",
+          "hints": [
+            {
+              "id": "memo-reading-1",
+              "content": "Write down who should be able to read in the two sharing states."
+            },
+            {
+              "id": "memo-reading-2",
+              "content": "For a bus pass, a valid ticket OR a pass is enough. In JavaScript, false || true gives true."
+            },
+            {
+              "id": "memo-reading-3",
+              "content": "Read canRead with R2, R3 and R4. Compare the owner and current user, then consider the sharing field."
+            }
+          ]
+        },
+        {
+          "id": "changing",
+          "label": "Edit and delete access",
+          "hints": [
+            {
+              "id": "memo-changing-1",
+              "content": "Permission to read and permission to change are separate decisions."
+            },
+            {
+              "id": "memo-changing-2",
+              "content": "A shared calendar can have many readers and one editor. Compare the two numbers with ===."
+            },
+            {
+              "id": "memo-changing-3",
+              "content": "Follow PUT and DELETE to canChange. Compare your results for each sharing state, first as the owner and then as the reader."
+            }
+          ]
+        },
+        {
+          "id": "searching",
+          "label": "Search only my memos",
+          "hints": [
+            {
+              "id": "memo-searching-1",
+              "content": "Treat each symbol in the search box as part of the word."
+            },
+            {
+              "id": "memo-searching-2",
+              "content": "In SQL, instr('tea', 'e') gives 2. A missing character gives 0. A ? stands for a value passed by bind."
+            },
+            {
+              "id": "memo-searching-3",
+              "content": "In search, keep the owner condition. Check where the original word starts in the body and pass it unchanged to bind."
+            }
+          ]
+        },
+        {
+          "id": "same-answer",
+          "label": "Identical replies",
+          "hints": [
+            {
+              "id": "memo-same-answer-1",
+              "content": "Compare the complete response, including the status and every field."
+            },
+            {
+              "id": "memo-same-answer-2",
+              "content": "Two printed tickets with different serial numbers have different text, even if the heading is the same."
+            },
+            {
+              "id": "memo-same-answer-3",
+              "content": "Find where unavailable builds the reply. Make each part repeatable for the same operation."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "runtime": {
+    "provider": "docker",
+    "engine": "compose",
+    "entry": "local/docker-compose.yml",
+    "challengeEndpoints": {
+      "管理画面 / Console": "http://127.0.0.1:18080",
+      "アプリ / App": "http://127.0.0.1:18080/app/"
+    },
+    "verifyUrl": "http://127.0.0.1:18081/verify",
+    "secretEnv": [
+      "FLAG_SEED"
+    ]
+  },
+  "scoring": {
+    "kind": "multi-verify",
+    "checks": [
+      {
+        "id": "who-was-seen",
+        "label": "見られてしまったメモ",
+        "points": 40,
+        "wrongAnswerPenalty": 2,
+        "hints": [
+          {
+            "id": "memo-who-was-seen-1",
+            "content": "ログには、頼んだ人、操作、行き先、結果が記録されています。",
+            "penalty": 0
+          },
+          {
+            "id": "memo-who-was-seen-2",
+            "content": "行き先の末尾が /7 なら、memos の id が 7 の行を見ます。200 はアプリがメモを返した印です。",
+            "penalty": 8
+          },
+          {
+            "id": "memo-who-was-seen-3",
+            "content": "連絡をくれた人の名前で当日の記録を絞ります。読めたメモの shared と person_id を調べ、people でその番号の名前を確かめます。",
+            "penalty": 12
+          }
+        ]
+      },
+      {
+        "id": "reading",
+        "label": "読めてよい人だけが読める",
+        "points": 40,
+        "wrongAnswerPenalty": 2,
+        "hints": [
+          {
+            "id": "memo-reading-1",
+            "content": "共有と自分だけの場合に分け、読める人を書き出しましょう。",
+            "penalty": 0
+          },
+          {
+            "id": "memo-reading-2",
+            "content": "切符か定期券のどちらかがあれば乗れる場合、JavaScript では false || true が true になります。",
+            "penalty": 8
+          },
+          {
+            "id": "memo-reading-3",
+            "content": "R2、R3、R4 と canRead を比べます。持ち主と今の利用者を比べてから、共有の欄も考えましょう。",
+            "penalty": 12
+          }
+        ]
+      },
+      {
+        "id": "changing",
+        "label": "変えてよい人だけが変えられる",
+        "points": 40,
+        "wrongAnswerPenalty": 2,
+        "hints": [
+          {
+            "id": "memo-changing-1",
+            "content": "読む人と、書き換えたり消したりできる人を分けて考えましょう。",
+            "penalty": 0
+          },
+          {
+            "id": "memo-changing-2",
+            "content": "共有カレンダーは何人も読めても、編集できるのは持ち主だけです。二つの番号が同じかは === で比べます。",
+            "penalty": 8
+          },
+          {
+            "id": "memo-changing-3",
+            "content": "PUT と DELETE から canChange をたどります。持ち主と読む人のそれぞれで、共有の有無によって結果がどう変わるか確かめましょう。",
+            "penalty": 12
+          }
+        ]
+      },
+      {
+        "id": "searching",
+        "label": "検索は自分のメモだけ",
+        "points": 40,
+        "wrongAnswerPenalty": 2,
+        "hints": [
+          {
+            "id": "memo-searching-1",
+            "content": "検索欄に入れた記号も一文字として数えます。",
+            "penalty": 0
+          },
+          {
+            "id": "memo-searching-2",
+            "content": "SQL の instr('tea', 'e') は 2、含まない文字なら 0 です。? は bind で渡す値の場所です。",
+            "penalty": 8
+          },
+          {
+            "id": "memo-searching-3",
+            "content": "search の持ち主の条件を保ち、本文のどこから言葉が始まるかを調べます。言葉を変えずに bind に渡します。",
+            "penalty": 12
+          }
+        ]
+      },
+      {
+        "id": "same-answer",
+        "label": "同じ返事をする",
+        "points": 40,
+        "wrongAnswerPenalty": 2,
+        "hints": [
+          {
+            "id": "memo-same-answer-1",
+            "content": "返事の番号と本文を、すべての項目まで見比べます。",
+            "penalty": 0
+          },
+          {
+            "id": "memo-same-answer-2",
+            "content": "同じ見出しの整理券も、整理番号が違えば印刷された文字は違います。",
+            "penalty": 8
+          },
+          {
+            "id": "memo-same-answer-3",
+            "content": "unavailable で返事を作る場所を読み、同じ操作で毎回同じ内容になるようにします。",
+            "penalty": 12
+          }
+        ]
+      }
+    ]
+  }
+}

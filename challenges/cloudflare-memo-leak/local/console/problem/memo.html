@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hitokoto · Memo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#153f37;font:16px/1.5 system-ui}
+header{position:sticky;top:0;padding:10px;background:#143f38;color:white;text-align:center;font-size:14px}
+main{max-width:650px;margin:auto;padding:20px}a{float:right;color:inherit}h1{letter-spacing:-1px}
+article,form{border-radius:12px;background:white;padding:16px;margin:12px 0;border:1px solid #d5ddd6}
+input,textarea,button{color:inherit;font:inherit;padding:9px;border:1px solid #a4beb6;border-radius:6px;max-width:100%}
+textarea{display:block;width:100%;margin-bottom:10px}button{cursor:pointer;background:#155f50;color:white}
+button+button{background:white;color:#a22;margin-left:6px}p{overflow-wrap:anywhere;white-space:pre-wrap}
+label{display:inline-block;margin-right:10px}#message{color:#993818}
+</style>
+<header id="banner"></header>
+<main>
+<a id="lang"></a><h1 id="title"></h1>
+<p id="who"></p>
+<form id="join"><input id="name" required maxlength="64"> <button id="register"></button></form>
+<p id="message" role="status"></p>
+<section hidden id="desk">
+<form id="compose"><textarea id="body" rows="3" required></textarea>
+<label><input type="checkbox" id="shared"> <span id="share"></span></label>
+<button id="save"></button><button type="button" id="cancel" hidden></button></form>
+<form id="find"><input id="query" type="search"> <button id="search"></button></form>
+<form id="view"><input id="number" type="number" min="1" required> <button id="open"></button></form>
+<div id="notes"></div>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const ja = new URL(location.href).searchParams.get("lang") === "ja";
+document.documentElement.lang = ja ? "ja" : "en";
+const t = (en, jp) => ja ? jp : en;
+$("lang").href = ja ? "?lang=en" : "?lang=ja";
+$("lang").textContent = t("日本語","English");
+$("banner").textContent = t("Practice console. This is not Cloudflare.","練習用の画面です。本物の Cloudflare ではありません");
+$("title").textContent = t("Hitokoto memo","ひとことメモ");
+$("name").placeholder = t("New practice name","新しい練習用の名前");
+$("register").textContent = t("Register","登録する");
+$("body").placeholder = t("Write a memo","メモを書く");
+$("share").textContent = t("Shared","共有");
+$("cancel").textContent = t("Cancel","取り消す");
+$("query").placeholder = t("Words in my memos","自分のメモの言葉");
+$("number").placeholder = t("Memo number","メモの番号");
+$("search").textContent = t("Search","検索");
+$("open").textContent = t("Open","開く");
+let me, editing;
+async function api(path, method = "GET", data) {
+  const response = await fetch("/api/" + path, {
+    method, headers: {"Content-Type":"application/json"}, body: JSON.stringify(data)
+  });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(response.status + " " + (
+    response.status === 409 ? t("Choose another name.","別の名前を使ってください。") :
+    response.status === 504 ? t("The code timed out and restarted.","コードが終わらなかったので、起動し直しました") :
+    t("Check the number and the deployed code.","番号とデプロイしたコードを確認してください。")));
+  return response.json();
+}
+function edit(memo) {
+  editing = memo?.id;
+  $("body").value = memo?.body || "";
+  $("shared").checked = Boolean(memo?.shared);
+  $("cancel").hidden = !editing;
+  $("save").textContent = editing ? t("Update","更新") : t("Add memo","追加");
+  if (editing) $("body").focus();
+}
+function display(memos) {
+  $("notes").replaceChildren();
+  if (!memos.length) $("notes").textContent = t("No memos here.","メモはありません。");
+  for (const memo of memos) {
+    const card = document.createElement("article");
+    const text = document.createElement("p");
+    card.textContent = "#" + memo.id + " · " + (memo.shared ? t("Shared","共有") : t("Private","自分だけ"));
+    text.textContent = memo.body;
+    card.append(text);
+    if (memo.person_id === me.id) {
+      const change = document.createElement("button"), remove = document.createElement("button");
+      change.textContent = t("Edit","編集");
+      remove.textContent = t("Delete","削除");
+      change.onclick = () => edit(memo);
+      remove.onclick = run(async () => { await api("memos/" + memo.id, "DELETE"); edit(); await list(); });
+      card.append(change, remove);
+    }
+    $("notes").append(card);
+  }
+}
+async function list() { display(await api("memos?q=" + encodeURIComponent($("query").value))); }
+async function load() {
+  me = await api("me");
+  $("join").hidden = Boolean(me);
+  $("desk").hidden = !me;
+  $("who").textContent = me ? me.name : t("Use fictional data only.","架空のデータだけを使ってください。");
+  if (me) { edit(); await list(); }
+}
+function run(action) {
+  return async event => {
+    event?.preventDefault();
+    $("message").textContent = "";
+    try { await action(); } catch (error) { $("message").textContent = error.message; }
+  };
+}
+$("cancel").onclick = () => edit();
+$("join").onsubmit = run(async () => { await api("people","POST",{ name: $("name").value }); await load(); });
+$("find").onsubmit = run(list);
+$("view").onsubmit = run(async () => display([await api("memos/" + $("number").value)]));
+$("compose").onsubmit = run(async () => {
+  await api(editing ? "memos/" + editing : "memos", editing ? "PUT" : "POST",
+    { body: $("body").value, shared: $("shared").checked });
+  $("query").value = "";
+  edit();
+  await list();
+});
+run(load)();
+</script>
+</html>
