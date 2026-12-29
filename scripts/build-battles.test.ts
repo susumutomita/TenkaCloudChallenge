@@ -18,6 +18,13 @@ test("a panel takes only what participants may read", () => {
     expect(() => assertForBrowsers(battle, [module])).toThrow("nobody reviewed");
 });
 
+test("grow-your-service previews rules without the year generator or reducer", () => {
+  const path = "battles/grow-your-service";
+  assertForBrowsers(path, [`${path}/game/src/rules.ts`]);
+  for (const name of ["year", "reducer"])
+    expect(() => assertForBrowsers(path, [`${path}/game/src/${name}.ts`])).toThrow("only for the host");
+});
+
 test("a finished file needs nothing but what the host gives it", () => {
   expect(files.map(({ path }) => path)).toContain(`${battle}/portal/panels.js`);
   for (const { path, text } of files) {

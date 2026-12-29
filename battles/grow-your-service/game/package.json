@@ -1,0 +1,15 @@
+{
+  "name": "tenkacloud-grow-your-service-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.11",
+    "@types/react": "^19",
+    "typescript": "5.9.3"
+  },
+  "trustedDependencies": []
+}

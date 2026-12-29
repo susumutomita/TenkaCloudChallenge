@@ -24,6 +24,7 @@ const PANEL_PACKAGES = ["react", "react-dom", "scheduler"];
 
 /** Rules, seeds and answers that only the host may know. A participant can read every panel. */
 const SERVER_ONLY = [
+  /^battles\/grow-your-service\/game\/src\/(?:year|reducer)/u,
   /^battles\/crypto-battle\/game\/src\/(?:reducer|fixtures|prng|secret|seed)/u,
 ];
 
