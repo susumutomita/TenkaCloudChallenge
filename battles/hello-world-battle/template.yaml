@@ -174,22 +174,23 @@ Resources:
                   - cloudshell:DeleteEnvironment
                   - cloudshell:PutCredentials
                 Resource: "*"
-              # Issue #1038 P2 #10: see microservice-migration-battle for full rationale.
-              # ec2:Describe* doesn't accept resource ARNs; scope by tag instead.
-              - Sid: ConsoleEc2Describe
+              - Sid: LookAroundEc2
+                # EC2 refuses every Describe call when the statement has a tag
+                # condition: these calls support neither a resource ARN nor
+                # aws:ResourceTag. The actions are named one by one, because
+                # ec2:Describe* would also open DescribeInstanceAttribute, which
+                # shows the instance's UserData.
                 Effect: Allow
                 Action:
-                  - ec2:Describe*
-                Resource: "*"
-                Condition:
-                  StringEquals:
-                    aws:ResourceTag/TenkaCloud:NamePrefix: !Ref NamePrefix
-              - Sid: ConsoleEc2Metadata
-                Effect: Allow
-                Action:
-                  - ec2:DescribeRegions
-                  - ec2:DescribeAvailabilityZones
                   - ec2:DescribeAccountAttributes
+                  - ec2:DescribeAvailabilityZones
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInstanceStatus
+                  - ec2:DescribeRegions
+                  - ec2:DescribeSecurityGroupRules
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeVpcs
                 Resource: "*"
               - Sid: ConsoleSelfIdentity
                 Effect: Allow
