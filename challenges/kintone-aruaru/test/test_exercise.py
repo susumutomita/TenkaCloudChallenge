@@ -55,28 +55,33 @@ class Practice(unittest.TestCase):
     def setUp(self):
         self.browser = Browser(serve.load(SEED))
 
-    def test_three_slips_three_fixes_and_the_faces_change_one_at_a_time(self):
+    def test_four_slips_four_fixes_and_the_faces_change_one_at_a_time(self):
         browser = self.browser
-        self.assertEqual(browser.faces("start"), ["leak", "risk", "nameless"])
-        self.assertEqual(browser.faces("update"), ["fine", "risk", "nameless"])
+        self.assertEqual(browser.faces("start"), ["leak", "risk", "nameless", "listed"])
+        self.assertEqual(browser.faces("update"), ["fine", "risk", "nameless", "listed"])
         saved = browser.send("set", key="recordDeletable", value=False)
-        self.assertEqual(list(saved["people"].values()), ["fine", "risk", "nameless"])
+        self.assertEqual(list(saved["people"].values()), ["fine", "risk", "nameless", "listed"])
         self.assertTrue(saved["settings"]["pending"], "saving alone reaches nobody")
-        self.assertEqual(browser.faces("update"), ["fine", "fine", "nameless"])
+        self.assertEqual(browser.faces("update"), ["fine", "fine", "nameless", "listed"])
         self.assertNotIn("smile_", json.dumps(browser.send("look")))
         view = browser.settings(お名前="READ")
+        self.assertEqual(list(view["people"].values()), ["fine", "fine", "fine", "listed"])
+        self.assertNotIn("code", view)
+        self.assertEqual(len(view["screen"]["guests"]), 6)
+        view = browser.settings(guestView=False)
+        self.assertEqual(len(view["screen"]["guests"]), 5)
         self.assertEqual(set(view["people"].values()), {"fine"})
         self.assertEqual(view["code"], CODE)
         self.assertTrue(view["clock"]["finished"])
 
     def test_shortcuts_leave_somebody_unhappy_and_nobody_gets_the_code(self):
-        good = {"recordDeletable": False, "お名前": "READ", "電話番号": "NONE"}
+        good = {"guestView": False, "recordDeletable": False, "お名前": "READ", "電話番号": "NONE"}
         for change, faces in (
-            ({"recordViewable": False}, ["fine", "fine", "closed"]),
-            ({"recordEditable": False}, ["fine", "fine", "readonly"]),
-            ({"来場": "READ"}, ["fine", "fine", "readonly"]),
-            ({"電話番号": "READ"}, ["leak", "fine", "fine"]),
-            ({"recordDeletable": True}, ["fine", "risk", "fine"]),
+            ({"recordViewable": False}, ["fine", "fine", "closed", "missing"]),
+            ({"recordEditable": False}, ["fine", "fine", "readonly", "fine"]),
+            ({"来場": "READ"}, ["fine", "fine", "readonly", "fine"]),
+            ({"電話番号": "READ"}, ["leak", "fine", "fine", "fine"]),
+            ({"recordDeletable": True}, ["fine", "risk", "fine", "fine"]),
         ):
             with self.subTest(change):
                 browser = Browser(self.browser.module)
@@ -88,14 +93,14 @@ class Practice(unittest.TestCase):
     def test_other_settings_with_the_same_effect_are_right(self):
         self.browser.send("start")
         view = self.browser.settings(
-            recordDeletable=False, recordAddable=False, 会社="NONE", お名前="WRITE"
+            recordDeletable=False, recordAddable=False, 区分="NONE", guestView=False, お名前="WRITE"
         )
         self.assertEqual(view["code"], CODE)
 
     def test_a_ticket_cannot_be_forged_or_moved_to_another_team(self):
         browser, module = self.browser, self.browser.module
         browser.send("start")
-        browser.settings(recordDeletable=False, お名前="READ")
+        browser.settings(recordDeletable=False, お名前="READ", guestView=False)
         solved = browser.ticket
         self.assertIn("code", browser.send("look"))
         self.assertNotIn(SEED, module.base64.urlsafe_b64decode(solved.partition(".")[0]).decode())
@@ -114,9 +119,9 @@ class Practice(unittest.TestCase):
         untouched = browser.send("set", key="recordDeletable", value=False)["settings"]
         self.assertTrue(untouched["untouched"] and untouched["app"]["recordDeletable"])
         browser.send("start")
-        browser.settings(recordDeletable=False, お名前="READ")
+        browser.settings(recordDeletable=False, お名前="READ", guestView=False)
         view = browser.send("again")
-        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless"])
+        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless", "listed"])
         self.assertEqual(view["clock"], {"elapsed": None, "finished": False})
 
     def test_bad_requests_are_refused(self):
@@ -156,23 +161,24 @@ class Real(unittest.TestCase):
         browser = self.browser(playerUser="visitor")
         module = browser.module
         view = self.prepared(browser)
-        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless"])
+        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless", "listed"])
         self.assertEqual(view["settingsUrl"], "https://example.cybozu.com/k/admin/app/flow?app=1")
         self.assertEqual(view["player"], "visitor")
         self.assertNotIn("secret", json.dumps(view) + str(module.unseal(browser.ticket)))
         browser.send("start")
         place = module.tenant()
         self.visitor(
+            ("PUT", "preview/record/acl.json", {"app": "1", "rights": module.record_rights(place, False)}),
             ("PUT", "preview/app/acl.json", {"app": "1", "rights": module.app_rights(place, False)}),
             ("PUT", "preview/field/acl.json", {"app": "1", "rights": module.field_rights(place, "電話番号")}),
         )
-        self.assertEqual(browser.faces(), ["leak", "risk", "nameless"], "not published yet")
+        self.assertEqual(browser.faces(), ["leak", "risk", "nameless", "listed"], "not published yet")
         self.visitor(("POST", "preview/app/deploy.json", {"apps": [{"app": "1"}]}))
         self.assertEqual(browser.send("look")["code"], CODE)
 
         self.assertEqual(browser.send("again")["phase"], "preparing")
         view = self.prepared(browser)
-        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless"])
+        self.assertEqual(list(view["people"].values()), ["leak", "risk", "nameless", "listed"])
         self.assertEqual(self.tenant.calls.count("POST /k/v1/preview/app.json"), 1)
         self.assertEqual(len(self.tenant.apps["1"]["records"]), 6)
         # A browser without a ticket finds the same app by its name.
@@ -185,19 +191,55 @@ class Real(unittest.TestCase):
         browser.send("start")
         app, module = self.tenant.apps["1"], browser.module
         place = module.tenant()
-        app["live"].update(app=module.app_rights(place, False), field=module.field_rights(place, "電話番号"))
+        app["live"].update(record=module.record_rights(place, False), app=module.app_rights(place, False), field=module.field_rights(place, "電話番号"))
         kept = copy.deepcopy(app["records"])
         third = list(app["records"])[2]
         app["records"][third]["電話番号"]["value"] = ""
         view = browser.send("look")
-        self.assertEqual(list(view["people"].values()), ["gone", "fine", "fine"])
+        self.assertEqual(list(view["people"].values()), ["gone", "fine", "fine", "fine"])
         self.assertNotIn("code", view)
         app["records"] = {number: row for number, row in kept.items() if number != third}
-        self.assertEqual(browser.faces(), ["fine", "fine", "missing"])
+        self.assertEqual(browser.faces(), ["fine", "fine", "missing", "fine"])
         app["records"] = kept
         self.assertEqual(browser.send("look")["code"], CODE)
         app["live"]["app"] = app["live"]["app"][:-1]
-        self.assertEqual(browser.faces(), ["fine", "fine", "closed"])
+        self.assertEqual(browser.faces(), ["fine", "fine", "closed", "missing"])
+
+    def test_only_the_intact_surprise_guest_may_disappear_from_reception(self):
+        browser = self.browser(playerUser="visitor")
+        self.prepared(browser)
+        browser.send("start")
+        module, app = browser.module, self.tenant.apps["1"]
+        place, live = module.tenant(), app["live"]
+        self.assertEqual(live["fields"]["区分"]["type"], "DROP_DOWN")
+        self.assertEqual(set(live["fields"]["区分"]["options"]), {"一般", "秘密のゲスト"})
+        self.assertLess(self.tenant.calls.index("PUT /k/v1/preview/record/acl.json"),
+                        self.tenant.calls.index("POST /k/v1/preview/app/deploy.json"))
+        self.assertEqual(live["record"], module.record_rights(place))
+        live.update(app=module.app_rights(place, False), field=module.field_rights(place, "電話番号", "区分"))
+        self.assertEqual(browser.faces()[-1], "listed")
+        live["record"] = module.record_rights(place, False)
+        self.assertEqual(len(module.records(place, place["staff"], 1)), 5)
+        for user in ("booth", "visitor"):
+            self.assertEqual(len(self.tenant.handle(user, "GET", "records.json", {"app": 1})["records"]), 6)
+        kept = copy.deepcopy(app["records"])
+        for key, value in (("電話番号", ""), ("お名前", "別人"), ("来場", ["来場しました"]), ("区分", "一般")):
+            with self.subTest(key):
+                app["records"] = copy.deepcopy(kept)
+                app["records"]["4"][key]["value"] = value
+                self.assertNotIn("code", browser.send("look"))
+        app["records"] = copy.deepcopy(kept)
+        del app["records"]["4"]
+        self.assertEqual(browser.faces()[-1], "missing")
+        self.assertNotIn("code", browser.send("look"))
+        app["records"] = kept
+        live["record"][0]["entities"] = live["record"][0]["entities"][-1:]
+        self.assertNotIn("code", browser.send("look"), "manager lost sight of Nagi")
+        live["record"] = module.record_rights(place, False)
+        live["record"].append({**live["record"][0], "filterCond": '区分 in ("一般")'})
+        self.assertNotIn("code", browser.send("look"), "regular guests were hidden too")
+        live["record"].pop()
+        self.assertEqual(browser.send("look")["code"], CODE)
 
     def test_an_interrupted_preparation_goes_on_with_the_same_app(self):
         browser = self.browser()
@@ -270,7 +312,7 @@ class Real(unittest.TestCase):
         preflight.preflight(module, log=lines.append)
         self.assertEqual(set(self.tenant.calls), {"GET /k/v1/apps.json"}, "the short form only reads")
         preflight.preflight(module, True, lines.append, wait=0)
-        self.assertIn("ok   everything fixed: fine, fine, fine", lines)
+        self.assertIn("ok   everything fixed: fine, fine, fine, fine", lines)
         self.assertNotIn("secret", "\n".join(lines))
         practice = serve.load(SEED)
         with self.assertRaises(practice.Problem):

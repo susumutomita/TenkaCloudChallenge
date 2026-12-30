@@ -168,7 +168,7 @@ main {
   margin-top: 8px;
 }
 
-/* the three people */
+/* the four people */
 .people {
   list-style: none;
   display: grid;
@@ -222,6 +222,9 @@ main {
 }
 .kenta .hair {
   fill: #23282b;
+}
+.nagi .hair {
+  fill: #4c5a86;
 }
 .hinata .hair {
   fill: #a8652f;
@@ -459,6 +462,13 @@ dd {
 @media (max-width: 860px) {
   main {
     grid-template-columns: minmax(0, 1fr);
+  }
+  th, td {
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+  .row {
+    grid-template-columns: 1fr 1fr;
   }
   .people {
     order: -1;

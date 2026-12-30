@@ -19,14 +19,15 @@ const TEXT = {
     failedTitle: "アプリを用意できませんでした",
     failedBody: (reason) => `スタッフに声をかけてください（${reason}）。`,
     retry: "もう一度ためす",
-    rule: ["3人を", "笑顔に", "したらクリア！"],
+    rule: ["4人を", "笑顔に", "したらクリア！"],
     story: "イベントの受付アプリです。個人情報は守ってある、つもりでした。",
-    how: "右の3人の困りごとを、アプリの設定だけで直してください。",
+    how: "4人の困りごとを、アプリの設定だけで直してください。",
     start: { practice: "スタート", kintone: "スタート（本物のkintoneが開きます）" },
     startNote: "押すと時計が動きます。めやすは3分。",
     people: {
       sakura: ["さくら", "お客さま"],
       kenta: ["けんた", "イベントの責任者"],
+      nagi: ["なぎ", "秘密のゲスト"],
       hinata: ["ひなた", "受付のアルバイト"],
     },
     say: {
@@ -38,6 +39,11 @@ const TEXT = {
       kenta: {
         risk: "ひなたさん、お客さまの名簿を消せちゃうの？ うっかりが怖いなあ。",
         fine: "名簿がうっかり消える心配、なくなった！",
+      },
+      nagi: {
+        listed: "来るのは当日まで秘密なのに、受付の一覧に載ってる！",
+        missing: "受付は続けて、わたしの登録はそのまま残してね。",
+        fine: "一覧から消えた！ 当日が楽しみ！",
       },
       hinata: {
         closed: "アプリが開けません！ 受付が止まってます！",
@@ -51,7 +57,8 @@ const TEXT = {
       heading: "いま、ひなたさんに見えている画面",
       real: "ひなたさんのログインで、本物のkintoneから読んでいます",
       name: "お名前",
-      company: "会社",
+      kind: "区分",
+      categories: { 一般: "一般", 秘密のゲスト: "秘密のゲスト" },
       phone: "電話番号",
       remove: "削除",
       canRemove: "消せる",
@@ -67,6 +74,7 @@ const TEXT = {
       pending: "まだ反映していない変更があります",
       saved: "変更はすべて反映されています",
       app: "アプリのアクセス権",
+      record: "レコードのアクセス権（区分が秘密のゲスト）",
       field: "フィールドのアクセス権",
       everyone: "Everyone（全員）",
       note: "あなたはアプリの管理者なので、いつでも全部見えます。ひなたさんは Everyone に入ります。",
@@ -81,12 +89,12 @@ const TEXT = {
     },
     tenant: {
       heading: "kintoneの画面で直してください",
-      body: "別のウィンドウで、このアプリの設定画面が開いています。直すと、右の3人の顔が数秒で変わります。",
+      body: "別のウィンドウで、このアプリの設定画面が開いています。直すと、4人の顔が数秒で変わります。",
       open: "kintoneの設定画面を開く",
       user: (login) => `kintoneには「${login}」でログインしてください。`,
     },
     done: {
-      heading: "3人とも笑顔！",
+      heading: "4人とも笑顔！",
       time: (time) => `タイム ${time}`,
       code: "この合言葉をコピーして、TenkaCloudの問題のページに貼ると100点です。",
       copy: "コピー",
@@ -95,6 +103,7 @@ const TEXT = {
       list: [
         ["押し忘れ", "設定を保存しても、「アプリを更新」を押すまで、みんなの画面は変わらない。"],
         ["許しすぎ", "新しいアプリは、はじめは全員がレコードを消せる。使う人に合わせて外す。"],
+        ["一覧に載せたまま", "区分を条件にすると、秘密のゲストの行だけを隠せる。"],
         ["隠しすぎ", "全部隠すと仕事が止まる。隠すのは、見えて困る項目だけ。"],
       ],
       cloud: {
@@ -123,14 +132,15 @@ const TEXT = {
     failedTitle: "The app could not be prepared",
     failedBody: (reason) => `Please call a staff member (${reason}).`,
     retry: "Try again",
-    rule: ["Make all three", "smile", "to win!"],
+    rule: ["Make all four", "smile", "to win!"],
     story: "This is an event reception app. We thought the personal details were safe.",
-    how: "Fix what bothers the three people on the right, using only the app's settings.",
+    how: "Fix what bothers the four people, using only the app's settings.",
     start: { practice: "Start", kintone: "Start (opens the real kintone)" },
     startNote: "This starts the clock. Aim for three minutes.",
     people: {
       sakura: ["Sakura", "guest"],
       kenta: ["Kenta", "runs the event"],
+      nagi: ["Nagi", "surprise guest"],
       hinata: ["Hinata", "part-time reception staff"],
     },
     say: {
@@ -142,6 +152,11 @@ const TEXT = {
       kenta: {
         risk: "Hinata can delete our guest list? One slip and it is gone…",
         fine: "No more worrying that the list disappears by accident!",
+      },
+      nagi: {
+        listed: "My visit is a surprise, but I'm on the reception list!",
+        missing: "Keep reception open and leave my registration intact.",
+        fine: "Off the list! It's a surprise again!",
       },
       hinata: {
         closed: "The app will not open! Reception has stopped!",
@@ -155,7 +170,8 @@ const TEXT = {
       heading: "What Hinata sees right now",
       real: "Read from the real kintone with Hinata's own login",
       name: "Name (お名前)",
-      company: "Company (会社)",
+      kind: "Type (区分)",
+      categories: { 一般: "Regular", 秘密のゲスト: "Surprise guest" },
       phone: "Phone (電話番号)",
       remove: "Delete",
       canRemove: "Can delete",
@@ -171,6 +187,7 @@ const TEXT = {
       pending: "Some changes are not live yet",
       saved: "All changes are live",
       app: "Permissions for app",
+      record: "Permissions for records (Type is Surprise guest)",
       field: "Permissions for fields",
       everyone: "Everyone",
       note: "You look after this app, so you always see everything. Hinata counts as Everyone.",
@@ -185,7 +202,7 @@ const TEXT = {
     },
     tenant: {
       heading: "Fix it in kintone",
-      body: "The settings of this app are open in another window. The three faces on the right follow within seconds.",
+      body: "The settings of this app are open in another window. The four faces follow within seconds.",
       open: "Open the kintone settings",
       user: (login) => `Log in to kintone as “${login}”.`,
     },
@@ -199,6 +216,7 @@ const TEXT = {
       list: [
         ["Forgot to publish", "A saved setting changes nobody's screen until you press “Update app”."],
         ["Allowed too much", "In a new app everyone can delete records at first. Take that away to fit the people who use it."],
+        ["Left on the list", "A record rule based on Type can hide just the surprise guest."],
         ["Hid too much", "Hide everything and the work stops. Hide only what must not be seen."],
       ],
       cloud: {

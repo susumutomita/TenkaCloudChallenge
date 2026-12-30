@@ -20,6 +20,7 @@ test("both languages say the same things, for every step and every feeling", () 
     {
       sakura: "leak,gone,fine",
       kenta: "risk,fine",
+      nagi: "listed,missing,fine",
       hinata: "closed,missing,nameless,readonly,fine",
     },
   );

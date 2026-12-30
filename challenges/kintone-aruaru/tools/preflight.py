@@ -51,25 +51,34 @@ def preflight(module, full=False, log=print, wait=1):
                 return
             time.sleep(wait)
 
+    view = look(view["ticket"], "start")
     stages = (
-        ("as delivered", None, "leak, risk, nameless"),
-        ("published", lambda: None, "fine, risk, nameless"),
+        ("as delivered", None, "leak, risk, nameless, listed"),
+        ("published", lambda: None, "fine, risk, nameless, listed"),
         (
             "deleting taken away",
             lambda: change("preview/app/acl.json", rights=module.app_rights(place, False)),
-            "fine, fine, nameless",
+            "fine, fine, nameless, listed",
+        ),
+        (
+            "names restored",
+            lambda: change("preview/field/acl.json", rights=module.field_rights(place, module.PHONE)),
+            "fine, fine, fine, listed",
         ),
         (
             "everything fixed",
-            lambda: change("preview/field/acl.json", rights=module.field_rights(place, module.PHONE)),
-            "fine, fine, fine",
+            lambda: change("preview/record/acl.json", rights=module.record_rights(place, False)),
+            "fine, fine, fine, fine",
         ),
     )
     for name, repair, expected in stages:
         if repair:
             repair()
             publish()
-        given = ", ".join(look(view["ticket"])["people"].values())
+        view = look(view["ticket"])
+        given = ", ".join(view["people"].values())
+        if ("code" in view) != (name == "everything fixed"):
+            raise module.Problem(f'"{name}": unexpected code availability')
         if given != expected:
             raise module.Problem(f'"{name}": expected {expected}; kintone gave {given}')
         log(f"ok   {name}: {given}")

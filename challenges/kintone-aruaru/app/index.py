@@ -16,17 +16,13 @@ import time
 
 PAGE = ""  # tools/build.py puts the page here
 
-NAME, COMPANY, PHONE, CAME = "お名前", "会社", "電話番号", "来場"
-FIELDS = (NAME, COMPANY, PHONE, CAME)
+NAME, KIND, PHONE, CAME = "お名前", "区分", "電話番号", "来場"
+FIELDS = (NAME, KIND, PHONE, CAME)
 CAME_OPTION = "来場しました"
-# Fictional guests.
-GUESTS = (
-    ("さくら", "みどり文具", "090-0000-0001"),
-    ("いつき", "かもめ運輸", "090-0000-0002"),
-    ("そら", "ひだまり保育園", "090-0000-0003"),
-    ("なぎ", "あおば農園", "090-0000-0004"),
-    ("めい", "つきみ書店", "090-0000-0005"),
-    ("りく", "こだま工務店", "090-0000-0006"),
+REGULAR, SPECIAL = "一般", "秘密のゲスト"
+GUESTS = tuple(
+    (name, SPECIAL if name == "なぎ" else REGULAR, f"090-0000-{i:04}")
+    for i, name in enumerate(("さくら", "いつき", "そら", "なぎ", "めい", "りく"), 1)
 )
 RIGHTS = ("recordViewable", "recordAddable", "recordEditable", "recordDeletable")
 STEPS = ("create", "form", "publish", "guests", "forget")
@@ -41,26 +37,29 @@ class Problem(Exception):
         self.status = status
 
 
-# ---- how the three people feel -------------------------------------------------------------------
+# ---- how the four people feel -------------------------------------------------------------------
 # Decided by what the reception staff can see and do, never by how the settings are written.
 
 
-def feelings(opened, guests):
+def feelings(opened, guests, visible, intact=True, phones=True):
+    regular = [guest for guest in guests if not guest.pop("special")]
     return {
-        "sakura": "leak" if any(guest["phone"] is not None for guest in guests) else "fine",
+        "sakura": "gone" if not phones else "leak" if any(guest["phone"] is not None for guest in guests) else "fine",
         "kenta": "risk" if any(guest["deletable"] for guest in guests) else "fine",
-        "hinata": work(opened, guests),
+        "hinata": work(opened, regular),
+        "nagi": "listed" if visible else "fine" if opened and intact else "missing",
     }
 
 
 def work(opened, guests):
     if not opened:
         return "closed"
-    if len(guests) < len(GUESTS):
+    names = [name for name, kind, _ in GUESTS if kind == REGULAR]
+    if len(guests) != len(names):
         return "missing"
     if any(guest["name"] is None for guest in guests):
         return "nameless"
-    if any(guest["name"] != name for guest, (name, _, _) in zip(guests, GUESTS)):
+    if [guest["name"] for guest in guests] != names:
         return "missing"
     return "fine" if all(guest["checkable"] for guest in guests) else "readonly"
 
@@ -71,29 +70,32 @@ def work(opened, guests):
 def practice_round():
     app = dict.fromkeys(RIGHTS, True)
     # The names are hidden as well. The phone numbers were hidden too, but nobody published that.
-    live = {"app": app, "field": {**dict.fromkeys(FIELDS, "WRITE"), NAME: "NONE"}}
-    draft = {"app": app, "field": {**live["field"], PHONE: "NONE"}}
+    live = {"app": app, "guestView": True, "field": {**dict.fromkeys(FIELDS, "WRITE"), NAME: "NONE"}}
+    draft = {**live, "field": {**live["field"], PHONE: "NONE"}}
     return {"mode": "practice", "live": live, "draft": draft, "started": None, "finished": None}
 
 
 def practice_view(live):
     app, field = live["app"], live["field"]
     if not app["recordViewable"]:
-        return False, []
+        return False, [], False
     shown = lambda code, value: None if field[code] == "NONE" else value
     return True, [
         {
+            "special": kind == SPECIAL,
             "name": shown(NAME, name),
-            "company": shown(COMPANY, company),
+            "kind": shown(KIND, kind),
             "phone": shown(PHONE, phone),
             "checkable": app["recordEditable"] and field[CAME] == "WRITE",
             "deletable": app["recordDeletable"],
         }
-        for name, company, phone in GUESTS
-    ]
+        for name, kind, phone in GUESTS if kind == REGULAR or live["guestView"]
+    ], live["guestView"]
 
 
 def practice_change(draft, key, value):
+    if key == "guestView" and isinstance(value, bool):
+        return {**draft, key: value}
     if key in RIGHTS and isinstance(value, bool):
         # Changing or deleting a record needs viewing it.
         view = {"recordViewable": True} if value and key != "recordAddable" else {}
@@ -233,6 +235,14 @@ def field_rights(place, *hidden):
     ]
 
 
+def record_rights(place, allow=True):
+    def row(kind, code, on):
+        return {"entity": {"type": kind, "code": code}, "viewable": on, "editable": on, "deletable": on}
+
+    rows = [row("USER", code, True) for code in managers(place)]
+    return [{"filterCond": f'{KIND} in ("{SPECIAL}")', "entities": rows + [row("GROUP", "everyone", allow)]}]
+
+
 def records(place, login, app):
     query = {"app": app, "query": "order by $id asc limit 100"}
     return kintone(place, login, "GET", "records.json", query)["records"]
@@ -252,17 +262,20 @@ def prepare(place, state):
         new["app"] = int(same[0] if same else call("POST", "preview/app.json", body={"name": title})["app"])
     elif step == "form":
         present = call("GET", "preview/app/form/fields.json", query={"app": app})["properties"]
-        fields = {
-            code: {"type": "SINGLE_LINE_TEXT", "code": code, "label": code}
-            for code in (NAME, COMPANY, PHONE)
-        }
-        option = {CAME_OPTION: {"label": CAME_OPTION, "index": "0"}}
-        fields[CAME] = {"type": "CHECK_BOX", "code": CAME, "label": CAME, "options": option}
+        fields = {}
+        for code, kind, values in (
+            (NAME, "SINGLE_LINE_TEXT", ()), (PHONE, "SINGLE_LINE_TEXT", ()),
+            (KIND, "DROP_DOWN", (REGULAR, SPECIAL)), (CAME, "CHECK_BOX", (CAME_OPTION,)),
+        ):
+            fields[code] = {"type": kind, "code": code, "label": code}
+            if values:
+                fields[code]["options"] = {v: {"label": v, "index": str(i)} for i, v in enumerate(values)}
         fields = {code: field for code, field in fields.items() if code not in present}
         if fields:
             call("POST", "preview/app/form/fields.json", body={"app": app, "properties": fields})
         call("PUT", "preview/app/acl.json", body={"app": app, "rights": app_rights(place)})
         call("PUT", "preview/field/acl.json", body={"app": app, "rights": field_rights(place, NAME)})
+        call("PUT", "preview/record/acl.json", body={"app": app, "rights": record_rights(place)})
     elif step == "publish":
         if not state.get("publishing"):
             call("POST", "preview/app/deploy.json", body={"apps": [{"app": app}]})
@@ -279,11 +292,11 @@ def prepare(place, state):
         rows = [
             {
                 NAME: {"value": name},
-                COMPANY: {"value": company},
+                KIND: {"value": kind},
                 PHONE: {"value": phone},
                 CAME: {"value": []},
             }
-            for name, company, phone in GUESTS
+            for name, kind, phone in GUESTS
         ]
         new["ids"] = call("POST", "records.json", body={"app": app, "records": rows})["ids"]
     else:
@@ -306,12 +319,22 @@ def kintone_view(place, state):
     except Problem as problem:
         if problem.status != 403:
             raise
-        return False, []
+        return False, [], False
     guests = []
-    for number in present:
+    saved = {str(r["$id"]["value"]): r for r in records(place, place["manager"], app)}
+    phones = True
+    for number, (name, kind, phone) in zip(ids, GUESTS):
+        row = saved.get(number, {})
+        if kind == SPECIAL:
+            visible = number in given
+            intact = all(row.get(k, {}).get("value") == v for k, v in zip(FIELDS, (name, kind, phone, [])))
+        elif row and row.get(PHONE, {}).get("value") != phone:
+            phones = False
+        if number not in given:
+            continue
         right, record = rights.get(number), given[number]
         if not right or not right["record"]["viewable"]:
-            continue
+            raise Problem("record permissions unavailable")
 
         def shown(code):
             # A value that arrives is visible, whatever the evaluation says.
@@ -321,23 +344,15 @@ def kintone_view(place, state):
         came = right["fields"].get(CAME, {}).get("editable")
         guests.append(
             {
+                "special": kind == SPECIAL,
                 "name": shown(NAME),
-                "company": shown(COMPANY),
+                "kind": shown(KIND),
                 "phone": shown(PHONE),
                 "checkable": bool(right["record"]["editable"] and came),
                 "deletable": bool(right["record"]["deletable"]),
             }
         )
-    return True, guests
-
-
-def phones_kept(place, state):
-    """Emptying the numbers hides them too, and leaves nobody to call."""
-    rows = {str(row["$id"]["value"]): row for row in records(place, place["manager"], state["app"])}
-    return all(
-        rows.get(str(number), {}).get(PHONE, {}).get("value") == phone
-        for number, (_, _, phone) in zip(state["ids"], GUESTS)
-    )
+    return True, guests, visible, intact, phones
 
 
 # ---- one round -----------------------------------------------------------------------------------
@@ -368,7 +383,7 @@ def play(request):
         return {"mode": "kintone", "phase": "failed", "steps": STEPS, "done": [], "failure": str(problem)}
     mode = "kintone" if place else "practice"
     state = unseal(request.get("ticket"))
-    if not state or state["mode"] != mode:
+    if not state or state["mode"] != mode or (not place and "guestView" not in state["live"]):
         state = kintone_round() if place else practice_round()
     elif action == "again":
         state = kintone_round(state["app"]) if place else practice_round()
@@ -390,11 +405,12 @@ def play(request):
     if playing and not place and action == "update":
         state["live"] = state["draft"]
 
-    opened, guests = kintone_view(place, state) if place else practice_view(state["live"])
-    people = feelings(opened, guests)
+    result = kintone_view(place, state) if place else practice_view(state["live"])
+    people = feelings(*result)
+    opened, guests = result[:2]
     happy = set(people.values()) == {"fine"}
-    if happy and place and not state["finished"] and not phones_kept(place, state):
-        people["sakura"], happy = "gone", False
+    if not happy:
+        state["finished"] = None
     if happy and playing:
         state["finished"] = now
     view = {

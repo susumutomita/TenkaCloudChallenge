@@ -1,6 +1,6 @@
 /* global TEXT */
-const FIELDS = ["お名前", "会社", "電話番号", "来場"];
-const PEOPLE = ["sakura", "kenta", "hinata"];
+const FIELDS = ["お名前", "区分", "電話番号", "来場"];
+const PEOPLE = ["sakura", "kenta", "hinata", "nagi"];
 /** An abandoned tab must not keep asking a real tenant. */
 const IDLE_MS = 10 * 60_000;
 
@@ -20,7 +20,7 @@ function readLanguage() {
   return navigator.language.startsWith("ja") ? "ja" : "en";
 }
 const text = () => TEXT[ui.language];
-const FIELD_LABEL = { お名前: "name", 会社: "company", 電話番号: "phone" };
+const FIELD_LABEL = { お名前: "name", 区分: "kind", 電話番号: "phone" };
 const fieldName = (code) =>
   text().screen[FIELD_LABEL[code]] ?? (ui.language === "ja" ? code : `Came (${code})`);
 
@@ -90,7 +90,7 @@ function startOver() {
   act("again");
 }
 
-// ---- the three people ----------------------------------------------------------------------------
+// ---- the four people ----------------------------------------------------------------------------
 
 const SVG = "http://www.w3.org/2000/svg";
 function face(id, happy) {
@@ -149,7 +149,7 @@ function staffScreen() {
       ? h(
           "table",
           {},
-          h("thead", {}, h("tr", {}, [t.name, t.company, t.phone, t.remove].map((x) => h("th", { scope: "col" }, x)))),
+          h("thead", {}, h("tr", {}, [t.name, t.kind, t.phone, t.remove].map((x) => h("th", { scope: "col" }, x)))),
           h(
             "tbody",
             {},
@@ -158,7 +158,7 @@ function staffScreen() {
                 "tr",
                 {},
                 cell(guest.name),
-                cell(guest.company),
+                cell(t.categories[guest.kind] ?? guest.kind, guest.kind === "秘密のゲスト" ? "leaking" : undefined),
                 cell(guest.phone, "leaking"),
                 h("td", { class: guest.deletable ? "leaking" : "calm" }, guest.deletable ? t.canRemove : t.cannotRemove),
               ),
@@ -239,6 +239,17 @@ function practiceSettings() {
             check({ full: name, short: name }, settings.app[flag], (on) => [flag, on]),
           ),
         ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "group" },
+      h("h3", {}, t.record),
+      h(
+        "div",
+        { class: "row" },
+        h("strong", {}, t.everyone),
+        check({ full: `${t.record} ${t.view}`, short: t.view }, settings.guestView, (on) => ["guestView", on]),
       ),
     ),
     h(
