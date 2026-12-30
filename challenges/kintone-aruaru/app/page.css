@@ -463,6 +463,16 @@ dd {
   main {
     grid-template-columns: minmax(0, 1fr);
   }
+  .top, .settings > header {
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .settings > header span {
+    order: 1;
+    flex: 0 0 100%;
+    text-align: left;
+  }
   th, td {
     padding: 4px;
     overflow-wrap: anywhere;

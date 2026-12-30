@@ -2,15 +2,16 @@
 
 [日本語](README.ja.md)
 
-**Make all three people smile to win.** A Challenge of about three minutes on classic slip-ups with kintone permissions, deployed to AWS. Difficulty 1, 100 points, `flag` scoring.
+**Make all four people smile to win.** A Challenge of about three minutes on classic slip-ups with kintone permissions, deployed to AWS. Difficulty 1, 100 points, `flag` scoring.
 
-In an event reception app, the personal details everyone thought were safe were not. Participants listen to three people in trouble and fix the app with kintone settings only. The faces change with every fix.
+In an event reception app, the personal details everyone thought were safe were not. Participants listen to four people in trouble and fix the app with kintone settings only. The faces change with every fix.
 
 | Who is in trouble | Slip-up | Fix |
 | --- | --- | --- |
 | Guest: "My number still shows, though it was hidden" | Forgot to publish | Press "Update app" |
 | Organizer: "The receptionist can delete the guest list" | Allowed too much | Clear "Delete records" for Everyone |
 | Receptionist: "Even the names are hidden, I cannot check anyone in" | Hid too much | Give "View" on the name back |
+| Nagi wants to keep the visit a surprise | Left on the list | In Permissions for records, clear View for Everyone when Type is Surprise guest |
 
 This is unofficial material, not affiliated with Cybozu, Inc. kintone is a registered trademark of Cybozu, Inc.
 
@@ -18,7 +19,7 @@ This is unofficial material, not affiliated with Cybozu, Inc. kintone is a regis
 
 1. Open **PlayUrl** under "Access URLs", near the bottom of the problem page. There is no login and nothing to prepare.
 2. Press **Start** and fix the settings.
-3. When all three smile, the code `TC{…}` appears. Paste it into the problem page and submit it.
+3. When all four smile, the code `TC{…}` appears. Paste it into the problem page and submit it.
 
 ## A real kintone, and practice mode
 
@@ -46,9 +47,9 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 
 ## Scoring
 
-- `flag` scoring. TenkaCloud removes the answer, the `SmileCode` output, from what participants see. The code is derived from `FlagSeed`, which differs for every deployment, and is not sent to the participant's browser until all three smile.
+- `flag` scoring. TenkaCloud removes the answer, the `SmileCode` output, from what participants see. The code is derived from `FlagSeed`, which differs for every deployment, and is not sent to the participant's browser until all four smile.
 - The judge looks at the result from the side of Hinata, the receptionist. **It never reads how the settings are written.** On a real kintone it calls "get records" and "evaluate record permissions" with Hinata's login.
-- The code appears when four things hold at once: the six names are visible, "Came" can be ticked, phone numbers are hidden, and records cannot be deleted.
+- Hinata must see all five regular names and be able to check them in, without seeing phone numbers or being able to delete records. Nagi must be absent from reception while the manager still sees the original, unchanged registration.
 - Shortcuts do not work: closing the app, taking editing away as well, or erasing the numbers. Each has a test.
 - Opening every hint costs 50 points. Each wrong submission costs 5.
 
@@ -61,6 +62,8 @@ The state of a round travels in the participant's browser, signed. Nothing stays
 - The six guests are fictional and their phone numbers are made up.
 
 ## What has been checked
+
+The table below covers the earlier version. The four-person version was checked in practice mode and with a local double. Visitor completion time has not been measured.
 
 | Check | Result |
 | --- | --- |
@@ -89,20 +92,6 @@ make local
 3. Create an event, search for `kintone`, select the problem, deploy it and start the event.
 4. Open the participant screen, `http://127.0.0.1:5175`, enter a team key, and press **Open environment** near the bottom of the problem page.
 
-Until this problem is on the catalog's `main`, create `kintone.json` with this content and start with `make local CATALOG_SOURCES=kintone.json`.
-
-```json
-{
-  "schemaVersion": 1,
-  "sources": [
-    {
-      "url": "https://github.com/susumutomita/TenkaCloudChallenge.git",
-      "ref": "claude/gallant-cannon-jnoh5e"
-    }
-  ]
-}
-```
-
 Only practice mode works there. The simulator's Python has no TLS, so it cannot reach a real kintone. Only a browser on the same computer can open the screens.
 
 ## Try only this problem on AWS
@@ -116,9 +105,9 @@ AWS_REGION=ap-northeast-1 make deploy-battles BATTLES="problems/challenges/kinto
 WAIT_FOR_DELETE=true AWS_REGION=ap-northeast-1 make destroy-battles BATTLES="problems/challenges/kintone-aruaru" TEAM_SLUG=booth
 ```
 
-The first line takes `CATALOG_SOURCES=kintone.json` as above. The second loads the temporary key of your sign-in into this terminal. Check that the account number printed first is the one you mean to use.
+The second loads the temporary key of your sign-in into this terminal. Check that the account number printed first is the one you mean to use.
 
-Open the `PlayUrl` that the third line prints. It works if the code that appears when all three smile equals the `SmileCode` printed next to it. The fourth line deletes the stack. These steps have not yet been run with the Rust version of TenkaCloud.
+Open the `PlayUrl` that the third line prints. It works if the code that appears when all four smile equals the `SmileCode` printed next to it. The fourth line deletes the stack. These steps have not yet been run with the Rust version of TenkaCloud.
 
 ## Run it on a real kintone
 
@@ -161,7 +150,7 @@ Deleting the parameter returns to practice mode.
 
 - **One team at a time, in one browser.** All teams share the visitors' user, who can also change other teams' apps. Opening the same address in a second browser puts that team's app back to its first state.
 - Each team gets one app named 「イベント受付 xxxx」. **Start over** puts that same app back and uses it again. kintone has no public API that deletes an app, so **delete it by hand afterwards.** Deleting the stack does not delete the app.
-- kintone limits API requests per app and day (10,000 on the Standard course). While the clock runs, the exercise uses two requests every 3 seconds, so one app lasts for about four hours of play. Change teams during a long exhibition.
+- kintone limits API requests per app and day (10,000 on the Standard course). While the clock runs, the exercise uses up to three requests every 3 seconds including the manager check. Allow about 2 hours 45 minutes per app before setup overhead. Change teams during a long exhibition.
 
 ## Cost and teardown
 

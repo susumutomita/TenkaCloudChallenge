@@ -47,8 +47,11 @@ def preflight(module, full=False, log=print, wait=1):
         module.kintone(place, boss, "POST", "preview/app/deploy.json", body={"apps": [{"app": app}]})
         while True:
             answer = module.kintone(place, boss, "GET", "preview/app/deploy.json", query)
-            if answer["apps"][0]["status"] != "PROCESSING":
+            status = answer["apps"][0]["status"]
+            if status == "SUCCESS":
                 return
+            if status != "PROCESSING":
+                raise module.Problem(f"publish {status}")
             time.sleep(wait)
 
     view = look(view["ticket"], "start")

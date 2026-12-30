@@ -204,6 +204,28 @@ class Real(unittest.TestCase):
         self.assertEqual(browser.send("look")["code"], CODE)
         app["live"]["app"] = app["live"]["app"][:-1]
         self.assertEqual(browser.faces(), ["fine", "fine", "closed", "missing"])
+        self.assertNotIn("code", browser.send("look"))
+
+    def test_a_different_record_rule_with_the_same_outcome_is_accepted(self):
+        browser = self.browser()
+        self.prepared(browser)
+        browser.send("start")
+        module = browser.module
+        place = module.tenant()
+        rules = module.record_rights(place)
+        # An explicit staff restriction also works when Everyone can still see Nagi.
+        rules[0]["entities"].insert(0, {
+            "entity": {"type": "USER", "code": "u-hinata"},
+            "viewable": False, "editable": False, "deletable": False,
+        })
+        self.tenant.apps["1"]["live"].update(
+            app=module.app_rights(place, False), field=module.field_rights(place, module.PHONE),
+            record=rules,
+        )
+        view = browser.send("look")
+        self.assertEqual(view["code"], CODE)
+        self.assertNotIn("なぎ", json.dumps(view["screen"], ensure_ascii=False))
+        self.assertNotIn("090-", json.dumps(view["screen"]))
 
     def test_only_the_intact_surprise_guest_may_disappear_from_reception(self):
         browser = self.browser(playerUser="visitor")

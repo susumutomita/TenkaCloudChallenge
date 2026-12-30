@@ -41,8 +41,9 @@ class Problem(Exception):
 # Decided by what the reception staff can see and do, never by how the settings are written.
 
 
-def feelings(opened, guests, visible, intact=True, phones=True):
-    regular = [guest for guest in guests if not guest.pop("special")]
+def feelings(opened, guests, intact=True, phones=True):
+    regular = [guest for guest in guests if not guest["special"]]
+    visible = len(regular) != len(guests)
     return {
         "sakura": "gone" if not phones else "leak" if any(guest["phone"] is not None for guest in guests) else "fine",
         "kenta": "risk" if any(guest["deletable"] for guest in guests) else "fine",
@@ -78,7 +79,7 @@ def practice_round():
 def practice_view(live):
     app, field = live["app"], live["field"]
     if not app["recordViewable"]:
-        return False, [], False
+        return False, []
     shown = lambda code, value: None if field[code] == "NONE" else value
     return True, [
         {
@@ -90,7 +91,7 @@ def practice_view(live):
             "deletable": app["recordDeletable"],
         }
         for name, kind, phone in GUESTS if kind == REGULAR or live["guestView"]
-    ], live["guestView"]
+    ]
 
 
 def practice_change(draft, key, value):
@@ -319,16 +320,15 @@ def kintone_view(place, state):
     except Problem as problem:
         if problem.status != 403:
             raise
-        return False, [], False
+        return False, []
     guests = []
     saved = {str(r["$id"]["value"]): r for r in records(place, place["manager"], app)}
     phones = True
     for number, (name, kind, phone) in zip(ids, GUESTS):
         row = saved.get(number, {})
         if kind == SPECIAL:
-            visible = number in given
             intact = all(row.get(k, {}).get("value") == v for k, v in zip(FIELDS, (name, kind, phone, [])))
-        elif row and row.get(PHONE, {}).get("value") != phone:
+        elif (row or number in given) and row.get(PHONE, {}).get("value") != phone:
             phones = False
         if number not in given:
             continue
@@ -352,7 +352,7 @@ def kintone_view(place, state):
                 "deletable": bool(right["record"]["deletable"]),
             }
         )
-    return True, guests, visible, intact, phones
+    return True, guests, intact, phones
 
 
 # ---- one round -----------------------------------------------------------------------------------
@@ -364,12 +364,12 @@ def sign(text):
 
 def seal(state):
     text = base64.urlsafe_b64encode(json.dumps(state).encode()).decode()
-    return f"{text}.{sign('ticket ' + text)}"
+    return f"{text}.{sign('ticket v2 ' + text)}"
 
 
 def unseal(ticket):
     text, _, proof = str(ticket or "").partition(".")
-    if text.isascii() and hmac.compare_digest(proof.encode(), sign("ticket " + text).encode()):
+    if text.isascii() and hmac.compare_digest(proof.encode(), sign("ticket v2 " + text).encode()):
         return json.loads(base64.urlsafe_b64decode(text))
     return None
 
@@ -383,7 +383,7 @@ def play(request):
         return {"mode": "kintone", "phase": "failed", "steps": STEPS, "done": [], "failure": str(problem)}
     mode = "kintone" if place else "practice"
     state = unseal(request.get("ticket"))
-    if not state or state["mode"] != mode or (not place and "guestView" not in state["live"]):
+    if not state or state["mode"] != mode:
         state = kintone_round() if place else practice_round()
     elif action == "again":
         state = kintone_round(state["app"]) if place else practice_round()
@@ -408,6 +408,8 @@ def play(request):
     result = kintone_view(place, state) if place else practice_view(state["live"])
     people = feelings(*result)
     opened, guests = result[:2]
+    for guest in guests:
+        del guest["special"]  # never disclose a hidden category
     happy = set(people.values()) == {"fine"}
     if not happy:
         state["finished"] = None
