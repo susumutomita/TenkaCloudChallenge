@@ -27,9 +27,7 @@ No EC2 / VPC / public endpoint is created. SSM Standard tier is free. Everything
 
 ## How to solve
 
-**In an event on AWS:** select **Open in AWS** at `ParameterConsoleUrl` on the problem page. It signs in with this problem's role and lands on the page of this stack's parameter. Submit the `TC{…}` in the field "Value".
-
-**In a local competition:** select **Open Simulator Console** at the top of the page, then **Systems Manager**, then the name that ends with `/hello`, and look at the field "Value".
+In the AWS console, open **Systems Manager**. In Parameter Store, select the name ending in `/hello`. Find the **Value** field. Submit the entire value, from `TC{` through the final `}`. A correct answer earns 100 points.
 
 **With a command:** issue keys under **SSO Credentials**, **CLI / SDK temporary credentials**, prepare a terminal as the page says, and type:
 
