@@ -54,7 +54,7 @@ The role's permissions for the Console and CloudShell are meant for an account t
 | Correct (= value matches)     | +100  |
 | Wrong                         | -5    |
 
-The score on the page does not go below 0, but what was lost is taken off the 100 points for the right answer.
+In new events, deductions apply immediately. Starting at 0, opening both hints in order takes you to -20 and then -50. A correct answer adds 100, bringing you to 50.
 
 ## Learning goals
 
