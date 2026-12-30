@@ -12,5 +12,5 @@ validate:
 
 agent-gate: validate
 	bun run scripts/build-battles.ts --check
-	bun test scripts/build-battles.test.ts scripts/composite-targets.test.ts scripts/native-runtime.test.ts scripts/native-coordination.test.ts scripts/authors.test.ts scripts/skill-evidence.test.ts scripts/checkpoint-writeups.test.ts
+	bun test scripts/build-battles.test.ts scripts/composite-targets.test.ts scripts/native-runtime.test.ts scripts/native-coordination.test.ts scripts/authors.test.ts scripts/skill-evidence.test.ts scripts/checkpoint-writeups.test.ts scripts/challenge-instructions.test.ts
 	node --test battles/microservice-migration-battle/iam-boundary.test.mjs
