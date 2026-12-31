@@ -287,72 +287,86 @@ td.hidden {
 }
 
 /* settings in practice mode */
-.settings {
-  padding: 0 0 12px;
-  overflow: hidden;
-}
-.settings > header {
+.brief { display: none }
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--ink);
+  color: white;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 20px;
-  background: var(--desk);
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  gap: 12px;
+  padding: 6px;
+  font-size: .85rem;
 }
-.settings > header h2 {
-  font-size: 1.05rem;
+.panel, .settings button, input { scroll-margin-top: 55px }
+.settings h2, dialog h2 { font-size: 1.25rem; margin: 6px 0 }
+.settings button, dialog button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  padding: 7px 12px;
+  min-height: 42px;
 }
-.settings > header span {
-  flex: 1;
-  text-align: right;
-  color: var(--soft);
-  font-size: 0.86rem;
+button.link {
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: #175f91;
+  text-decoration: underline;
+  text-align: left;
+  min-height: 34px;
 }
-.settings > header.waiting span {
-  color: var(--amber);
-  font-weight: 700;
+button.primary:not(:disabled) {
+  color: white;
+  background: var(--green);
 }
-.group {
-  padding: 10px 20px 4px;
-}
-.group h3,
-.result h3 {
-  font-size: 0.95rem;
-  margin: 0 0 2px;
-}
-.group h3 small {
-  margin-left: 10px;
-  font-weight: 400;
-  color: var(--soft);
-}
-.row {
-  display: grid;
-  grid-template-columns: 9em 1fr;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 5px 0;
-  border-top: 1px solid var(--line);
-}
-.row > div {
+button.primary:disabled { background: #677874 }
+.bar, .foot, .tabs {
   display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 4px 16px;
 }
-.check {
-  display: inline-flex;
-  align-items: center;
+.bar { justify-content: space-between }
+.foot { justify-content: flex-end; margin-top: 16px }
+dialog { color: var(--ink); border: 0; border-radius: 12px; max-width: min(400px, 90vw) }
+dialog::backdrop { background: #13232899 }
+.pending {
+  background: var(--amber-soft);
+  color: #774400;
+  font-weight: bold;
+  padding: 8px;
+  margin: 8px 0;
+}
+.tabs {
+  gap: 18px;
+  border-bottom: 2px solid var(--line);
+  margin: 16px 0;
+  color: var(--soft);
+}
+.tabs strong { border-bottom: 3px solid var(--green); color: var(--ink) }
+.groups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+.links { display: grid; grid-row: span 2; background: #eef5fb; padding: 12px }
+.settings h3, .result h3 { font-size: 1rem; margin: 0 0 4px }
+.matrix { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px }
+.matrix h3 { background: var(--desk); padding: 6px 10px }
+.line {
+  display: grid;
+  grid-template-columns: 8em;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
   gap: 6px;
-  cursor: pointer;
+  padding: 8px;
 }
-.check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--green);
-}
-.settings > .help,
-.settings > .error {
-  padding: 6px 20px 0;
-}
+.line + .line { border-top: 1px solid var(--line) }
+.line label { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: .86rem; overflow-wrap: anywhere }
+.line + .line span { display: none }
+.line input { width: 21px; height: 21px; accent-color: var(--green); cursor: pointer }
+.line input:disabled { cursor: default }
 .tenant {
   display: grid;
   gap: 10px;
@@ -460,38 +474,32 @@ dd {
 }
 /* A narrow window: the faces come first, because they are the goal. */
 @media (max-width: 860px) {
-  main {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .top, .settings > header {
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: space-between;
-  }
-  .settings > header span {
-    order: 1;
-    flex: 0 0 100%;
-    text-align: left;
-  }
-  th, td {
-    padding: 4px;
-    overflow-wrap: anywhere;
-  }
-  .row {
-    grid-template-columns: 1fr 1fr;
-  }
+  main { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 10px 12px }
+  .top { flex-wrap: wrap; gap: 8px; padding: 8px 12px }
+  .top h1 { font-size: 1rem }
+  .notice { flex-direction: column; font-size: .75rem; gap: 2px; text-align: center }
+  .panel, .screen { padding: 12px }
+  .panel, .settings button, input { scroll-margin-top: 195px }
   .people {
     order: -1;
+    position: sticky;
+    top: 54px;
+    z-index: 2;
+    background: var(--desk);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 0;
   }
-  .person {
-    min-height: 0;
-    grid-template-columns: 56px 1fr;
-    padding: 10px 14px;
-  }
-  .face {
-    width: 56px;
-    height: 56px;
-  }
+  .person { min-height: 0; grid-template-columns: 1fr; padding: 5px 2px; gap: 2px; text-align: center; justify-items: center; align-content: start; border-width: 2px }
+  .person h2 { font-size: .85rem }
+  .person small, .say { display: none }
+  .face { width: 40px; height: 40px }
+  .brief { display: block; font-size: .75rem; line-height: 1.3 }
+  .groups { gap: 8px }
+  .line { display: block }
+  .line label { display: flex; justify-content: space-between; min-height: 40px }
+  .line + .line span { display: inline }
+  th, td { padding: 4px; overflow-wrap: anywhere; font-size: .85rem }
 }
 /* A big booth display is read from further away. */
 @media (min-width: 1600px) and (min-height: 900px) {

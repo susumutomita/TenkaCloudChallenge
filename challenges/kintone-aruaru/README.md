@@ -25,12 +25,16 @@ This is unofficial material, not affiliated with Cybozu, Inc. kintone is a regis
 
 | | Real kintone | Practice mode (default) |
 | --- | --- | --- |
-| Where participants fix the app | kintone's own app settings, in a second window | Left side of the exercise page |
+| Where participants fix the app | kintone's own app settings, in a second window | Practice app on the exercise page |
 | Needs | A kintone environment and two users | Nothing |
 | Label on the page | "Real kintone" | "Practice mode (not kintone)" |
 | How to start | See "Run it on a real kintone" | Just deploy it |
 
 Practice mode imitates only the settings this exercise needs. It does not connect to kintone.
+
+Open the gear at the top right of the record list. On the Settings tab, choose App, Records or Fields under Permissions. Pressing Save changes only the draft. Press Update app and confirm with the same button to change Hinata’s list and the four faces. Cancel discards only the current edits.
+
+Use Tab and Shift+Tab to move, Space to toggle a checkbox, Enter to press a button and Esc to dismiss confirmation. The stacked mobile layout is specific to this exercise. The screens have not been compared with a live tenant.
 
 ## What the template creates
 

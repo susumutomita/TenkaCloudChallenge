@@ -48,6 +48,7 @@ class Browser:
     def settings(self, **change):
         for key, value in change.items():
             self.send("set", key=key, value=value)
+        self.send("save")
         return self.send("update")
 
 
@@ -59,7 +60,9 @@ class Practice(unittest.TestCase):
         browser = self.browser
         self.assertEqual(browser.faces("start"), ["leak", "risk", "nameless", "listed"])
         self.assertEqual(browser.faces("update"), ["fine", "risk", "nameless", "listed"])
-        saved = browser.send("set", key="recordDeletable", value=False)
+        edited = browser.send("set", key="recordDeletable", value=False)
+        self.assertFalse(edited["settings"]["pending"])
+        saved = browser.send("save")
         self.assertEqual(list(saved["people"].values()), ["fine", "risk", "nameless", "listed"])
         self.assertTrue(saved["settings"]["pending"], "saving alone reaches nobody")
         self.assertEqual(browser.faces("update"), ["fine", "fine", "nameless", "listed"])
@@ -73,6 +76,58 @@ class Practice(unittest.TestCase):
         self.assertEqual(set(view["people"].values()), {"fine"})
         self.assertEqual(view["code"], CODE)
         self.assertTrue(view["clock"]["finished"])
+
+    def test_every_editor_survives_reload_and_separates_cancel_save_and_publish(self):
+        for page, key, value, person in (
+            ("app", "recordDeletable", False, "kenta"),
+            ("field", "お名前", "READ", "hinata"),
+            ("record", "guestView", False, "nagi"),
+        ):
+            with self.subTest(page):
+                browser = Browser(self.browser.module)
+                browser.send("start")
+                baseline = browser.send("update")
+                browser.send("open", page=page)
+                edited = browser.send("set", key=key, value=value)
+                resumed = Browser(browser.module)
+                resumed.ticket = browser.ticket
+                self.assertEqual(resumed.send("look")["settings"], edited["settings"])
+                self.assertEqual(edited["settings"]["page"], page)
+                self.assertFalse(edited["settings"]["pending"])
+                self.assertEqual(resumed.send("cancel")["settings"], baseline["settings"])
+                resumed.send("open", page=page)
+                resumed.send("set", key=key, value=value)
+                saved = resumed.send("save")
+                self.assertTrue(saved["settings"]["pending"])
+                self.assertEqual(saved["settings"]["page"], "settings")
+                self.assertEqual(saved["people"], baseline["people"])
+                self.assertEqual(saved["screen"], baseline["screen"])
+                self.assertEqual(resumed.send("update")["people"][person], "fine")
+
+    def test_record_edit_and_delete_apply_to_nagi_only(self):
+        browser = self.browser
+        browser.send("start")
+        view = browser.settings(guestEdit=False, guestDelete=False)
+        for guest in view["screen"]["guests"]:
+            regular = guest["kind"] == "一般"
+            self.assertEqual(guest["checkable"], regular)
+            self.assertEqual(guest["deletable"], regular)
+        view = browser.settings(guestView=False)
+        self.assertFalse(view["settings"]["guestEdit"])
+        self.assertFalse(view["settings"]["guestDelete"])
+        self.assertTrue(browser.settings(guestEdit=True)["settings"]["guestView"])
+
+    def test_previous_signed_round_keeps_saved_changes(self):
+        browser = self.browser
+        browser.send("start")
+        state = browser.module.unseal(browser.ticket)
+        del state["page"]
+        for side in ("live", "draft"):
+            del state[side]["guestDelete"], state[side]["guestEdit"]
+        state["draft"]["guestView"] = False
+        browser.ticket = browser.module.seal(state)
+        self.assertEqual(browser.send("look")["settings"]["page"], "list")
+        self.assertEqual(browser.send("update")["people"]["nagi"], "fine")
 
     def test_shortcuts_leave_somebody_unhappy_and_nobody_gets_the_code(self):
         good = {"guestView": False, "recordDeletable": False, "お名前": "READ", "電話番号": "NONE"}
@@ -115,9 +170,11 @@ class Practice(unittest.TestCase):
 
     def test_settings_wait_for_the_start_and_again_forgets_the_round(self):
         browser = self.browser
-        self.assertFalse(browser.send("look")["settings"]["app"]["recordDeletable"] is False)
+        original = browser.send("look")["settings"]
+        self.assertTrue(original["app"]["recordDeletable"])
         untouched = browser.send("set", key="recordDeletable", value=False)["settings"]
-        self.assertTrue(untouched["untouched"] and untouched["app"]["recordDeletable"])
+        self.assertEqual(untouched, original)
+        self.assertTrue(untouched["app"]["recordDeletable"])
         browser.send("start")
         browser.settings(recordDeletable=False, お名前="READ", guestView=False)
         view = browser.send("again")
