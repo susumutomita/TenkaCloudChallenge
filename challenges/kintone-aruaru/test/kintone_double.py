@@ -84,6 +84,12 @@ class Tenant:
         rule = next((rule for rule in side["field"] if rule["code"] == field), None)
         return self.first(rule["entities"], login).get("accessibility", "NONE") if rule else "WRITE"
 
+    def record_access(self, side, login, record):
+        for rule in side["record"]:
+            if rule["filterCond"] == f'区分 in ("{record["区分"]["value"]}")':
+                return self.first(rule["entities"], login)
+        return dict.fromkeys(("viewable", "editable", "deletable"), True)
+
     def app(self, given, login, *flags, settings=False):
         app = self.apps.get(str(given["app"]))
         if not app or not (app["live"] or settings):
@@ -113,7 +119,7 @@ class Tenant:
                 raise Refused(403, "CB_NO02")
             number = str(len(self.apps) + 1)
             owner = {"entity": {"type": "USER", "code": login}, **dict.fromkeys(FLAGS, True)}
-            preview = {"fields": {}, "app": [owner], "field": []}
+            preview = {"fields": {}, "app": [owner], "field": [], "record": []}
             self.apps[number] = {
                 "name": given["name"], "creator": login, "preview": preview, "live": None,
                 "records": {}, "next": 1,
@@ -138,7 +144,11 @@ class Tenant:
                     raise Refused(400, "GAIA_FC01")
                 preview["fields"].update(given["properties"])
                 return {}
-            kind = {"PUT preview/app/acl.json": "app", "PUT preview/field/acl.json": "field"}[call]
+            kind = {
+                "PUT preview/app/acl.json": "app",
+                "PUT preview/field/acl.json": "field",
+                "PUT preview/record/acl.json": "record",
+            }[call]
             preview[kind] = given["rights"]
             return {}
         if call == "GET records.json":
@@ -148,7 +158,10 @@ class Tenant:
                 for code, value in record.items()
                 if code == "$id" or self.access(app["live"], login, code) != "NONE"
             }
-            return {"records": [shown(record) for record in app["records"].values()]}
+            return {"records": [
+                shown(record) for record in app["records"].values()
+                if self.record_access(app["live"], login, record).get("viewable")
+            ]}
         if call == "POST records.json":
             app, ids = self.app(given, login, "recordViewable", "recordAddable"), []
             for record in given["records"]:
@@ -178,5 +191,10 @@ class Tenant:
                 "editable": self.may(live, login, "recordEditable"),
                 "deletable": self.may(live, login, "recordDeletable"),
             }
-            return {"rights": [{"id": n, "record": record, "fields": fields} for n in given["ids"]]}
+            rights = []
+            for number in given["ids"]:
+                access = self.record_access(live, login, app["records"][number])
+                effective = {key: bool(value and access.get(key)) for key, value in record.items()}
+                rights.append({"id": number, "record": effective, "fields": fields})
+            return {"rights": rights}
         raise AssertionError(f"the exercise does not call {call}")
