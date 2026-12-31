@@ -25,6 +25,7 @@ GUESTS = tuple(
     for i, name in enumerate(("さくら", "いつき", "そら", "なぎ", "めい", "りく"), 1)
 )
 RIGHTS = ("recordViewable", "recordAddable", "recordEditable", "recordDeletable")
+GUEST_RIGHTS = ("guestView", "guestEdit", "guestDelete")
 STEPS = ("create", "form", "publish", "guests", "forget")
 SEED = os.environ.get("FLAG_SEED", "")
 
@@ -71,9 +72,9 @@ def work(opened, guests):
 def practice_round():
     app = dict.fromkeys(RIGHTS, True)
     # The names are hidden as well. The phone numbers were hidden too, but nobody published that.
-    live = {"app": app, "guestView": True, "field": {**dict.fromkeys(FIELDS, "WRITE"), NAME: "NONE"}}
+    live = {"app": app, **dict.fromkeys(GUEST_RIGHTS, True), "field": {**dict.fromkeys(FIELDS, "WRITE"), NAME: "NONE"}}
     draft = {**live, "field": {**live["field"], PHONE: "NONE"}}
-    return {"mode": "practice", "live": live, "draft": draft, "started": None, "finished": None}
+    return {"mode": "practice", "page": "list", "live": live, "draft": draft, "started": None, "finished": None}
 
 
 def practice_view(live):
@@ -87,20 +88,25 @@ def practice_view(live):
             "name": shown(NAME, name),
             "kind": shown(KIND, kind),
             "phone": shown(PHONE, phone),
-            "checkable": app["recordEditable"] and field[CAME] == "WRITE",
-            "deletable": app["recordDeletable"],
+            "checkable": app["recordEditable"] and field[CAME] == "WRITE" and (kind == REGULAR or live["guestEdit"]),
+            "deletable": app["recordDeletable"] and (kind == REGULAR or live["guestDelete"]),
         }
         for name, kind, phone in GUESTS if kind == REGULAR or live["guestView"]
     ]
 
 
 def practice_change(draft, key, value):
-    if key == "guestView" and isinstance(value, bool):
-        return {**draft, key: value}
-    if key in RIGHTS and isinstance(value, bool):
-        # Changing or deleting a record needs viewing it.
-        view = {"recordViewable": True} if value and key != "recordAddable" else {}
-        return {**draft, "app": {**draft["app"], **view, key: value}}
+    if isinstance(value, bool) and (key in RIGHTS or key in GUEST_RIGHTS):
+        guest = key in GUEST_RIGHTS
+        view, *dependent = GUEST_RIGHTS if guest else (RIGHTS[0], *RIGHTS[2:])
+        changed = {key: value}
+        if key == view and not value:
+            changed.update(dict.fromkeys(dependent, False))
+        if key in dependent and value:
+            changed[view] = True
+        if guest:
+            return {**draft, **changed}
+        return {**draft, "app": {**draft["app"], **changed}}
     if key in FIELDS and value in ("NONE", "READ", "WRITE"):
         return {**draft, "field": {**draft["field"], key: value}}
     raise ValueError("unknown setting")
@@ -385,7 +391,13 @@ def play(request):
     state = unseal(request.get("ticket"))
     if not state or state["mode"] != mode:
         state = kintone_round() if place else practice_round()
-    elif action == "again":
+    elif not place and "page" not in state:
+        # A signed practice ticket from the single-screen version.
+        state["page"] = "list"
+        for side in ("live", "draft"):
+            rights = state[side]
+            rights["guestEdit"] = rights["guestDelete"] = rights["guestView"]
+    if action == "again":
         state = kintone_round(state["app"]) if place else practice_round()
 
     ready = not place or len(state["done"]) == len(STEPS)
@@ -400,10 +412,23 @@ def play(request):
     if action == "start" and not state["started"]:
         state["started"] = now
     playing = state["started"] and not state["finished"]
-    if playing and not place and action == "set":
-        state["draft"] = practice_change(state["draft"], request.get("key"), request.get("value"))
-    if playing and not place and action == "update":
-        state["live"] = state["draft"]
+    if playing and not place:
+        draft = state["draft"]
+        if action == "open":
+            page = request.get("page")
+            if page not in ("list", "form", "settings", "app", "record", "field"):
+                raise ValueError("unknown page")
+            state["page"] = page
+            state.pop("edit", None)
+        elif action == "set":
+            state["edit"] = practice_change(state.get("edit", draft), request.get("key"), request.get("value"))
+        elif action in ("save", "cancel", "update"):
+            state["page"] = "list" if action == "update" else "settings"
+            if action == "save":
+                state["draft"] = state.get("edit", draft)
+            state.pop("edit", None)
+            if action == "update":
+                state["live"] = draft
 
     result = kintone_view(place, state) if place else practice_view(state["live"])
     people = feelings(*result)
@@ -430,10 +455,18 @@ def play(request):
         view["settingsUrl"] = f"https://{place['host']}/k/admin/app/flow?app={state['app']}"
         view["player"] = place["player"]
     else:
+        draft, live = state["draft"], state["live"]
+        changed = {
+            "app": draft["app"] != live["app"],
+            "record": any(draft[key] != live[key] for key in GUEST_RIGHTS),
+            "field": draft["field"] != live["field"],
+        }
         view["settings"] = {
-            **state["draft"],
-            "pending": state["draft"] != state["live"],
-            "untouched": state == {**practice_round(), "started": state["started"]},
+            **state.get("edit", state["draft"]),
+            "changed": [page for page in changed if changed[page]],
+            "pending": any(changed.values()),
+            "guests": GUESTS,
+            "page": state["page"],
         }
     if state["finished"]:
         view["code"] = f"TC{{smile_{SEED}}}"

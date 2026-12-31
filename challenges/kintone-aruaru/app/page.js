@@ -72,6 +72,12 @@ function act(action, change) {
     const shown = ({ state, offline }) =>
       JSON.stringify([offline, state && { ...state, ticket: 0, clock: state.clock?.elapsed === null }]);
     if (action !== "look" || shown(before) !== shown(ui)) render();
+    if (ui.state?.mode === "practice" && !["look", "set"].includes(action)) {
+      const panel = document.querySelector(".panel");
+      panel.tabIndex = -1;
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start" });
+    }
   });
   return queue;
 }
@@ -129,42 +135,34 @@ function person(id) {
       "div",
       {},
       h("h2", {}, name, h("small", {}, role)),
+      h("p", { class: "brief" }, t.brief[feeling]),
       h("p", { class: "say" }, t.say[id][feeling]),
     ),
+  );
+}
+function guestTable(guests, manager = false) {
+  const t = text().screen;
+  const cell = (value, warn) => value === null
+    ? h("td", { class: "hidden" }, t.hidden)
+    : h("td", { class: warn && !manager ? "leaking" : "calm" }, value);
+  return h("table", {},
+    h("thead", {}, h("tr", {}, [t.name, t.kind, t.phone, t.remove].map((x) => h("th", { scope: "col" }, x)))),
+    h("tbody", {}, guests.map(({name, kind, phone, deletable}) =>
+      h("tr", {}, cell(name), cell(t.categories[kind] ?? kind, kind === "秘密のゲスト"),
+        cell(phone, true), cell(deletable ? t.canRemove : t.cannotRemove, deletable)),
+    )),
   );
 }
 function staffScreen() {
   const t = text().screen;
   const { opened, guests } = ui.state.screen;
-  const cell = (value, className) =>
-    value === null
-      ? h("td", { class: "hidden" }, t.hidden)
-      : h("td", { class: className }, value);
   return h(
     "section",
     { class: "screen" },
     h("h2", {}, t.heading),
     ui.state.mode === "kintone" ? h("p", { class: "help" }, t.real) : null,
     opened
-      ? h(
-          "table",
-          {},
-          h("thead", {}, h("tr", {}, [t.name, t.kind, t.phone, t.remove].map((x) => h("th", { scope: "col" }, x)))),
-          h(
-            "tbody",
-            {},
-            guests.map((guest) =>
-              h(
-                "tr",
-                {},
-                cell(guest.name),
-                cell(t.categories[guest.kind] ?? guest.kind, guest.kind === "秘密のゲスト" ? "leaking" : undefined),
-                cell(guest.phone, "leaking"),
-                h("td", { class: guest.deletable ? "leaking" : "calm" }, guest.deletable ? t.canRemove : t.cannotRemove),
-              ),
-            ),
-          ),
-        )
+      ? guestTable(guests)
       : h("p", { class: "closed" }, t.closed),
   );
 }
@@ -188,97 +186,87 @@ function welcome() {
   );
 }
 
-/** `change` turns the new tick into the setting and its value. */
-function check(label, checked, change) {
-  return h(
-    "label",
-    { class: "check" },
-    h("input", {
-      type: "checkbox",
-      "aria-label": label.full,
-      checked,
-      onchange: ({ target }) => {
-        const [key, value] = change(target.checked);
-        act("set", { key, value });
-      },
-    }),
-    label.short,
-  );
-}
 function practiceSettings() {
   const t = text().settings;
-  const { settings } = ui.state;
-  let status = t.saved;
-  if (settings.pending) status = settings.untouched ? t.forgotten : t.pending;
-  return h(
-    "section",
-    { class: "panel settings" },
-    h(
-      "header",
-      { class: settings.pending ? "waiting" : undefined },
-      h("h2", {}, t.heading),
-      h("span", {}, status),
-      h(
-        "button",
-        { type: "button", class: "primary", "aria-label": t.update, disabled: ui.busy, onclick: () => act("update") },
-        ui.busy ? t.updating : t.update,
+  const s = ui.state.settings;
+  const button = (name, onclick, cls = "", disabled = false) =>
+    h("button", { type: "button", class: cls, onclick, disabled: disabled || ui.busy }, name);
+  const go = (name, page) => button(name, () => act("open", { page }), "link");
+  const bar = (...items) => h("div", { class: "bar" }, ...items);
+  const panel = (...items) => h("section", { class: "panel settings" }, ...items);
+  const foot = (cancel, label, commit) =>
+    h("div", { class: "foot" }, button(t.cancel, cancel), button(label, commit, "primary"));
+  if (s.page === "list") {
+    return panel(
+      h("small", {}, t.list),
+      bar(h("h2", {}, t.event), button("⚙ " + t.gear, () => act("open", { page: "form" }))),
+      guestTable(s.guests.map(([name, kind, phone]) => ({ name, kind, phone, deletable: true })), true),
+    );
+  }
+  const pages = ["app", "record", "field"];
+  const home = go(t.list, "list");
+  if (s.page === "form" || s.page === "settings") {
+    const form = s.page === "form";
+    const tab = (name, page) => s.page === page ? h("strong", {}, name) : go(name, page);
+    const dialog = h("dialog", { "aria-label": t.update },
+      h("h2", {}, t.update), h("p", {}, t.ask),
+      h("ul", {}, s.changed.map((page) => h("li", {}, t.titles[pages.indexOf(page)]))),
+      foot(() => dialog.close(), t.update, () => { dialog.close(); act("update"); }),
+    );
+    return panel(
+      home,
+      bar(h("h2", {}, t.heading), button(t.update, () => dialog.showModal(), "primary", !s.pending)),
+      h("p", { class: s.pending ? "pending" : "help" }, s.pending ? t.pending : t.saved),
+      h("div", { class: "tabs" },
+        tab(t.tabs[0], "form"), h("span", {}, t.tabs[1]), h("span", {}, t.tabs[2]), tab(t.tabs[3], "settings"),
       ),
-    ),
-    h(
-      "div",
-      { class: "group" },
-      h("h3", {}, t.app),
-      h(
-        "div",
-        { class: "row" },
-        h("strong", {}, t.everyone),
-        h(
-          "div",
-          {},
-          Object.entries(t.rights).map(([flag, name]) =>
-            check({ full: name, short: name }, settings.app[flag], (on) => [flag, on]),
-          ),
+      form ? h("div", { class: "form" },
+        h("h3", {}, t.event),
+        FIELDS.map((code) => h("label", {}, fieldName(code), h("input", { disabled: true }))),
+      ) : h("div", { class: "groups" },
+        t.groups.map((name) => h("div", {}, h("h3", {}, name), h("small", {}, t.unused))),
+        h("div", { class: "links" }, h("h3", {}, t.rights), pages.map((page, i) => go(t.links[i], page))),
+      ),
+      dialog,
+    );
+  }
+  function matrix(title, labels, keys, values) {
+    return h("div", { class: "matrix" }, title && h("h3", {}, title),
+      [t.me, "Everyone"].map((who, row) =>
+        h("div", { class: "line" }, h("strong", {}, who),
+          labels.map((label, i) => {
+            const field = s.page === "field";
+            const key = field ? keys : keys[i];
+            const checked = !row || (field ? (i ? values === "WRITE" : values !== "NONE") : values[key]);
+            return h("label", {},
+              h("span", {}, label),
+              h("input", {
+                type: "checkbox", checked, disabled: !row || !key,
+                "aria-label": [title, who, label].filter(Boolean).join(" "),
+                onchange: ({ target }) => {
+                  const on = target.checked;
+                  const value = field ? (i ? (on ? "WRITE" : "READ") : (on ? "READ" : "NONE")) : on;
+                  act("set", { key, value });
+                },
+              }),
+            );
+          }),
         ),
       ),
-    ),
-    h(
-      "div",
-      { class: "group" },
-      h("h3", {}, t.record),
-      h(
-        "div",
-        { class: "row" },
-        h("strong", {}, t.everyone),
-        check({ full: `${t.record} ${t.view}`, short: t.view }, settings.guestView, (on) => ["guestView", on]),
-      ),
-    ),
-    h(
-      "div",
-      { class: "group" },
-      h("h3", {}, t.field, h("small", {}, t.everyone)),
-      FIELDS.map((code) => {
-        const access = settings.field[code];
-        const name = fieldName(code);
-        return h(
-          "div",
-          { class: "row" },
-          h("strong", {}, name),
-          h(
-            "div",
-            {},
-            check({ full: `${name} ${t.view}`, short: t.view }, access !== "NONE", (on) => [
-              code,
-              on ? "READ" : "NONE",
-            ]),
-            check({ full: `${name} ${t.edit}`, short: t.edit }, access === "WRITE", (on) => [
-              code,
-              on ? "WRITE" : "READ",
-            ]),
-          ),
-        );
-      }),
-    ),
+    );
+  }
+  const body = {
+    app: () => matrix("", t.app, Object.keys(s.app), s.app),
+    record: () => matrix(t.condition, t.record, ["guestView", "guestEdit", "guestDelete"], s),
+    field: () => ["お名前", "電話番号"].map((code) => matrix(fieldName(code), t.record.slice(0, 2), code, s.field[code])),
+  };
+  return panel(
+    home, " › ", go(t.heading, "settings"),
+    h("h2", {}, t.titles[pages.indexOf(s.page)]),
     h("p", { class: "help" }, t.note),
+    h("small", {}, t.who),
+    body[s.page](),
+    foot(() => act("cancel"), t.save, () => act("save")),
   );
 }
 function tenantSettings() {
@@ -377,6 +365,7 @@ function render() {
   ui.focus = document.activeElement?.getAttribute?.("aria-label") ?? ui.focus;
   document.documentElement.lang = ui.language;
   document.title = t.title;
+  document.getElementById("notice").textContent = t.notice;
   document.getElementById("title").textContent = t.title;
   document.getElementById("language").textContent = t.language;
   const offline = document.getElementById("offline");

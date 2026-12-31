@@ -7,11 +7,14 @@
 The function goes in as readable source. The page goes in compressed, because CloudFormation
 takes at most 51,200 bytes of template. Everything is ASCII: other characters do not always survive.
 """
+import ast
 import base64
 import hashlib
+import io
 import pathlib
 import re
 import sys
+import tokenize
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "template.yaml"
@@ -67,10 +70,39 @@ def pack(data):
     return base64.b85encode(bytes(out)).decode()
 
 
+def compact(text):
+    """Keep executable Python as source, without comments, docstrings or continuation lines."""
+    tree = ast.parse(text)
+    lines = text.splitlines()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)) and ast.get_docstring(node):
+            doc = node.body.pop(0)
+            for i in range(doc.lineno - 1, doc.end_lineno):
+                lines[i] = ""
+    # Only NEWLINE ends a logical statement. NL inside brackets can become a space.
+    result, parts = [], []
+    for token in tokenize.generate_tokens(io.StringIO("\n".join(lines) + "\n").readline):
+        if token.type == tokenize.COMMENT:
+            lines[token.start[0] - 1] = token.line[:token.start[1]]
+        if token.type in (tokenize.NL, tokenize.NEWLINE):
+            line = lines[token.start[0] - 1]
+            if line.strip():
+                if not parts:
+                    indent = (len(line) - len(line.lstrip())) // 4
+                parts.append(line.strip())
+            if token.type == tokenize.NEWLINE:
+                result.append("  " * indent + " ".join(parts))
+                parts.clear()
+    code = "\n".join(result)
+    if ast.dump(ast.parse(code)) != ast.dump(tree):
+        raise ValueError("compaction changed the function")
+    return code
+
+
 def source():
     """app/index.py with the page inside, in ASCII."""
     packed = pack(page().encode())
-    text = (ROOT / "app" / "index.py").read_text("utf-8")
+    text = compact((ROOT / "app" / "index.py").read_text("utf-8"))
     text, count = re.subn(r'^PAGE = "".*$', lambda _: f'PAGE = "{packed}"', text, flags=re.M)
     assert count == 1
     return text.encode("ascii", "backslashreplace").decode()

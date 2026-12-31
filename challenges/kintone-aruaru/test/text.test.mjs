@@ -25,3 +25,18 @@ test("both languages say the same things, for every step and every feeling", () 
     },
   );
 });
+
+test("practice notices, tabs, rights and compact faces are available at both widths", () => {
+  for (const t of Object.values(TEXT)) {
+    assert.ok(t.notice && t.practice);
+    assert.equal(t.settings.tabs.length, 4);
+    assert.equal(t.settings.app.length, 7);
+    assert.equal(t.settings.record.length, 3);
+    for (const lines of Object.values(t.say)) {
+      for (const mood of Object.keys(lines)) assert.ok(t.brief[mood], mood);
+    }
+  }
+  assert.equal(TEXT.ja.notice, "サイボウズ株式会社とは関係のない、非公式の教材です");
+  assert.equal(TEXT.ja.practice, "練習モード（kintoneではありません）");
+  assert.equal(TEXT.ja.settings.pending, "反映前の変更があります");
+});
