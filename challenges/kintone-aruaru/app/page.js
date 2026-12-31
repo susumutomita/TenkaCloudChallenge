@@ -199,25 +199,33 @@ function practiceSettings() {
   if (s.page === "list") {
     return panel(
       h("small", {}, t.list),
-      bar(h("h2", {}, t.event), button("⚙ " + t.gear, () => act("open", { page: "settings" }))),
+      bar(h("h2", {}, t.event), button("⚙ " + t.gear, () => act("open", { page: "form" }))),
       guestTable(s.guests.map(([name, kind, phone]) => ({ name, kind, phone, deletable: true })), true),
     );
   }
   const pages = ["app", "record", "field"];
   const home = go(t.list, "list");
-  if (s.page === "settings") {
+  if (s.page === "form" || s.page === "settings") {
+    const form = s.page === "form";
+    const tab = (name, page) => s.page === page ? h("strong", {}, name) : go(name, page);
     const dialog = h("dialog", { "aria-label": t.update },
       h("h2", {}, t.update), h("p", {}, t.ask),
+      h("ul", {}, s.changed.map((page) => h("li", {}, t.titles[pages.indexOf(page)]))),
       foot(() => dialog.close(), t.update, () => { dialog.close(); act("update"); }),
     );
     return panel(
       home,
       bar(h("h2", {}, t.heading), button(t.update, () => dialog.showModal(), "primary", !s.pending)),
       h("p", { class: s.pending ? "pending" : "help" }, s.pending ? t.pending : t.saved),
-      h("div", { class: "tabs" }, t.tabs.map((name, i) => h(i === 3 ? "strong" : "span", {}, name))),
-      h("div", { class: "groups" },
-        h("div", { class: "links" }, h("h3", {}, t.rights), pages.map((page, i) => go(t.links[i], page))),
+      h("div", { class: "tabs" },
+        tab(t.tabs[0], "form"), h("span", {}, t.tabs[1]), h("span", {}, t.tabs[2]), tab(t.tabs[3], "settings"),
+      ),
+      form ? h("div", { class: "form" },
+        h("h3", {}, t.event),
+        FIELDS.map((code) => h("label", {}, fieldName(code), h("input", { disabled: true }))),
+      ) : h("div", { class: "groups" },
         t.groups.map((name) => h("div", {}, h("h3", {}, name), h("small", {}, t.unused))),
+        h("div", { class: "links" }, h("h3", {}, t.rights), pages.map((page, i) => go(t.links[i], page))),
       ),
       dialog,
     );
@@ -250,7 +258,7 @@ function practiceSettings() {
   const body = {
     app: () => matrix("", t.app, Object.keys(s.app), s.app),
     record: () => matrix(t.condition, t.record, ["guestView", "guestEdit", "guestDelete"], s),
-    field: () => FIELDS.map((code) => matrix(fieldName(code), t.record.slice(0, 2), code, s.field[code])),
+    field: () => ["お名前", "電話番号"].map((code) => matrix(fieldName(code), t.record.slice(0, 2), code, s.field[code])),
   };
   return panel(
     home, " › ", go(t.heading, "settings"),

@@ -32,9 +32,11 @@ This is unofficial material, not affiliated with Cybozu, Inc. kintone is a regis
 
 Practice mode imitates only the settings this exercise needs. It does not connect to kintone.
 
-Open the gear at the top right of the record list. On the Settings tab, choose App, Records or Fields under Permissions. Pressing Save changes only the draft. Press Update app and confirm with the same button to change Hinata’s list and the four faces. Cancel discards only the current edits.
+The gear at the top right of the record list opens the Form tab. Select Settings and find Permissions at the bottom of the left column. Choose App, Records or Fields. Only Name and Phone have field permissions configured.
 
-Use Tab and Shift+Tab to move, Space to toggle a checkbox, Enter to press a button and Esc to dismiss confirmation. The stacked mobile layout is specific to this exercise. The screens have not been compared with a live tenant.
+Save changes only the draft. Cancel discards the current edits. Press Update app, review the list of changed settings and confirm with the same button. Hinata’s list and the four faces reflect the change. The app returns to the record list. Use the gear again for the next change.
+
+Use Tab and Shift+Tab to move, Space to toggle a checkbox, Enter to press a button and Esc to dismiss confirmation. The stacked mobile layout is specific to this exercise. On December 31, 2026, the maintainer checked the English kintone interface for navigation, permission items and row order, saving, updating and the return to the list. The Japanese interface and 390px layout have not been compared with a live tenant.
 
 ## What the template creates
 

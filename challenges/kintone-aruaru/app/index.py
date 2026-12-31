@@ -416,14 +416,14 @@ def play(request):
         draft = state["draft"]
         if action == "open":
             page = request.get("page")
-            if page not in ("list", "settings", "app", "record", "field"):
+            if page not in ("list", "form", "settings", "app", "record", "field"):
                 raise ValueError("unknown page")
             state["page"] = page
             state.pop("edit", None)
         elif action == "set":
             state["edit"] = practice_change(state.get("edit", draft), request.get("key"), request.get("value"))
         elif action in ("save", "cancel", "update"):
-            state["page"] = "settings"
+            state["page"] = "list" if action == "update" else "settings"
             if action == "save":
                 state["draft"] = state.get("edit", draft)
             state.pop("edit", None)
@@ -455,9 +455,16 @@ def play(request):
         view["settingsUrl"] = f"https://{place['host']}/k/admin/app/flow?app={state['app']}"
         view["player"] = place["player"]
     else:
+        draft, live = state["draft"], state["live"]
+        changed = {
+            "app": draft["app"] != live["app"],
+            "record": any(draft[key] != live[key] for key in GUEST_RIGHTS),
+            "field": draft["field"] != live["field"],
+        }
         view["settings"] = {
             **state.get("edit", state["draft"]),
-            "pending": state["draft"] != state["live"],
+            "changed": [page for page in changed if changed[page]],
+            "pending": any(changed.values()),
             "guests": GUESTS,
             "page": state["page"],
         }

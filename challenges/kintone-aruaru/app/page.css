@@ -349,7 +349,10 @@ dialog::backdrop { background: #13232899 }
 }
 .tabs strong { border-bottom: 3px solid var(--green); color: var(--ink) }
 .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
-.links { display: grid; grid-row: span 2; background: #eef5fb; padding: 12px }
+.form label { display: block; margin: 8px 0; font-weight: bold }
+.form input { display: block; width: 100%; padding: 5px; border: 1px solid var(--line); background: var(--desk) }
+dialog ul { margin: 12px 0; padding-left: 1.5em; font-weight: bold }
+.links { display: grid; grid-column: 1; background: #eef5fb; padding: 12px }
 .settings h3, .result h3 { font-size: 1rem; margin: 0 0 4px }
 .matrix { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px }
 .matrix h3 { background: var(--desk); padding: 6px 10px }

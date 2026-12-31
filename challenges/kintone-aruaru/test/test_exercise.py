@@ -86,7 +86,9 @@ class Practice(unittest.TestCase):
             with self.subTest(page):
                 browser = Browser(self.browser.module)
                 browser.send("start")
-                baseline = browser.send("update")
+                self.assertEqual(browser.send("update")["settings"]["page"], "list")
+                browser.send("open", page="form")
+                baseline = browser.send("open", page="settings")
                 browser.send("open", page=page)
                 edited = browser.send("set", key=key, value=value)
                 resumed = Browser(browser.module)
@@ -103,6 +105,27 @@ class Practice(unittest.TestCase):
                 self.assertEqual(saved["people"], baseline["people"])
                 self.assertEqual(saved["screen"], baseline["screen"])
                 self.assertEqual(resumed.send("update")["people"][person], "fine")
+
+    def test_form_settings_changed_sections_and_return_to_list(self):
+        send = self.browser.send
+        self.assertEqual(send("start")["settings"]["page"], "list")
+        self.assertEqual(send("open", page="form")["settings"]["page"], "form")
+        self.assertEqual(send("open", page="settings")["settings"]["changed"], ["field"])
+        for page, key, expected in (
+            ("app", "recordDeletable", ["app", "field"]),
+            ("record", "guestView", ["app", "record", "field"]),
+        ):
+            send("open", page=page)
+            before = send("look")["settings"]["changed"]
+            self.assertEqual(send("set", key=key, value=False)["settings"]["changed"], before)
+            self.assertEqual(send("save")["settings"]["changed"], expected)
+        send("open", page="app")
+        send("set", key="recordDeletable", value=True)
+        self.assertEqual(send("save")["settings"]["changed"], ["record", "field"])
+        applied = send("update")["settings"]
+        self.assertEqual(applied["page"], "list")
+        self.assertEqual(applied["changed"], [])
+        self.assertFalse(applied["pending"])
 
     def test_record_edit_and_delete_apply_to_nagi_only(self):
         browser = self.browser
