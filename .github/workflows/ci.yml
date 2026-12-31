@@ -25,6 +25,7 @@ jobs:
     outputs:
       battle: ${{ steps.paths.outputs.battle }}
       capacity: ${{ steps.paths.outputs.capacity }}
+      grow: ${{ steps.paths.outputs.grow }}
     steps:
       - name: Checkout history for changed paths
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -43,6 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'grow=true' >> "$GITHUB_OUTPUT"
             echo 'battle=true' >> "$GITHUB_OUTPUT"
             echo "capacity=${RUN_CAPACITY:-false}" >> "$GITHUB_OUTPUT"
           else
@@ -76,6 +78,14 @@ jobs:
 
       - name: Validate catalog metadata and cross-references
         run: make agent-gate
+
+      - name: Test and typecheck Grow Your Service
+        if: needs.changes.outputs.grow == 'true'
+        working-directory: battles/grow-your-service/game
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun test
+          bun run typecheck
 
       - name: Install ac26 crypto battle test dependencies
         if: needs.changes.outputs.battle == 'true'

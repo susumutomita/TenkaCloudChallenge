@@ -1,0 +1,49 @@
+{
+  "$schema": "../../SCHEMA.json",
+  "id": "grow-your-service",
+  "name": "サービスを育てろ！",
+  "category": "Battle",
+  "status": "draft",
+  "visibility": "public",
+  "difficulty": 2,
+  "estimatedDuration": "1 年 5〜8 分 (何年でも)",
+  "shortDescription": "客が増えるサービスを、限られたお金で 1 年育てるゲーム。早く作りすぎても、遅すぎても伸びません。",
+  "instructions": "**1 年で、サービスを大きく育てよう**\n\n1. サービスを 1 つ選んで始める。\n2. 予報と混み具合を見て、工事を 1 つ選ぶ。選ばなくてもよい。\n3. **1 か月進める** を押す。12 か月で 1 年が終わる。\n\n早く作りすぎると、維持費でお金がなくなります。遅すぎると、客が去ります。得点は「お金 + 常連 × 3」の最高記録 ÷ 100 です。何年でも挑めます。",
+  "description": "チームごとに月単位で構成を変え、予算と処理能力の釣り合いを学ぶ。",
+  "tags": [
+    "capacity",
+    "cost"
+  ],
+  "exposedPorts": [],
+  "learningGoals": [
+    "予報から混み合う場所を見つけ、工事の時期を決める"
+  ],
+  "runtime": {
+    "provider": "local",
+    "engine": "bun",
+    "entry": "coordination/grow-your-service.ts"
+  },
+  "dashboard": {
+    "slots": {
+      "StatusPanel": "portal/StatusPanel.tsx"
+    }
+  },
+  "interTeamCoordination": {
+    "plugin": "coordination/grow-your-service.ts",
+    "name": "サービスを育てろ！",
+    "description": "客が増えるサービスを、限られたお金で 1 年育てるゲーム。早く作りすぎても、遅すぎても伸びません。",
+    "publicHint": true,
+    "stateBudget": {
+      "bytesPerTeam": 6144,
+      "baseBytes": 256
+    }
+  },
+  "i18n": {
+    "en": {
+      "name": "Grow Your Service!",
+      "shortDescription": "Grow a service for one year on a small budget. Building too early hurts as much as building too late.",
+      "instructions": "**Grow your service as far as you can in one year**\n\n1. Choose a service to begin.\n2. Look at the forecast and at how full each part is, then choose one work. You may also choose none.\n3. Press **Next month**. A year has 12 months.\n\nBuild too early and the running costs use up your money. Build too late and your customers leave. Your points are your best \"money + regular customers × 3\", divided by 100. Play as many years as you like.",
+      "description": "Teams balance capacity and cost one month at a time."
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "types": ["bun"],
+    "baseUrl": ".",
+    "paths": { "react": ["node_modules/@types/react"], "react/*": ["node_modules/@types/react/*"] }
+  },
+  "include": [
+    "src/**/*.ts",
+    "../coordination/**/*.ts",
+    "../portal/**/*.ts",
+    "../portal/**/*.tsx",
+    "../../crypto-battle/coordination/coordination-plugin-sdk.d.ts",
+    "../../crypto-battle/portal/portal-plugin-sdk.d.ts"
+  ]
+}

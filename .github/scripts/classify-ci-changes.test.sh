@@ -11,20 +11,23 @@ check() {
     exit 1
   fi
 }
-check $'battle=false\ncapacity=false' challenges/ac26-w3-nonce-reuse/local/participant/worker.py
-check $'battle=false\ncapacity=false' README.md
-check $'battle=true\ncapacity=true' .github/workflows/ci.yml
-check $'battle=true\ncapacity=true' .github/scripts/classify-ci-changes.sh
-check $'battle=false\ncapacity=false'
-check $'battle=true\ncapacity=false' battles/crypto-battle/dev/src/App.tsx
-check $'battle=true\ncapacity=true' battles/crypto-battle/game/src/reducer.ts
-check $'battle=true\ncapacity=true' battles/crypto-battle/game/src/state-size.test.ts
-check $'battle=true\ncapacity=true' battles/crypto-battle/game/bun.lock
-check $'battle=true\ncapacity=true' challenges/example/metadata.json battles/crypto-battle/game/package.json
-check $'battle=true\ncapacity=false' battles/crypto-battle/portal/StatusPanel.tsx
-check $'battle=true\ncapacity=false' battles/crypto-battle/coordination/crypto-battle.ts
-check $'battle=true\ncapacity=true' battles/crypto-battle/metadata.json
-printf 'CI path routing: 13 cases passed\n'
+check $'battle=false\ncapacity=false\ngrow=false' challenges/ac26-w3-nonce-reuse/local/participant/worker.py
+check $'battle=false\ncapacity=false\ngrow=false' README.md
+check $'battle=true\ncapacity=true\ngrow=true' .github/workflows/ci.yml
+check $'battle=true\ncapacity=true\ngrow=true' .github/scripts/classify-ci-changes.sh
+check $'battle=false\ncapacity=false\ngrow=false'
+check $'battle=true\ncapacity=false\ngrow=false' battles/crypto-battle/dev/src/App.tsx
+check $'battle=true\ncapacity=true\ngrow=false' battles/crypto-battle/game/src/reducer.ts
+check $'battle=true\ncapacity=true\ngrow=false' battles/crypto-battle/game/src/state-size.test.ts
+check $'battle=true\ncapacity=true\ngrow=false' battles/crypto-battle/game/bun.lock
+check $'battle=true\ncapacity=true\ngrow=false' challenges/example/metadata.json battles/crypto-battle/game/package.json
+check $'battle=true\ncapacity=false\ngrow=false' battles/crypto-battle/portal/StatusPanel.tsx
+check $'battle=true\ncapacity=false\ngrow=false' battles/crypto-battle/coordination/crypto-battle.ts
+check $'battle=true\ncapacity=true\ngrow=false' battles/crypto-battle/metadata.json
+check $'battle=false\ncapacity=false\ngrow=true' battles/grow-your-service/game/src/rules.ts
+check $'battle=false\ncapacity=false\ngrow=true' battles/grow-your-service/portal/StatusPanel.tsx
+check $'battle=true\ncapacity=false\ngrow=true' battles/crypto-battle/portal/portal-plugin-sdk.d.ts
+printf 'CI path routing: 16 cases passed\n'
 
 # A move out of the Battle tree must retain the deleted source in both diff modes.
 fixture=$(mktemp -d)
@@ -42,6 +45,6 @@ git -C "$fixture" mv battles/crypto-battle/game/src/example.ts archive/example.t
 git -C "$fixture" commit -qm 'Move source outside Battle'
 for range in "$base...HEAD" "$base..HEAD"; do
   actual=$(git -C "$fixture" diff --no-renames --name-only "$range" | bash "$classifier")
-  [[ "$actual" == $'battle=true\ncapacity=true' ]] || exit 1
+  [[ "$actual" == $'battle=true\ncapacity=true\ngrow=false' ]] || exit 1
 done
 printf 'CI rename routing: PR and push cases passed\n'
