@@ -37,6 +37,7 @@ services:
     restart: "no"
 
   wordpress:
+    user: "33:33"
     build:
       context: ./wordpress
       dockerfile: Dockerfile
@@ -69,7 +70,7 @@ services:
     volumes:
       - wp_data:/var/www/html
     ports:
-      - "127.0.0.1:18080:80" # WordPress site (challenge surface)
+      - "127.0.0.1:18080:8080" # WordPress site (challenge surface)
     healthcheck:
       # Ready = Apache is serving AND the two file signals this problem plants are
       # reachable AND the REST root answers (routed into index.php by the rewrite;
@@ -82,7 +83,7 @@ services:
           "CMD",
           "php",
           "-r",
-          "exit((@file_get_contents('http://127.0.0.1/server-logs/access.log')!==false&&@file_get_contents('http://127.0.0.1/wp-content/plugins/legacy-contact-form/readme.txt')!==false&&@file_get_contents('http://127.0.0.1/wp-json/')!==false)?0:1);",
+          "exit((@file_get_contents('http://127.0.0.1:8080/server-logs/access.log')!==false&&@file_get_contents('http://127.0.0.1:8080/wp-content/plugins/legacy-contact-form/readme.txt')!==false&&@file_get_contents('http://127.0.0.1:8080/wp-json/')!==false)?0:1);",
         ]
       interval: "5s"
       timeout: "5s"

@@ -138,4 +138,5 @@ chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/wp-config.php.bak" "${DOCROOT}/wp-
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then
 # runs the passed command, e.g. apache2-foreground).
+unset FLAG_SEED
 exec docker-entrypoint.sh "$@"
