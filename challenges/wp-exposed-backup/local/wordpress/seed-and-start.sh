@@ -120,19 +120,6 @@ cat > "${DOCROOT}/wp-content/debug.log" <<LOG
 [02-Jul-2026 09:18:44 UTC] PHP Notice:  wp_enqueue_script was called incorrectly.
 LOG
 
-# Directory listing is on for /internal only, as on a host that somebody set up wrongly. The
-# leftovers are sent as UTF-8 text: otherwise a browser downloads two of them and garbles the Japanese.
-cat > /etc/apache2/conf-enabled/zz-leftovers.conf <<'CONF'
-<Directory /var/www/html/internal>
-    Options +Indexes
-    AllowOverride None
-    Require all granted
-</Directory>
-<FilesMatch "^(handover\.txt|db-backup\.sql|wp-config\.php\.bak|debug\.log)$">
-    ForceType "text/plain; charset=utf-8"
-</FilesMatch>
-CONF
-
 chmod -R a+rX "${DOCROOT}/wp-content/backups" "${DOCROOT}/internal"
 chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/wp-config.php.bak" "${DOCROOT}/wp-content/debug.log"
 
