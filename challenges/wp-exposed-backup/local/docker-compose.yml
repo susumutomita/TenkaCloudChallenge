@@ -49,7 +49,7 @@ services:
       WORDPRESS_DB_NAME: wordpress
       # Per-deploy random secret injected by `make local`; the four checkpoint
       # flags are derived from it inside the container.
-      FLAG_SEED: "${FLAG_SEED:-local-dev-seed}"
+      FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
       # ポートを焼き込まない (Issue 399)。local play は空いているポートへ再割り当てするので、
       # DB に保存された siteurl が 18080 のままだと、19080 で開いた参加者は WordPress の
       # canonical redirect で 18080 = **別の問題**へ飛ばされる。リクエストの Host から
@@ -103,7 +103,7 @@ services:
       WORDPRESS_DB_USER: wordpress
       WORDPRESS_DB_PASSWORD: wordpress
       WORDPRESS_DB_NAME: wordpress
-      FLAG_SEED: "${FLAG_SEED:-local-dev-seed}"
+      FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
     volumes:
       - wp_data:/var/www/html
       - ./wpinit/init.sh:/usr/local/bin/init.sh:ro
@@ -119,7 +119,7 @@ services:
       wpinit:
         condition: service_completed_successfully
     environment:
-      FLAG_SEED: "${FLAG_SEED:-local-dev-seed}"
+      FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
     ports:
       - "127.0.0.1:18081:8081" # loopback /verify
     healthcheck:

@@ -9,7 +9,7 @@ services:
     environment:
       # Per-deploy random secret injected by `make local`; the flag and the admin
       # password are derived from it inside the container.
-      FLAG_SEED: "${FLAG_SEED:-local-dev-seed}"
+      FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
     ports:
       - "127.0.0.1:18080:8080" # challenge surface
       - "127.0.0.1:18081:8081" # loopback /verify

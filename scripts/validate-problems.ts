@@ -726,6 +726,12 @@ function checkCompatibilityTokens(value: unknown, field: string): ValidationErro
   return errors;
 }
 
+export function checkComposeSeed(source: string): ValidationError[] {
+  return /\$\{FLAG_SEED:?-/.test(source)
+    ? ["FLAG_SEED must not have a Compose fallback"]
+    : [];
+}
+
 function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
   const runtime = meta.runtime as { entry?: unknown } | undefined;
   const errors: ValidationError[] = [
@@ -741,6 +747,8 @@ function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
     errors.push("runtime.entry is required for a container problem");
   } else if (!existsSync(join(dir, entry))) {
     errors.push(`runtime.entry "${entry}" not found`);
+  } else if ((meta.runtime as { engine?: unknown }).engine === "compose") {
+    errors.push(...checkComposeSeed(readFileSync(join(dir, entry), "utf8")));
   }
   const scoringKind = (meta.scoring as { kind?: unknown } | undefined)?.kind;
   // [TenkaCloud#2252] container 問題の採点はコンテナ /verify への委譲のみ:

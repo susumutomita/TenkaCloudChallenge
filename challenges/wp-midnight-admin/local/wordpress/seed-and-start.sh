@@ -25,7 +25,11 @@
 # everything to 127.0.0.1 only.
 set -e
 
-FLAG_SEED="${FLAG_SEED:-local-dev-seed}"
+case "${FLAG_SEED:-}" in
+  local-dev-seed|*[[:space:]]*) echo "Invalid FLAG_SEED" >&2; exit 1 ;;
+  ?*) ;;
+  *) echo "FLAG_SEED is required" >&2; exit 1 ;;
+esac
 
 # Same derivation the verify container and wpinit use:
 # TC{<prefix>_<sha256("flag:<id>:<seed>")[:20]>}. The checkpoint id is mixed in so
