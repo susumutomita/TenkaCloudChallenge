@@ -8,7 +8,7 @@ WORKDIR /app
 COPY app/ ./
 USER node
 
-EXPOSE 8080 8081
+EXPOSE 8080
 
 # node:sqlite is behind --experimental-sqlite on Node 22.
 CMD ["node", "--experimental-sqlite", "server.mjs"]

@@ -64,7 +64,8 @@ sqli-demo/
 └── local/
     ├── docker-compose.yml
     ├── Dockerfile
-    └── app/server.mjs
+    ├── app/server.mjs       # :8080
+    └── verify/server.mjs    # :8081 /verify
 ```
 
 すべての公開portはループバック限定で、`make local-down`により初期状態へ戻せます。
