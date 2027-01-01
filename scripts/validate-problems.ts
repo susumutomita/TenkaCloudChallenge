@@ -16,6 +16,7 @@ import { dirname, join, relative, sep } from "node:path";
 import Ajv2020 from "ajv";
 import addFormats from "ajv-formats";
 import { checkSimulationOverlay } from "./validate-simulation-overlay";
+import { checkSeedContract } from "./seed-contract";
 
 // このリポジトリは TenkaCloud 本体の `problems/` 配下に git submodule として mount
 // される設計のため、 catalog アセット (battles/ challenges/ SCHEMA.json) は repo
@@ -748,7 +749,8 @@ function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
   } else if (!existsSync(join(dir, entry))) {
     errors.push(`runtime.entry "${entry}" not found`);
   } else if ((meta.runtime as { engine?: unknown }).engine === "compose") {
-    errors.push(...checkComposeSeed(readFileSync(join(dir, entry), "utf8")));
+    const source = readFileSync(join(dir, entry), "utf8");
+    errors.push(...checkComposeSeed(source), ...checkSeedContract(String(meta.id), dirname(join(dir, entry)), source));
   }
   const scoringKind = (meta.scoring as { kind?: unknown } | undefined)?.kind;
   // [TenkaCloud#2252] container 問題の採点はコンテナ /verify への委譲のみ:
