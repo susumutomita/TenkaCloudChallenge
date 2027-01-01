@@ -44,30 +44,6 @@ FLAG_ORPHAN_PLUGIN="$(flag_for orphan-plugin wpplugin)"
 DOCROOT="/var/www/html"
 mkdir -p "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
 
-# Enable the standard WordPress rewrite so the REST API answers at /wp-json/... —
-# the recon path the investigation uses. The stock image serves the plain URL
-# fallback /?rest_route=/... out of the box, but the pretty /wp-json/ path (and the
-# healthcheck below) needs everything that is not a real file/dir routed into
-# index.php. Real files (the access log, the plugin readme, /wp-admin, /wp-login.php)
-# still serve directly because of the !-f / !-d conditions. wpinit then sets the
-# permalink structure so WordPress registers its internal /wp-json/ → rest_route
-# rules on top of this Apache-level routing.
-cat > /etc/apache2/conf-available/zz-wp-rewrite.conf <<'CONF'
-<Directory /var/www/html>
-    Options FollowSymLinks
-    AllowOverride All
-    Require all granted
-    RewriteEngine On
-    RewriteBase /
-    RewriteRule ^index\.php$ - [L]
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule . /index.php [L]
-</Directory>
-CONF
-a2enmod rewrite >/dev/null 2>&1 || true
-a2enconf zz-wp-rewrite >/dev/null
-
 # --- checkpoint: login-trail --------------------------------------------------
 # A served access log the ops team kept in the public web root. It captured a
 # brute-force burst of failed logins from one unfamiliar IP (203.0.113.66, a
