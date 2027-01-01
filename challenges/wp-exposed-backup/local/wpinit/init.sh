@@ -6,7 +6,11 @@
 # logging in as admin is NOT the intended path; the neglected backup file is.
 set -e
 
-FLAG_SEED="${FLAG_SEED:-local-dev-seed}"
+case "${FLAG_SEED:-}" in
+  local-dev-seed|*[[:space:]]*) echo "Invalid FLAG_SEED" >&2; exit 1 ;;
+  ?*) ;;
+  *) echo "FLAG_SEED is required" >&2; exit 1 ;;
+esac
 ADMIN_PW="admin-$(printf '%s' "admin:${FLAG_SEED}" | sha256sum | cut -c1-16)"
 
 # The DB is already up (compose depends_on: db service_healthy) and the WordPress

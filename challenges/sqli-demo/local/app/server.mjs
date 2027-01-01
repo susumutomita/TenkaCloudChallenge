@@ -34,7 +34,10 @@ function requestUrl(target, base) {
   }
 }
 
-const FLAG_SEED = process.env.FLAG_SEED ?? "local-dev-seed";
+const FLAG_SEED = process.env.FLAG_SEED;
+if (!FLAG_SEED || /\s/.test(FLAG_SEED) || FLAG_SEED === "local-dev-seed") {
+  throw new Error("A per-run FLAG_SEED is required");
+}
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const FLAG = `TC{sqli_${sha256(`flag:${FLAG_SEED}`).slice(0, 20)}}`;
 // Derived from the seed → unknowable, so the only way in is the injection.

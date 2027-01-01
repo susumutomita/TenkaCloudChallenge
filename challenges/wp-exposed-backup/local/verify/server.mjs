@@ -21,7 +21,10 @@ import { createServer } from "node:http";
  * Bound to 127.0.0.1 only by the compose file.
  */
 
-const FLAG_SEED = process.env.FLAG_SEED ?? "local-dev-seed";
+const FLAG_SEED = process.env.FLAG_SEED;
+if (!FLAG_SEED || /\s/.test(FLAG_SEED) || FLAG_SEED === "local-dev-seed") {
+  throw new Error("A per-run FLAG_SEED is required");
+}
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
 // checkpointId → flag, matching seed-and-start.sh's flag_for(). The key set here
