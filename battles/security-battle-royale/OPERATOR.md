@@ -2,6 +2,15 @@
 
 This page contains the answers and what the participants are not told. Do not hand it out.
 
+## Choose the event revision
+
+The default `RepoRef` follows `main` so that a new setup can pick up catalog
+updates without editing the template. The branch can move between team setups.
+For a repeatable event, record the reviewed repository URL and its full commit
+SHA, then use the same `RepoUrl` and `RepoRef` for every team and replacement.
+The Compose binary checksum covers the downloaded tool only. Review the
+repository revision separately.
+
 ## Before the event
 
 Deploy the problem for one team of your own and play it through once.
