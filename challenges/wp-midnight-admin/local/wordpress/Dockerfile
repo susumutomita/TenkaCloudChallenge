@@ -19,6 +19,9 @@ COPY legacy-contact-form /usr/src/legacy-contact-form
 RUN chmod +x /usr/local/bin/seed-and-start.sh \
  && cp /etc/ssl/certs/ca-certificates.crt /usr/src/wordpress/wp-includes/certificates/ca-bundle.crt
 
+COPY zz-wp-rewrite.conf /etc/apache2/conf-available/zz-wp-rewrite.conf
+RUN a2enmod rewrite && a2enconf zz-wp-rewrite
+
 # Apache and the initializer share the wp_data owner.
 RUN sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf \
  && sed -i 's/\*:80>/*:8080>/' /etc/apache2/sites-available/000-default.conf \

@@ -17,6 +17,7 @@ import Ajv2020 from "ajv";
 import addFormats from "ajv-formats";
 import { checkLocalCompose } from "./local-compose";
 import { checkSimulationOverlay } from "./validate-simulation-overlay";
+import { checkSeedContract } from "./seed-contract";
 
 // このリポジトリは TenkaCloud 本体の `problems/` 配下に git submodule として mount
 // される設計のため、 catalog アセット (battles/ challenges/ SCHEMA.json) は repo
@@ -754,7 +755,7 @@ function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
       errors.push("Compose entry must be a regular file");
     } else {
       const source = readFileSync(path, "utf8");
-      errors.push(...checkComposeSeed(source));
+      errors.push(...checkComposeSeed(source), ...checkSeedContract(meta.id, dirname(path), source));
       if (runtime.provider === "docker") errors.push(...checkLocalCompose(source));
     }
   }
