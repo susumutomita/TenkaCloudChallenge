@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from infra.cleanup import Blocked, End, Item, Removal, destroy, retire_team
 from infra.runtime import Dispatcher, Refused, Request
@@ -108,5 +109,50 @@ class DestroyTests(TestCase):
         self.client.owner = "other"
         with self.assertRaises(Refused):
             destroy(self.store, END, proofs)
+        self.assertFalse(self.client.deleted)
+        self.assertTrue(self.client.present)
+
+
+    def test_duplicate_receipt_does_not_authorize_any_deletion(self):
+        blue, green = self.history()
+        before = tuple(self.client.entries)
+        with self.assertRaises(Blocked) as refusal:
+            destroy(self.store, END, (blue, green, blue))
+        self.assertIn(SCOPE.team, refusal.exception.teams)
+        self.assertEqual(tuple(self.client.entries), before)
+        self.assertFalse(self.client.deleted)
+        self.assertTrue(self.client.present)
+
+    def test_receipt_with_wrong_scope_does_not_authorize_any_deletion(self):
+        blue, green = self.history()
+        wrong_scope = replace(GREEN, region="us-east-1")
+        wrong_record = replace(green.terminal.record, scope=wrong_scope)
+        wrong = replace(green, terminal=replace(green.terminal, record=wrong_record))
+        before = tuple(self.client.entries)
+        with self.assertRaises(Blocked) as refusal:
+            destroy(self.store, END, (blue, wrong))
+        self.assertIn(GREEN.team, refusal.exception.teams)
+        self.assertEqual(tuple(self.client.entries), before)
+        self.assertFalse(self.client.deleted)
+        self.assertTrue(self.client.present)
+
+    def test_inconsistent_inventory_cannot_start_deletion(self):
+        proofs = self.history()
+        before = tuple(self.client.entries)
+        original = self.client.list_object_versions
+
+        def inconsistent(**kwargs):
+            page = original(**kwargs)
+            if kwargs.get("KeyMarker"):
+                # A contradictory listing cannot establish the latest version.
+                for kind in ("Versions", "DeleteMarkers"):
+                    for row in page.get(kind, []):
+                        row["IsLatest"] = True
+            return page
+
+        with patch.object(self.client, "list_object_versions", side_effect=inconsistent):
+            with self.assertRaises(Refused):
+                destroy(self.store, END, proofs)
+        self.assertEqual(tuple(self.client.entries), before)
         self.assertFalse(self.client.deleted)
         self.assertTrue(self.client.present)
