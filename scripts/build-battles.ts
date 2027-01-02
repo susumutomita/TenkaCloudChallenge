@@ -162,11 +162,6 @@ if (import.meta.main) {
     const file = join(ROOT, path);
     if (existsSync(file) && readFileSync(file, "utf8") === text) continue;
     if (check) outdated.push(path);
-    // Only for one run of the checks: it hands over what it built.
-    if (check) {
-      const packed = Buffer.from(Bun.gzipSync(text)).toString("base64");
-      for (const line of packed.match(/.{1,4000}/gu) ?? []) console.log(`built:${line}`);
-    }
     else writeFileSync(file, text);
     if (!check) console.log(`Wrote ${path} (${Math.ceil(Buffer.byteLength(text) / 1024)} KiB)`);
   }
