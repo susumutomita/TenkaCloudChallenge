@@ -1580,7 +1580,18 @@ export default function FastMovePanel(props: PortalSlotProps) {
         the LEAK button, because this is the moment the choice is actually made.
       */}
       {(selectedOrder?.task.kind === "rotor-encrypt" || selectedOrder?.task.kind === "caesar-shift" || selectedOrder?.task.kind === "rsa-encrypt") && (
-        <div id="tc-cipher-answer" className="tc-input-panel">
+        <form
+          id="tc-cipher-answer"
+          className="tc-input-panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (submitting || !cipherAnswer.trim()) return;
+            void runOrder(
+              () => submitCipher(client, selectedOrder.id, cipherAnswer.trim().split(/\s+/)),
+              (next) => cipherFeedback(next, selectedOrder.id, locale),
+            );
+          }}
+        >
           <strong style={{ fontSize: "12px" }}>{selectedOrder.task.kind === "rotor-encrypt" ? "Rotor · CIPHER" : selectedOrder.task.kind === "rsa-encrypt" ? "RSA · CIPHER" : copy.cipherTitle} · {selectedOrder.id.replace(/^.*-c/, "ORDER #")}</strong>
           {selectedOrder.task.kind === "caesar-shift" && selectedOrder.task.rung === "vigenere" && <CipherScoring order={selectedOrder} wrongCost={projection.wrongProveCost} locale={locale} />}
           {selectedOrder.task.kind === "rotor-encrypt" ? <RotorMaterials task={selectedOrder.task} locale={locale} /> : selectedOrder.task.kind === "rsa-encrypt" ? <RsaMaterials task={selectedOrder.task} locale={locale} /> : selectedOrder.task.rung === "vigenere" ? <VigenereMaterials task={selectedOrder.task} locale={locale} /> : <>
@@ -1625,15 +1636,11 @@ export default function FastMovePanel(props: PortalSlotProps) {
             placeholder={selectedOrder.task.kind === "rotor-encrypt" ? (locale === "ja" ? "暗号の4文字（0〜3、空白区切り）" : "Four encrypted digits (0–3, spaces)") : selectedOrder.task.kind === "rsa-encrypt" ? (locale === "ja" ? "暗号の答え（整数1個）" : "Encrypted answer (one integer)") : selectedOrder.task.kind === "caesar-shift" ? (selectedOrder.task.plaintext.length === 1 ? (locale === "ja" ? "数字1個" : "One number") : (locale === "ja" ? "数字を半角スペースで区切って入力" : "Numbers separated by spaces")) : copy.cipherAnswer}
           />
           <button
-            type="button"
+            type="submit"
             className="tc-submit-small tc-cipher-button"
             disabled={submitting || !cipherAnswer.trim()}
-            onClick={() => void runOrder(
-              () => submitCipher(client, selectedOrder.id, cipherAnswer.trim().split(/\s+/)),
-              (next) => cipherFeedback(next, selectedOrder.id, locale),
-            )}
           >{submitting ? copy.running : `${copy.cipher} · +${selectedOrder.points}`}</button>
-        </div>
+        </form>
       )}
 
       {/*
