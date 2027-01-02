@@ -112,7 +112,7 @@ export default function OrderQueue({ projection, locale, selectedId, onSelect, r
 
 export const ORDER_QUEUE_CSS = `
 .tc-order-queue{position:sticky;top:var(--below-bar,8px);z-index:5;display:flex;flex-direction:column;background:#f6f8fb;border-radius:12px;box-shadow:0 4px 12px #1e3a5f14;max-height:48vh;overflow:hidden}
-.tc-order-open{min-height:0;overflow:auto;scrollbar-gutter:stable;scroll-padding-block:36px 8px}
+.tc-order-open{min-height:0;overflow:auto;scroll-padding-block:36px 8px}
 .tc-workspace,.tc-result-anchor{scroll-margin-top:calc(48vh + 24px + var(--below-bar,0px))}
 .tc-workspace :is(input,select,button,summary),.tc-hunt-workspace :is(input,select,button,summary){scroll-margin-top:calc(48vh + 64px + var(--below-bar,0px));scroll-margin-bottom:64px}
 .tc-order-notice{flex:none;font-size:13px;font-weight:650;line-height:1.45;color:#174e78;padding:6px 12px}.tc-order-notice:empty{display:none}

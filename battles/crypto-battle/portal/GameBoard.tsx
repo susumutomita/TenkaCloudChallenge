@@ -66,7 +66,7 @@ const COPY = {
     duel: "じゃんけん",
     title: "LIVE MATCH",
     orderBelt: "ORDER BELT",
-    noOrders: "次の Order を待っています…",
+    noOrders: "次のお題を待っています…",
     reward: "報酬",
     time: "残り",
     leakRate: "パス",
