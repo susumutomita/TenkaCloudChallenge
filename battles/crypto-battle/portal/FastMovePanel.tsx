@@ -236,7 +236,7 @@ export const FAST_MOVE_COPY = {
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     pausedTitle: "SCORING IS PAUSED",
     pausedStart: "The organizer has paused scoring. You can press I'M READY when it resumes.",
-    pausedPlay: "The clock of the match stands still. You can send answers when it resumes.",
+    pausedPlay: "The clocks of the Orders stand still too. The time left at the top of the page goes on. You can send answers when scoring resumes.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
       "The match begins once every team says it is ready. Orders start arriving then, and you lose no points while you wait. The time of the event itself goes on meanwhile.",
@@ -403,7 +403,7 @@ export const FAST_MOVE_COPY = {
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
     pausedTitle: "採点を一時停止しています",
     pausedStart: "主催者が採点を一時停止しています。再開すると、「準備完了」を押せます。",
-    pausedPlay: "試合の時計も止まっています。再開すると、答えを送れます。",
+    pausedPlay: "お題の時計も止まっています。画面の上の「のこり」の時間は進みます。再開すると、答えを送れます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
       "全チームが準備完了になると始まり、お題が届きはじめます。待っているあいだに、減点されることはありません。大会の残り時間は、待っているあいだも進みます。",
@@ -993,7 +993,7 @@ ${SUCCESS_CSS}
 .tc-input-panel>.tc-submit-small:disabled{opacity:1;background:#9fb5cd;color:#fff}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
-.tc-result-anchor{position:sticky;z-index:20;bottom:16px;width:100%;max-width:460px;justify-self:end;max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tc-result-anchor{position:sticky;z-index:20;bottom:16px;width:100%;max-width:460px;justify-self:end;max-height:50vh;overflow-x:hidden;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -1352,7 +1352,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
           >{submitting ? copy.starting : projection.ready.me ? (projection.ready.total === 1 ? copy.starting : copy.readyDone) : copy.ready}</button>
           <p className="tc-gate-note">
             {projection.ready.total === 1 ? null : `${copy.readyCount(projection.ready.count, projection.ready.total)} · `}
-            {copy.waitingNote(Math.round(matchMinutes(projection)))}
+            {paused ? null : copy.waitingNote(Math.round(matchMinutes(projection)))}
           </p>
           {projection.ready.total > 1 ? (
             <button
@@ -1434,7 +1434,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
       {completionPending && orderReceipt ? <div className="tc-ticket">
         <h2>{orderReceipt.id.replace(/^.*-c/, "ORDER #")} · {locale === "ja" ? "完了" : "Completed"}</h2>
         <p>{orderReceipt.item ? (locale === "ja" ? "このお題は完了です。横取りアイテムを獲得しました。アイテム欄から相手を選んで使えます。" : "This Order is complete. You acquired a score item. Choose an opponent in your inventory to use it.") : (locale === "ja" ? `このお題の回答は完了しました。獲得した得点は ${orderReceipt.points} 点です。` : `This Order is complete. You earned ${orderReceipt.points} points.`)}</p>
-        <p>{locale === "ja" ? "続けるときは「次のお題へ」、または上の一覧から別のお題を選んでください。" : "Choose Next Order or select another Order from the queue to continue."}</p>
+        <p>{!orders.length ? (locale === "ja" ? "次のお題が届くのを待っています。届くと、下のボタンで進めます。" : "Waiting for the next Order. When it arrives, go on with the button below.") : locale === "ja" ? "続けるときは「次のお題へ」、または上の一覧から別のお題を選んでください。" : "Choose Next Order or select another Order from the queue to continue."}</p>
         <button type="button" className="tc-submit-small" disabled={!orders.length} onClick={() => { setCompletionPending(false); setFeedback(null); }}>{locale === "ja" ? "次のお題へ →" : "Next Order →"}</button>
       </div> : <>
       {selectedOrder && (
