@@ -41,7 +41,9 @@ flag_for() {
 FLAG_LOGIN_TRAIL="$(flag_for login-trail wplogin)"
 FLAG_ORPHAN_PLUGIN="$(flag_for orphan-plugin wpplugin)"
 
-DOCROOT="/var/www/html"
+# Render into a fresh private directory before checking the persistent volume.
+DOCROOT=$(mktemp -d)
+trap 'rm -rf -- "$DOCROOT"' EXIT
 mkdir -p "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
 
 # --- checkpoint: login-trail --------------------------------------------------
@@ -114,11 +116,9 @@ cat >> "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt" <<README
 ops audit token (do not ship to production): ${FLAG_ORPHAN_PLUGIN}
 README
 
-# Make the two file signals world-readable the way a misconfigured host would leave
-# them. Directory listing is NOT enabled — that is a different problem's lesson.
-chmod -R a+rX "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
-chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/server-logs/access.log" \
-  "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt"
+/usr/local/bin/install-files.sh "$DOCROOT" /var/www/html
+rm -rf -- "$DOCROOT"
+trap - EXIT
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then
 # runs the passed command, e.g. apache2-foreground).
