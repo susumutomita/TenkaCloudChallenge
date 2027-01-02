@@ -274,7 +274,7 @@ export const FAST_MOVE_COPY = {
     mpcLesson:
       "You submitted a masked subtotal. Adding every office’s subtotal cancels the masks and gives the remainder of the combined total. This is the secure-computation (MPC) mechanism.",
     prime: "p (the divisor)",
-    cipher: "CIPHER",
+    cipher: "SUBMIT",
     huntCipher: "HUNT · CIPHER KEY",
     huntCipherHint:
       "These teams have published enough pairs to give their key away on the rung shown. Subtract the plaintext from the ciphertext, position by position, and take the remainder -- on a Caesar rung the first column is enough. Submit the key as a number.",
@@ -442,7 +442,7 @@ export const FAST_MOVE_COPY = {
     mpcLesson:
       "覆面を足し引きした小計を提出しました。各拠点の小計を足すと覆面が打ち消し合い、合計を割る数で割った余りが得られます。これが秘密計算 (MPC) の仕組みです。",
     prime: "p (割る数)",
-    cipher: "CIPHER",
+    cipher: "答えを送る",
     huntCipher: "HUNT · 暗号鍵",
     huntCipherHint:
       "以下のチームは、表示された段で鍵が割れるだけの対を公開しています。暗号文から平文を位置ごとに引いて余りを取ってください。シーザーの段なら最初の 1 列で足ります。鍵は数字で提出します。",
