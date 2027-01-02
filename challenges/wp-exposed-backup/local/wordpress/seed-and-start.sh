@@ -33,7 +33,9 @@ FLAG_EXPOSED_CONFIG="$(flag_for exposed-config wpconfig)"
 FLAG_DEBUG_LOG="$(flag_for debug-log wpdebug)"
 FLAG_DIR_LISTING="$(flag_for dir-listing wpindex)"
 
-DOCROOT="/var/www/html"
+# Render into a fresh private directory before checking the persistent volume.
+DOCROOT=$(mktemp -d)
+trap 'rm -rf -- "$DOCROOT"' EXIT
 mkdir -p "${DOCROOT}/wp-content/backups" "${DOCROOT}/internal"
 
 # A robots.txt that tries to "hide" the leftover folders — which, of course, only
@@ -120,8 +122,9 @@ cat > "${DOCROOT}/wp-content/debug.log" <<LOG
 [02-Jul-2026 09:18:44 UTC] PHP Notice:  wp_enqueue_script was called incorrectly.
 LOG
 
-chmod -R a+rX "${DOCROOT}/wp-content/backups" "${DOCROOT}/internal"
-chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/wp-config.php.bak" "${DOCROOT}/wp-content/debug.log"
+/usr/local/bin/install-files.sh "$DOCROOT" /var/www/html
+rm -rf -- "$DOCROOT"
+trap - EXIT
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then
 # runs the passed command, e.g. apache2-foreground).
