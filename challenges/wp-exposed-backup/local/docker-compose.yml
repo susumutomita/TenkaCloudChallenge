@@ -40,6 +40,8 @@ services:
     user: "33:33"
     build:
       context: ./wordpress
+      additional_contexts:
+        volume_setup: ../../../runtimes/wordpress-volume
       dockerfile: Dockerfile
     depends_on:
       db:
@@ -89,6 +91,8 @@ services:
   wpinit:
     build:
       context: ../../../runtimes/wordpress-cli
+      additional_contexts:
+        startup: ./wpinit
     # Match the debian WordPress image's www-data uid so WP-CLI can use the shared
     # docroot volume and its generated wp-config.php.
     user: "33:33"
@@ -108,7 +112,6 @@ services:
       FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
     volumes:
       - wp_data:/var/www/html
-      - ./wpinit/init.sh:/usr/local/bin/init.sh:ro
     entrypoint: ["sh", "/usr/local/bin/init.sh"]
     restart: "no"
 
