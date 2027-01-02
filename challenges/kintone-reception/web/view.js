@@ -156,52 +156,45 @@ ${button("settings", t("アプリの設定を開く", "Open app settings"), true
 <small>${t("受付の人は「Everyone（ほかの全員）」に入ります。", "Everyone means all other users, including reception staff.")}</small>`;
 }
 function hints() {
-  const help = [
-    [
-      10,
-      t(
-        "保存だけでは届きません。今の名簿に反映されたか確かめましょう。",
-        "Saving alone does not change the list. Check whether your changes were applied.",
-      ),
-    ],
-    [
-      15,
-      t(
-        "アプリは名簿全体、レコードは1人ぶん、フィールドは項目ごとに、できることを決めます。",
-        "App permissions cover the whole list, records cover individual guests, and fields cover items within a row.",
-      ),
-    ],
-    [
-      25,
-      t(
-        "事件を1つ選び、ひなたさんと自分の表を見比べましょう。設定を1つ変えて保存し、アプリを更新して、変わったところを探しましょう。",
-        "Pick one incident. Compare the two lists, change one setting, save and update the app. Check what changed.",
-      ),
-    ],
-  ];
   return (
-    "<details><summary>" +
-    t("ヒント（模擬版は減点なし）", "Hints (no deductions in this mock)") +
-    "</summary>" +
-    help
-      .map(
-        ([cost, body], i) =>
-          `<details><summary>${t("ヒント", "Hint")} ${i + 1} · −${cost} ${t("点", "pts")}</summary><p>${body}</p></details>`,
+    '<section id="hints"><h2>' +
+    t("ヒント", "Hints") +
+    "</h2>" +
+    snapshot.costs
+      .map((cost, i) =>
+        snapshot.hints[i]
+          ? `<p>${i + 1}. ${t(...snapshot.hints[i])}</p>`
+          : button(
+              "hint" + i,
+              `${t("ヒント", "Hint")} ${i + 1} · −${cost} ${t("点", "pts")}`,
+            ),
       )
-      .join("") +
-    "</details>"
+      .join(" ") +
+    "</section>"
   );
+}
+function score() {
+  const { solved, points, wrong } = snapshot;
+  return `<section id="score"><h2>${solved ? t("獲得点", "Score") : t("獲得できる点", "Available points")} · ${points} / 100</h2>
+  ${
+    solved
+      ? t("正解です", "Correct")
+      : `<p>${t("4つ直すと合言葉が出ます。設定の変更は無料、誤答は1回5点の減点です。", "Prevent all four incidents to get the code. Changes are free. Each wrong answer costs 5 points.")}</p>
+  <label for="answer">${t("模擬合言葉", "Mock code")}<input id="answer" type="text" autocomplete="off" maxlength="64"></label>
+  ${button("submit", t("送信", "Submit"))} <span id="wrong">${t("誤答", "Incorrect submissions")} · ${wrong}</span>`
+  }</section>`;
 }
 function list() {
   const { events, complete } = snapshot.result;
   const left = events.filter(([, ok]) => !ok).length;
   return `<h1>${complete ? t("何も起きない、いい一日でした", "A good day with no incidents") : t("このままだと、こうなります", "Here’s what could happen")}</h1>
-${complete ? t("クリアです。模擬版では合言葉は発行しません。", "Complete. This mock issues no passphrase.") : `<p>${t("もうすぐイベントです。お客さまの名簿は kintone で作りました。今のうちに設定を直して、4つの事件を、起きないようにしてください。", "The event is almost here. Adjust the settings on your kintone guest list to prevent four incidents.")} <strong>${t("あと" + left + "つ", left + " left")}</strong></p>`}
+${complete ? (snapshot.solved ? t("正解です", "Correct") : snapshot.phrase ? t("クリアです。模擬合言葉を下の欄に入力してください。", "Complete. Enter the mock code below.") + " <code>" + snapshot.phrase + "</code>" : button("read", t("合言葉をもう一度見る", "Show code again"))) : `<p>${t("もうすぐイベントです。お客さまの名簿は kintone で作りました。今のうちに設定を直して、4つの事件を、起きないようにしてください。", "The event is almost here. Adjust the settings on your kintone guest list to prevent four incidents.")} <strong>${t("あと" + left + "つ", left + " left")}</strong></p>`}
 ${cards(events)}
 ${complete ? `<p class="lesson">${t("プログラムを書かずにアプリを作れても、「だれに見せるか」「だれが消せるか」は、だれかが考えて決めるまで決まりません。", "You can build an app without coding. Someone still has to decide who can see the list and who can delete entries.")}</p>${button("settings", t("アプリの設定を開く", "Open app settings"))}` : guidance()}
 <h2>${t("受付のひなたさんが、いま名簿を開くと", "What Hinata sees at reception")}</h2>${table(snapshot.desk)}
 <h2>${t("あなたの名簿", "Your list")}</h2><p>${t("管理者なので全部見えます。だから、事件のもとに気づけません。", "As an administrator you see everything. That can hide the cause of an incident.")}</p>${table(snapshot.admin)}
-${complete ? "" : hints()}
+${complete || snapshot.solved ? "" : hints()}
+${score()}
 ${button("reset", t("最初から", "Start over"))}`;
 }
 const groups = {
@@ -276,33 +269,47 @@ async function observe(value) {
     const next = await response.json();
     if (!next.result || next.result.events.length !== 4) throw Error();
     snapshot = next;
-    draft = { ...snapshot.settings };
+    draft = { ...snapshot.draft };
     retry = null;
-    view = "list";
+    view = value.action === "save" ? "settings" : "list";
   } catch {
     snapshot = null;
   }
   busy = false;
   draw();
   main.focus();
+  if (value.action === "hint")
+    document.querySelector("#hints")?.scrollIntoView();
+  else if (value.action === "submit")
+    document.querySelector("#score")?.scrollIntoView();
+  else window.scrollTo(0, 0);
 }
 main.onchange = ({ target }) => {
-  edit[target.id] = target.checked;
+  if (target.type === "checkbox") edit[target.id] = target.checked;
 };
 main.onclick = ({ target }) => {
   const action = target.dataset.action;
   if (!action || busy) return;
+  if (action === "read") return observe("read");
   if (action === "retry") return observe(retry);
-  if (action === "publish") return observe(draft);
+  const send = (action, value = null) =>
+    observe({ action, value, revision: snapshot.revision });
+  if (action === "save") return send(action, edit);
+  if (action === "publish") return send(action);
+  if (action.startsWith("hint")) return send("hint", Number(action.slice(4)));
+  if (action === "submit") {
+    const answer = document.querySelector("#answer");
+    if (!answer.value.trim()) return answer.focus();
+    return send(action, answer.value.trim());
+  }
   if (action === "reset") {
     view = "reset";
-    return observe("start");
+    return send(action);
   }
-  if (action === "save") draft = edit;
-  view = action === "save" ? "settings" : action;
+  view = action;
   edit = { ...draft };
   draw();
   main.focus();
   window.scrollTo(0, 0);
 };
-observe("start");
+observe("read");

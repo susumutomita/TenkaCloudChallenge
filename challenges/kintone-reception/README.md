@@ -4,9 +4,9 @@ A real kintone subscription will be required for the planned event edition. This
 
 You manage a guest list. Read the four stories, from a rumor before the event to a call that evening. Compare the two lists. Open app settings, save a change and press Update app. Prevent all four incidents to finish.
 
-From this directory with Python 3.11 or later, run `python3 local.py` and [open the list](http://127.0.0.1:8091/). The header switches between English and Japanese. Reload to start again. Stop with Ctrl+C. There is no time limit, cloud resource, Region or charge.
+From this directory with Python 3.11 or later, run `python3 local.py` and [open the list](http://127.0.0.1:8091/). The header switches between English and Japanese. Reload to resume the same team. Start over resets the list and preserves scoring. Stop with Ctrl+C. There is no time limit, cloud resource, Region or charge.
 
-The web client keeps drafts and published observations separate within one tab. The loopback server accepts only hypothetical choices over fixed fictional data. The pure judge observes outcomes. No operation grants access or edits or deletes guest data. Failed checks hide the previous results until retry. No passphrases, scoring penalties, service integration, authentication or hosted teams are implemented.
+Each server instance models one team in memory. Tabs on the same port share the draft and published list. This is for one trusted local operator, with no hosted team authentication. The loopback server accepts only hypothetical choices over fixed fictional data. The pure judge observes outcomes. No operation grants access or edits or deletes guest data. Failed checks hide the previous results until retry. Only a completed published list reveals a synthetic server-generated code. Submit it for up to 100 points. Hints cost 10, 15 and 25 points once each. Each wrong submission costs 5. A correct submission locks the score. Restart the server to start a fresh deployment. No external scoring service is connected.
 
 ## Verification
 
@@ -18,10 +18,10 @@ PYTHONPATH=. python3 test/browser.py
 
 The second command needs Python Playwright and Chromium. It exercises both languages at two viewport widths and regenerates evidence. Physical devices, first-time users and live services remain untested. The root gate does not run the mock tests.
 
-Reference only — [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681. Official distribution unreleased. Neither Terraform nor the provider runs here.
+Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681. Official distribution unreleased. The browser never launches Terraform. A separate [loopback test](test/terraform/README.md) ran Terraform 1.14.3 with the locally built provider against a TLS fake.
 
 ## Terraform lifecycle simulation
 
-The unit tests exercise lifecycle.py independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.
+The server uses lifecycle.py for publication and reset. Unit tests also cover removal independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.
 
 Failures and confirmation of absence are test inputs. The model contains no actual Terraform configuration, storage, locking, timing controls, artifact verification or cloud operations.

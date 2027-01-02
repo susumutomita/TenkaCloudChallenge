@@ -250,3 +250,16 @@ summary {
   color: var(--act);
   padding: 12px 0;
 }
+#answer {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  font: 16px monospace;
+}
+label[for="answer"] {
+  display: block;
+}
+code {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}

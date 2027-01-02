@@ -3,7 +3,9 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from judge import INITIAL, simulate
+from threading import Lock
+
+from game import deploy, exchange
 
 WEB = Path(__file__).with_name("web")
 FILES = {"/": ("index.html", "text/html"), "/view.js": ("view.js", "text/javascript"),
@@ -36,17 +38,21 @@ class Preview(BaseHTTPRequestHandler):
             if not 0 < size <= 512:
                 return self.send_error(400)
             data = json.loads(self.rfile.read(size))
-            if data == "start":
-                data = INITIAL
-            if (not isinstance(data, dict) or data.keys() != INITIAL.keys()
-                    or any(type(v) is not bool for v in data.values())):
-                return self.send_error(400)
+            with self.server.lock:
+                self.server.game, payload = exchange(self.server.game, data)
         except ValueError:
             return self.send_error(400)
-        self.reply(json.dumps(dict(settings=data, **simulate(data))).encode(), "application/json")
+        self.reply(json.dumps(payload).encode(), "application/json")
+
+
+class TeamServer(ThreadingHTTPServer):
+    def __init__(self, port=0):
+        super().__init__(("127.0.0.1", port), Preview)
+        self.game = deploy()
+        self.lock = Lock()
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 8091), Preview) as server:
+    with TeamServer(8091) as server:
         print("http://127.0.0.1:8091/", flush=True)
         server.serve_forever()
