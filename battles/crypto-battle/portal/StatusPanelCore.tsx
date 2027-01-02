@@ -169,7 +169,7 @@ const COPY: Record<Locale, Copy> = {
   ja: {
     title: "PROVE / LEAK / HUNT — 状態",
     intro: "自チームの Contract Queue、Vault、全チーム共通の Public Ledger を 30 秒ごとに更新表示します。",
-    notConfigured: "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。",
+    notConfigured: "試合に接続できません。ページを再読み込みし、直らなければ主催者に連絡してください。",
     loading: "最初の更新を待っています…",
     badProjection: "試合データの形式を認識できませんでした — 推測表示はせず、何も表示しません。",
     coordinationStatus: (kind: string) => `coordination status: ${kind} — 再試行しています。`,

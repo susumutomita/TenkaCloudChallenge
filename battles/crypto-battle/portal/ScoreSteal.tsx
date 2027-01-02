@@ -42,8 +42,8 @@ export function ScoreItemOrder({
       <ol>
         <li>
           {ja
-            ? "問題ページの「AWS Consoleを開く」でログインしてから、下のリンクを開きます。"
-            : "Sign in using Open AWS Console on the problem page, then open the link below."}
+            ? "メニューの「SSO 資格情報」でAWSの画面を開いてから、このページに戻って下のリンクを開きます。"
+            : "Open the AWS Console from SSO Credentials in the menu, then come back to this page and open the link below."}
           <br />
           <a
             className="tc-submit-small"

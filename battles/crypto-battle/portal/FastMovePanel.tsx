@@ -93,10 +93,11 @@ export interface Feedback {
    * animation and changed no pixel -- the live run reported it as
    * 「提出しているのに反応がないからわからん」, and a player who cannot tell
    * "rejected again" from "nothing happened" stops being able to iterate. Used
-   * as the banner's React key (so the node remounts and the pop replays) and
-   * shown on the banner from the second attempt onward.
+   * as the banner's React key (so the node remounts and the pop replays).
    */
   readonly attempt: number;
+  /** How many answers to the same Order were refused in a row, shown from the second one onward. */
+  readonly misses?: number;
   readonly reward?: number;
   readonly total?: number;
   /**
@@ -181,8 +182,6 @@ export const FAST_MOVE_COPY = {
     hintsHint: "Open hints one step at a time. Check the next penalty before opening.",
     hintBuy: (cost: number) => cost === 0 ? "OPEN THE NEXT HINT (no penalty)" : `OPEN THE NEXT HINT (-${cost})`,
     hintsExhausted: "Every hint on this Order is open.",
-    hintOpened: "HINT OPENED",
-    hintOpenedBody: (cost: number) => cost === 0 ? "No penalty · the next step is in this Order’s hints." : `-${cost} · the next step is in this Order’s hints.`,
     send: "SUBMIT",
     running: "SUBMITTING…",
     leakRate: "pass",
@@ -232,12 +231,20 @@ export const FAST_MOVE_COPY = {
     unavailable: "The match service is unavailable.",
     ended: "MATCH ENDED",
     endedBody:
-      "Time is up. The scores and the public records stay as they were at the end. To play again, ask the organizer for a new match.",
+      "The scores stay as they were at the end. To play again, ask the organizer for a new match.",
+    endedCost: "An Order that was still open at the end counts as a missed deadline.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
+    pausedTitle: "SCORING IS PAUSED",
+    pausedStart: "The organizer has paused scoring. You can press I'M READY when it resumes.",
+    pausedPlay: "The clocks of the Orders stand still too. The time left at the top of the page goes on. You can send answers when scoring resumes.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
-      "Nothing is running yet. The match begins once every team says it is ready — Orders start arriving then, and the clock starts with them. A match set up ahead of time costs you nothing while it waits.",
-    waitingNote: (minutes: number) => `Once started, the match runs ${minutes} minutes.`,
+      "The match begins once every team says it is ready. Orders start arriving then, and you lose no points while you wait. The time of the event itself goes on meanwhile.",
+    // One team alone has nobody to wait for.
+    aloneTitle: "PRESS THE BUTTON TO START",
+    aloneBody:
+      "Orders start arriving when you press I'M READY. Until then you lose no points. The time left at the top of the page already counts down.",
+    waitingNote: (minutes: number) => `Started now, the match runs ${minutes} minutes.`,
     ready: "I'M READY",
     readyDone: "READY — waiting for the others",
     readyCount: (count: number, total: number) => `${count} of ${total} teams ready`,
@@ -245,7 +252,7 @@ export const FAST_MOVE_COPY = {
     start: "START THE MATCH",
     starting: "STARTING…",
     startSuccess: "MATCH STARTED",
-    startBody: "The first Orders are on the belt.",
+    startBody: "Your first Order has arrived.",
     fheTitle: "HOMOMORPHIC ENCRYPTION — encrypted addition model",
     fheUse: "USED FOR: verifying a total without seeing anyone's amount",
     fheWhy: "WHY IT WORKS: the sum contains the content total plus the hiding-number total; the judge uses the separate input keys and original left values to subtract the hiding numbers",
@@ -274,7 +281,7 @@ export const FAST_MOVE_COPY = {
     mpcLesson:
       "You submitted a masked subtotal. Adding every office’s subtotal cancels the masks and gives the remainder of the combined total. This is the secure-computation (MPC) mechanism.",
     prime: "p (the divisor)",
-    cipher: "CIPHER",
+    cipher: "SUBMIT",
     huntCipher: "HUNT · CIPHER KEY",
     huntCipherHint:
       "These teams have published enough pairs to give their key away on the rung shown. Subtract the plaintext from the ciphertext, position by position, and take the remainder -- on a Caesar rung the first column is enough. Submit the key as a number.",
@@ -282,7 +289,7 @@ export const FAST_MOVE_COPY = {
     cipherUse: "USED FOR: the oldest cipher there is — here to show you what breakable feels like",
     cipherWhy: "WHY IT BREAKS: shifting is reversible, and the shift IS the key — one leaked pair gives it away",
     cipherHelp:
-      "DO THIS: shift each symbol forward by your key, wrapping at the end. Symbols or numbers both work",
+      "DO THIS: shift each symbol forward by your key, wrapping at the end. Write your answer with the numbers below the symbols",
     cipherKey: "your key (private)",
     cipherKeyZero: " (adding it changes nothing: write the row itself with the small numbers above)",
     cipherAlphabet: "the symbols, in order",
@@ -347,8 +354,6 @@ export const FAST_MOVE_COPY = {
     hintsHint: "1 段ずつ説明を開きます。次の減点を確認してから開いてください。",
     hintBuy: (cost: number) => cost === 0 ? "次のヒントを開く（減点なし）" : `次のヒントを開く（-${cost}）`,
     hintsExhausted: "この Order のヒントはすべて開きました。",
-    hintOpened: "ヒントを開きました",
-    hintOpenedBody: (cost: number) => cost === 0 ? "減点なし · 下に表示されています" : `-${cost} · 下に表示されています`,
     send: "答えを送る",
     running: "送信中…",
     leakRate: "パス",
@@ -393,12 +398,19 @@ export const FAST_MOVE_COPY = {
     unavailable: "試合サービスに接続できません。",
     ended: "試合終了",
     endedBody:
-      "時間になりました。得点と公開記録は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
+      "得点は、終わったときのまま残ります。もう一度遊ぶときは、主催者に新しい試合を頼んでください。",
+    endedCost: "終わるまで答えていなかったお題は、時間切れとして減点されています。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
+    pausedTitle: "採点を一時停止しています",
+    pausedStart: "主催者が採点を一時停止しています。再開すると、「準備完了」を押せます。",
+    pausedPlay: "お題の時計も止まっています。画面の上の「のこり」の時間は進みます。再開すると、答えを送れます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
-      "まだ何も動いていません。全チームが準備完了になった時点で始まり、そこから ORDER が届き、時計も動きはじめます。先に用意しておいた試合が、待っているあいだに減点されることはありません。",
-    waitingNote: (minutes: number) => `始めると ${minutes} 分の試合になります。`,
+      "全チームが準備完了になると始まり、お題が届きはじめます。待っているあいだに、減点されることはありません。大会の残り時間は、待っているあいだも進みます。",
+    aloneTitle: "ボタンを押すと始まります",
+    aloneBody:
+      "「準備完了」を押すと、お題が届きはじめます。押すまでは、減点されません。画面の上の「のこり」の時間は、押す前から進んでいます。",
+    waitingNote: (minutes: number) => `いま始めると、試合は ${minutes} 分です。`,
     ready: "準備完了",
     readyDone: "準備完了 — 相手を待っています",
     readyCount: (count: number, total: number) => `${total} チーム中 ${count} チームが準備完了`,
@@ -442,7 +454,7 @@ export const FAST_MOVE_COPY = {
     mpcLesson:
       "覆面を足し引きした小計を提出しました。各拠点の小計を足すと覆面が打ち消し合い、合計を割る数で割った余りが得られます。これが秘密計算 (MPC) の仕組みです。",
     prime: "p (割る数)",
-    cipher: "CIPHER",
+    cipher: "答えを送る",
     huntCipher: "HUNT · 暗号鍵",
     huntCipherHint:
       "以下のチームは、表示された段で鍵が割れるだけの対を公開しています。暗号文から平文を位置ごとに引いて余りを取ってください。シーザーの段なら最初の 1 列で足ります。鍵は数字で提出します。",
@@ -450,7 +462,7 @@ export const FAST_MOVE_COPY = {
     cipherUse: "つかいみち: 一番古い暗号。ここで「破れる暗号」を体験しておく",
     cipherWhy: "しくみ: ずらして戻すだけ。ずらし幅が鍵 ── だから 1 組漏れると引き算で割れる",
     cipherHelp:
-      "やること: 各記号を鍵の数だけ後ろへずらし、終わりまで来たら先頭へ戻る。記号でも数字でも入力できます",
+      "やること: 各記号を鍵の数だけ後ろへずらし、終わりまで来たら先頭へ戻る。答えは、絵の下の数字で書きます",
     cipherKey: "自分の鍵 (非公開)",
     cipherKeyZero: "（足しても変わりません。暗号にする列を、上の小さな番号で書けば正解です）",
     cipherAlphabet: "記号の並び順",
@@ -499,6 +511,11 @@ export function closedReason(projection: CryptoBattleProjection | null, eventOve
   if (eventOver) return "event";
   if (!projection || projection.phase === "waiting") return null;
   return projection.phase === "ended" || (projection.matchRemainingMs ?? 1) <= 0 ? "match" : null;
+}
+
+/** What open Orders cost is taken off when the match ends, so the points before are not the result. */
+export function finalScore(projection: CryptoBattleProjection | null): number | undefined {
+  return projection?.phase === "ended" ? projection.teams[projection.vault.teamId]?.score : undefined;
 }
 
 export function isClosed(projection: CryptoBattleProjection | null, eventOver = false): boolean {
@@ -899,7 +916,7 @@ ${SUCCESS_CSS}
 .tc-secondary-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:10px}
 .tc-tactics{border:1px solid #cfd8e3;border-radius:10px;background:#eef3f8}.tc-tactics>summary{cursor:pointer;padding:10px 12px;font-size:12px;font-weight:900}.tc-tactics>summary span{display:block;margin-top:3px;color:#5f6b7a;font-size:11px;font-weight:500}.tc-tactics-body{display:grid;gap:10px;padding:0 10px 10px}
 .tc-hunt-card,.tc-rotate-card{border:1px solid #cfd8e3;border-radius:10px;padding:10px;background:#fff}
-.tc-hunt-workspace{scroll-margin-top:calc(48vh + 24px)}
+.tc-hunt-workspace{scroll-margin-top:calc(48vh + 24px + var(--below-bar,0px))}
 .tc-card-title{font-size:12px;font-weight:900;letter-spacing:.07em}.tc-card-hint{font-size:11px;color:#5f6b7a;margin:3px 0 8px}.tc-card-warn{font-size:11px;font-weight:700;color:#a4341c;margin:0 0 8px}
 .tc-target-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
 .tc-target-chip{border:1px solid #b6c2cf;border-radius:999px;background:#fff;padding:6px 9px;cursor:pointer;font-size:11px}
@@ -953,6 +970,7 @@ ${SUCCESS_CSS}
 .tc-gate{display:grid;justify-items:start;gap:10px;padding:18px;border:1px solid #cfd8e3;border-radius:12px;background:#fff;width:100%;min-width:0}
 .tc-gate-title{font-size:15px;font-weight:900;letter-spacing:.08em}
 .tc-gate-body{margin:0;font-size:13px;line-height:1.7;color:#3b4a5a}
+.tc-final-score{font-size:28px;line-height:1.2;color:#16212e}
 .tc-gate-note{margin:0;font-size:11px;color:#5f6b7a}
 .tc-start-button{font-size:15px;font-weight:900;letter-spacing:.06em;padding:12px 22px;border-radius:10px;border:1px solid #0f5c9e;background:#0972d3;color:#fff;cursor:pointer}
 .tc-start-button:disabled{opacity:.6;cursor:default}
@@ -976,6 +994,8 @@ ${SUCCESS_CSS}
 .tc-input-panel>.tc-submit-small:disabled{opacity:1;background:#9fb5cd;color:#fff}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
+.tc-result-anchor{position:sticky;z-index:20;bottom:16px;width:100%;max-width:460px;justify-self:end;max-height:50vh;overflow-x:hidden;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tc-result-here{margin-bottom:12px;border-radius:10px}.tc-result-here:focus{outline:2px solid #2563a6;outline-offset:3px}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -993,7 +1013,7 @@ ${SUCCESS_CSS}
 .tc-action:focus-visible,.tc-submit-small:focus-visible,summary:focus-visible{outline:3px solid #3372b5;outline-offset:3px}
 .tc-input-panel{border:0;border-top:1px solid #e2e8f0;border-radius:0;padding:16px 0 0;gap:10px}
 .tc-input-panel>.tc-submit-small{justify-self:start;min-width:180px;padding:11px 18px;background:#315f91;font-size:14px}
-.tc-input-panel input[aria-label="fast-cipher-answer"]{scroll-margin-top:calc(48vh + 24px);scroll-margin-bottom:64px}
+.tc-input-panel input[aria-label="fast-cipher-answer"]{scroll-margin-top:calc(48vh + 24px + var(--below-bar,0px));scroll-margin-bottom:64px}
 .tc-input-panel>strong{font-size:16px!important}.tc-card-hint,.tc-lesson-use,.tc-lesson-why{font-size:12px;line-height:1.65}
 .tc-hints{border-top:1px solid #e2e8f0;margin:0;padding-top:12px}.tc-hints>summary{font-size:13px;color:#42536a;cursor:pointer}.tc-hints[open]>summary{margin-bottom:10px}
 .tc-hint-text{white-space:pre-line;line-height:1.85}.tc-hint-button{width:auto;font-size:12px;font-weight:600;border:1px solid #a1b5cf;letter-spacing:0;padding:8px 12px}
@@ -1076,13 +1096,15 @@ export function readyFeedback(next: CryptoBattleProjection | undefined, locale: 
   return { kind: "prove", title: copy.startSuccess, body: copy.startBody };
 }
 
-export function EndedView({ locale, reason }: { readonly locale: Locale; readonly reason: "event" | "match" }) {
+export function EndedView({ locale, reason, score }: { readonly locale: Locale; readonly reason: "event" | "match"; readonly score?: number }) {
   const copy = FAST_MOVE_COPY[locale];
   return (
-    <section className="tc-move-shell" aria-label="crypto-battle-ended">
+    <section className="tc-move-shell tc-ended" aria-label="crypto-battle-ended">
       <style>{CSS}</style>
       <div className="tc-gate">
         <strong className="tc-gate-title">{copy.ended}</strong>
+        {score !== undefined && <p className="tc-gate-body">{locale === "ja" ? "チームの得点：" : "Your team’s score: "}<strong className="tc-final-score">{locale === "ja" ? `${score} 点` : score}</strong></p>}
+        {score !== undefined && <p className="tc-gate-note">{copy.endedCost}</p>}
         <p className="tc-gate-body">{reason === "event" ? copy.eventEndedBody : copy.endedBody}</p>
       </div>
     </section>
@@ -1125,19 +1147,39 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const attemptRef = useRef(0);
+  const missesRef = useRef<{ order: string | undefined; count: number }>({ order: undefined, count: 0 });
   useEffect(() => {
     setFeedback(null);
     attemptRef.current = 0;
+    missesRef.current = { order: undefined, count: 0 };
     selectionRevision.current += 1;
     setOrderReceipt(undefined);
     setCompletionPending(false);
   }, [polled.projection?.vault.teamId]);
   useEffect(() => {
     if (feedback && feedback.kind !== "hint" && !feedback.passive) {
+      // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
-      feedbackRef.current?.scrollIntoView({ block: "nearest" });
     }
+    // That the match has begun is on the screen by itself, and so is a pause. The note goes before
+    // it is in the way, or not true any more.
+    const paused = outcomeError({ kind: "rejected", error: "scoring_locked" }, locale);
+    if (!feedback || (feedback.title !== FAST_MOVE_COPY[locale].startSuccess && feedback.body !== paused)) return;
+    const attempt = feedback.attempt;
+    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), 5_000);
+    return () => clearTimeout(gone);
   }, [feedback?.attempt]);
+
+  // A result is written in the language of its moment.
+  useEffect(() => setFeedback(null), [locale]);
+
+  const paused = props.scoringPaused === true;
+  // The clock of the match stands still during a pause, so what ran on here meanwhile was not true.
+  // Each snapshot is then as old as it arrives, and so is the first one afterwards.
+  const pausedRef = useRef(paused);
+  const reanchor = useRef(paused);
+  pausedRef.current = paused;
+  if (paused) reanchor.current = true;
 
   const snapshotClock = useRef<{ clockMs: number; anchorMs: number; teamId: string } | null>(null);
   const setProjection = (next: CryptoBattleProjection) => {
@@ -1146,9 +1188,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
     const sameTeam = previous?.teamId === next.vault.teamId;
     // Ignore a late poll that was computed before the operation response.
     if (sameTeam && next.clockMs !== undefined && next.clockMs < previous.clockMs) return;
-    const anchorMs = sameTeam && next.clockMs !== undefined
+    const anchorMs = sameTeam && next.clockMs !== undefined && !reanchor.current
       ? Math.min(receivedAt, previous.anchorMs + next.clockMs - previous.clockMs) : receivedAt;
     snapshotClock.current = next.clockMs === undefined ? null : { clockMs: next.clockMs, anchorMs, teamId: next.vault.teamId };
+    reanchor.current = pausedRef.current;
     setPolledProjection(next);
     setProjectionAtMs(anchorMs);
   };
@@ -1164,8 +1207,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
   }, []);
 
   const projection = useMemo(
-    () => ageProjection(polledProjection, projectionAtMs === null ? 0 : nowMs - projectionAtMs),
-    [polledProjection, projectionAtMs, nowMs],
+    () => ageProjection(polledProjection, projectionAtMs === null || paused ? 0 : nowMs - projectionAtMs),
+    [polledProjection, projectionAtMs, nowMs, paused],
   );
 
   // The projection only knows the match clock, so an organizer's End Event arrives through
@@ -1235,11 +1278,17 @@ export default function FastMovePanel(props: PortalSlotProps) {
     attemptRef.current += 1;
     const attempt = attemptRef.current;
     const submittedSelection = selectionRevision.current;
-    const publishFeedback = (draft: FeedbackDraft) => setFeedback({
-      ...draft, attempt,
-      title: submittedOrder ? `${submittedOrder.id.replace(/^.*-c/, "ORDER #")} · ${draft.title}` : draft.title,
-      passive: submittedSelection !== selectionRevision.current,
-    });
+    const publishFeedback = (draft: FeedbackDraft) => {
+      const order = submittedOrder?.id;
+      const before = missesRef.current.order === order ? missesRef.current.count : 0;
+      const misses = draft.kind === "error" ? before + 1 : 0;
+      missesRef.current = { order, count: misses };
+      setFeedback({
+        ...draft, attempt, misses,
+        title: submittedOrder ? `${submittedOrder.id.replace(/^.*-c/, "ORDER #")} · ${draft.title}` : draft.title,
+        passive: submittedSelection !== selectionRevision.current,
+      });
+    };
     try {
       const outcome = await task();
       const next = liveProjection(outcome);
@@ -1266,10 +1315,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const runOrder = (task: () => Promise<PortalCoordinationOutcome>, success: (next: CryptoBattleProjection | undefined) => FeedbackDraft | null) =>
     run(task, success, selectedOrder);
 
-  if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
+  if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ主催者に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
   // Before the waiting room: a team that never readied must not keep a READY button after the event ends.
   const closed = closedReason(projection, eventOver);
-  if (closed) return <EndedView locale={locale} reason={closed} />;
+  if (closed) return <EndedView locale={locale} reason={closed} score={finalScore(projection)} />;
   if (!projection) return <section className="tc-move-shell"><style>{CSS}</style><div role="status">{polled.status === null ? (locale === "ja" ? "最初の更新を待っています" : "Waiting for the first match update") : copy.unavailable}</div></section>;
   {/*
     [Issue #677] Two dead ends used to look identical: a match that had not
@@ -1282,8 +1331,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <section className="tc-move-shell" aria-label="crypto-battle-start">
         <style>{CSS}</style>
         <div className="tc-gate">
-          <strong className="tc-gate-title">{copy.waitingTitle}</strong>
-          <p className="tc-gate-body">{copy.waitingBody}</p>
+          <strong className="tc-gate-title">{paused ? copy.pausedTitle : projection.ready.total === 1 ? copy.aloneTitle : copy.waitingTitle}</strong>
+          <p className="tc-gate-body">{paused ? copy.pausedStart : projection.ready.total === 1 ? copy.aloneBody : copy.waitingBody}</p>
           {/*
             [Issue #688] READY is the button, not START. The first team to press
             START used to start the match for everyone, including teams that had
@@ -1297,22 +1346,21 @@ export default function FastMovePanel(props: PortalSlotProps) {
           <button
             type="button"
             className="tc-start-button"
-            disabled={submitting || projection.ready.me}
+            disabled={submitting || paused || projection.ready.me}
             onClick={() => void run(
               () => submitReady(client),
               (next) => readyFeedback(next, locale),
             )}
-          >{submitting ? copy.starting : projection.ready.me ? copy.readyDone : copy.ready}</button>
+          >{submitting ? copy.starting : projection.ready.me ? (projection.ready.total === 1 ? copy.starting : copy.readyDone) : copy.ready}</button>
           <p className="tc-gate-note">
-            {copy.readyCount(projection.ready.count, projection.ready.total)}
-            {" · "}
-            {copy.waitingNote(Math.round(matchMinutes(projection)))}
+            {projection.ready.total === 1 ? null : `${copy.readyCount(projection.ready.count, projection.ready.total)} · `}
+            {paused ? null : copy.waitingNote(Math.round(matchMinutes(projection)))}
           </p>
           {projection.ready.total > 1 ? (
             <button
               type="button"
               className="tc-start-anyway"
-              disabled={submitting}
+              disabled={submitting || paused}
               onClick={() => void run(
                 () => submitStart(client),
                 () => ({ kind: "prove", title: copy.startSuccess, body: copy.startBody }),
@@ -1325,8 +1373,19 @@ export default function FastMovePanel(props: PortalSlotProps) {
     );
   }
 
+  // The view of a finished Order is where the player looks, so its result stands there once. In the
+  // other layouts that view can be out of sight, and the result comes to the player.
+  const resultInPlace = layout === "tabs" && activePane === "orders" && completionPending && !!orderReceipt && !orderReceipt.item && !!feedback && feedback.kind !== "error" && !feedback.passive;
+  const result = (
+      <div ref={feedbackRef} tabIndex={-1} className={resultInPlace ? "tc-result-here" : "tc-result-anchor"} aria-live="polite" aria-atomic="true">
+        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={resultInPlace ? undefined : () => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
+      </div>
+  );
+
   return (
-    <section className="tc-move-shell" aria-label="crypto-battle-fast-moves">
+    <section className="tc-move-shell" aria-label="crypto-battle-fast-moves"
+      // Whoever types the next answer has read what became of the last one.
+      onInput={() => setFeedback(shown => shown?.kind === "hint" ? shown : null)}>
       <style>{CSS}</style>
       {/*
         [Issue #659] One surface: score, tickets, the counter you work at, then
@@ -1337,6 +1396,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
         const transfer = op.kind === "use-steal" ? next?.scoreSteal?.notices.find(n => n.to === projection.vault.teamId && n.from === op.targetTeamId) : undefined;
         return transfer ? {kind:"hunt",reward:transfer.points,title:locale==="ja"?"得点を移しました":"Points transferred",body:locale==="ja"?`相手から${transfer.points}点を獲得。アイテムを1個使いました。`:`Transferred ${transfer.points} points. Your item was consumed.`}:{kind:"error",title:copy.unavailable,body:copy.unavailable};
       })}/>}
+      {paused && <div className="tc-feedback tc-feedback-hint" role="status"><strong>{copy.pausedTitle}</strong><span>{copy.pausedPlay}</span></div>}
       <div className="tc-scoreline">
         <div className="tc-scoreline-main">
           <span className="tc-scoreline-label">{copy.scoreLabel}</span>
@@ -1346,8 +1406,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
         </div>
         <span className="tc-scoreline-hint">{projection.expiryPenalty !== undefined && projection.expiryPenalty < 0
           ? locale === "ja"
-            ? `未回答のお題は締切ごとに ${projection.expiryPenalty} 点。待機中も減点されます（最低0点）。`
-            : `Each unanswered Order costs ${Math.abs(projection.expiryPenalty)} pt at its deadline, even while waiting (minimum score: 0).`
+            ? `未回答のお題は締切ごとに ${projection.expiryPenalty} 点。試合が終わるときも締切です（最低0点）。`
+            : `Each unanswered Order costs ${Math.abs(projection.expiryPenalty)} pt at its deadline. The end of the match is a deadline too (minimum score: 0).`
           : projection.expiryPenalty === 0
             ? locale === "ja" ? "この試合は期限切れの減点なし" : "No deadline penalty in this match"
             : copy.scoreHint}</span>
@@ -1356,16 +1416,12 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <BreachNotice key={`${props.team.eventId}:${projection.vault.teamId}:${projection.lastBreach?.sequence ?? 0}`} projection={projection} locale={locale} />
       <RpsResult projection={projection} locale={locale} />
       <RpsHuntStatus projection={projection} locale={locale} />
-      <div ref={feedbackRef} tabIndex={-1} className="tc-result-anchor" aria-live="polite" aria-atomic="true">
-        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
-      </div>
-
       <div className="tc-play-controls">
         <div role="group" hidden={layout !== "tabs"} aria-label={locale === "ja" ? "表示する内容" : "Show panel"}>
-          <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => setActivePane("orders")}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
-          <button type="button" className="tc-submit-small" aria-pressed={activePane === "hunt"} onClick={() => setActivePane("hunt")}>{locale === "ja" ? "相手を攻撃（HUNT）" : "Attack (HUNT)"}</button>
+          <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => { setActivePane("orders"); setFeedback(null); }}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
+          <button type="button" className="tc-submit-small" aria-pressed={activePane === "hunt"} onClick={() => { setActivePane("hunt"); setFeedback(null); }}>{locale === "ja" ? "相手を攻撃（HUNT）" : "Attack (HUNT)"}</button>
         </div>
-        <label>{locale === "ja" ? "並べ方 " : "Layout "}<select aria-label={locale === "ja" ? "並べ方" : "Layout"} value={layout} onChange={e => setLayout(e.target.value)}>
+        <label>{locale === "ja" ? "並べ方 " : "Layout "}<select aria-label={locale === "ja" ? "並べ方" : "Layout"} value={layout} onChange={e => { setLayout(e.target.value); setFeedback(null); }}>
           <option value="tabs">{locale === "ja" ? "切り替え" : "Switch panels"}</option>
           <option value="columns">{locale === "ja" ? "横並び" : "Side by side"}</option>
           <option value="stack">{locale === "ja" ? "縦並び" : "Stacked"}</option>
@@ -1387,9 +1443,11 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <div hidden={layout === "tabs" && activePane !== "orders"}>
       <section ref={workspaceRef} className="tc-workspace" aria-label={locale === "ja" ? "いま答えるお題" : "Current Order"}>
       {completionPending && orderReceipt ? <div className="tc-ticket">
+        {resultInPlace ? result : <>
         <h2>{orderReceipt.id.replace(/^.*-c/, "ORDER #")} · {locale === "ja" ? "完了" : "Completed"}</h2>
         <p>{orderReceipt.item ? (locale === "ja" ? "このお題は完了です。横取りアイテムを獲得しました。アイテム欄から相手を選んで使えます。" : "This Order is complete. You acquired a score item. Choose an opponent in your inventory to use it.") : (locale === "ja" ? `このお題の回答は完了しました。獲得した得点は ${orderReceipt.points} 点です。` : `This Order is complete. You earned ${orderReceipt.points} points.`)}</p>
-        <p>{locale === "ja" ? "続けるときは「次のお題へ」、または上の一覧から別のお題を選んでください。" : "Choose Next Order or select another Order from the queue to continue."}</p>
+        </>}
+        <p>{!orders.length ? (locale === "ja" ? "次のお題が届くのを待っています。届くと、下のボタンで進めます。" : "Waiting for the next Order. When it arrives, go on with the button below.") : locale === "ja" ? "続けるときは「次のお題へ」、または上の一覧から別のお題を選んでください。" : "Choose Next Order or select another Order from the queue to continue."}</p>
         <button type="button" className="tc-submit-small" disabled={!orders.length} onClick={() => { setCompletionPending(false); setFeedback(null); }}>{locale === "ja" ? "次のお題へ →" : "Next Order →"}</button>
       </div> : <>
       {selectedOrder && (
@@ -1562,7 +1620,18 @@ export default function FastMovePanel(props: PortalSlotProps) {
         the LEAK button, because this is the moment the choice is actually made.
       */}
       {(selectedOrder?.task.kind === "rotor-encrypt" || selectedOrder?.task.kind === "caesar-shift" || selectedOrder?.task.kind === "rsa-encrypt") && (
-        <div id="tc-cipher-answer" className="tc-input-panel">
+        <form
+          id="tc-cipher-answer"
+          className="tc-input-panel"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (submitting || !cipherAnswer.trim()) return;
+            void runOrder(
+              () => submitCipher(client, selectedOrder.id, cipherAnswer.trim().split(/\s+/)),
+              (next) => cipherFeedback(next, selectedOrder.id, locale),
+            );
+          }}
+        >
           <strong style={{ fontSize: "12px" }}>{selectedOrder.task.kind === "rotor-encrypt" ? "Rotor · CIPHER" : selectedOrder.task.kind === "rsa-encrypt" ? "RSA · CIPHER" : copy.cipherTitle} · {selectedOrder.id.replace(/^.*-c/, "ORDER #")}</strong>
           {selectedOrder.task.kind === "caesar-shift" && selectedOrder.task.rung === "vigenere" && <CipherScoring order={selectedOrder} wrongCost={projection.wrongProveCost} locale={locale} />}
           {selectedOrder.task.kind === "rotor-encrypt" ? <RotorMaterials task={selectedOrder.task} locale={locale} /> : selectedOrder.task.kind === "rsa-encrypt" ? <RsaMaterials task={selectedOrder.task} locale={locale} /> : selectedOrder.task.rung === "vigenere" ? <VigenereMaterials task={selectedOrder.task} locale={locale} /> : <>
@@ -1584,7 +1653,17 @@ export default function FastMovePanel(props: PortalSlotProps) {
                 ))}
               </span>
             </li>
-            <li>{copy.cipherRow}: <DieRow values={selectedOrder.task.plaintext} size={28} /></li>
+            <li>
+              {copy.cipherRow}:
+              <span className="tc-die-legend">
+                {selectedOrder.task.plaintext.map((value, place) => (
+                  <span className="tc-die-legend-item" key={place}>
+                    <DieFace value={value} size={28} />
+                    <small>{value}</small>
+                  </span>
+                ))}
+              </span>
+            </li>
             <li>{copy.cipherKey}: <code>{String(selectedOrder.task.myKey)}</code>{selectedOrder.task.myKey === 0 && copy.cipherKeyZero}</li>
           </ul>
           <div className="tc-card-warn">{copy.cipherCost(selectedOrder.task.pairsToBreak)}</div>
@@ -1607,15 +1686,11 @@ export default function FastMovePanel(props: PortalSlotProps) {
             placeholder={selectedOrder.task.kind === "rotor-encrypt" ? (locale === "ja" ? "暗号の4文字（0〜3、空白区切り）" : "Four encrypted digits (0–3, spaces)") : selectedOrder.task.kind === "rsa-encrypt" ? (locale === "ja" ? "暗号の答え（整数1個）" : "Encrypted answer (one integer)") : selectedOrder.task.kind === "caesar-shift" ? (selectedOrder.task.plaintext.length === 1 ? (locale === "ja" ? "数字1個" : "One number") : (locale === "ja" ? "数字を半角スペースで区切って入力" : "Numbers separated by spaces")) : copy.cipherAnswer}
           />
           <button
-            type="button"
+            type="submit"
             className="tc-submit-small tc-cipher-button"
             disabled={submitting || !cipherAnswer.trim()}
-            onClick={() => void runOrder(
-              () => submitCipher(client, selectedOrder.id, cipherAnswer.trim().split(/\s+/)),
-              (next) => cipherFeedback(next, selectedOrder.id, locale),
-            )}
           >{submitting ? copy.running : `${copy.cipher} · +${selectedOrder.points}`}</button>
-        </div>
+        </form>
       )}
 
       {/*
@@ -1811,11 +1886,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
                 disabled={submitting}
                 onClick={() => void run(
                   () => submitRevealHint(client, selectedOrder.id, nextHint.cost),
-                  () => ({
-                    kind: "hint",
-                    title: copy.hintOpened,
-                    body: copy.hintOpenedBody(nextHint.cost),
-                  }),
+                  // The hint itself appears right here. A note would only cover it.
+                  () => null,
                 )}
               >
                 {copy.hintBuy(nextHint.cost)}
@@ -1842,6 +1914,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
       </div>
       </div>
       <MatchRecords projection={projection} locale={locale} />
+      {/* Last, so that it stays at the bottom of the screen but never covers what follows the panel. */}
+      {!resultInPlace && result}
     </section>
   );
 }
@@ -1855,22 +1929,27 @@ export default function FastMovePanel(props: PortalSlotProps) {
  * under `renderToStaticMarkup` (see this file's header), so the banner is the
  * seam the miss-versus-success check has to go through.
  */
-export function FeedbackBanner({ feedback, locale, onContinue }: { readonly feedback: Feedback; readonly locale: Locale; readonly onContinue?: () => void }) {
+export function FeedbackBanner({ feedback, locale, onContinue, onClose }: { readonly feedback: Feedback; readonly locale: Locale; readonly onContinue?: () => void; readonly onClose?: () => void }) {
   const copy = FAST_MOVE_COPY[locale];
   const reward = feedback.kind !== "error" && (feedback.reward ?? 0) > 0;
+  // The celebration is over the whole screen. Inside the box it would be cut to
+  // the box, and cover the words: the box moves as it appears.
   return (
+    <>
+    {reward && <SuccessCelebration points={feedback.reward!} locale={locale} />}
     <div className={`tc-feedback tc-feedback-${feedback.kind}${reward ? " tc-feedback-reward" : ""}`}>
-      {reward && <SuccessCelebration points={feedback.reward!} locale={locale} />}
       <div className={reward ? "tc-reward-heading" : undefined}>
         {reward && <span className="tc-reward-icon" aria-hidden="true">✓</span>}
         <strong>{feedback.title}</strong>
         {reward && <span className="tc-reward-points">+{feedback.reward} {locale === "ja" ? "点" : "pt"}</span>}
-        {!reward && feedback.attempt > 1 ? <em className="tc-feedback-attempt">{copy.attemptLabel(feedback.attempt)}</em> : null}
+        {(feedback.misses ?? 0) > 1 ? <em className="tc-feedback-attempt">{copy.attemptLabel(feedback.misses!)}</em> : null}
+        {onClose && <button type="button" className="tc-feedback-close" aria-label={locale === "ja" ? "結果を閉じる" : "Close the result"} onClick={onClose}>×</button>}
       </div>
       {reward && feedback.total !== undefined && <span className="tc-feedback-total">{locale === "ja" ? "現在のスコア" : "Current score"}: {feedback.total} {locale === "ja" ? "点" : "pt"}</span>}
       <span>{feedback.body}</span>
       {feedback.lesson ? <details className="tc-why"><summary>{locale === "ja" ? "いま、何ができた？" : "What did I just do?"}</summary><span className="tc-feedback-lesson">{feedback.lesson}</span></details> : null}
       {reward && onContinue && <button type="button" className="tc-submit-small" onClick={onContinue}>{locale === "ja" ? "次のお題へ →" : "Next Order →"}</button>}
     </div>
+    </>
   );
 }

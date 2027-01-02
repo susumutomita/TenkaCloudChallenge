@@ -24,12 +24,19 @@ import BattleHelp from "./BattleHelp.tsx";
 
 export * from "./StatusPanelCore.tsx";
 
+/** Once the match is over, its result comes first, and what was the first thing to press is not any more. */
+const OVER_CSS = `
+.tc-battle:has(>.tc-ended){display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.tc-battle>.tc-ended{order:-1}
+.tc-battle:has(>.tc-ended) .tc-help-entry button.tc-help-first{background:#fff;color:#245986;border-color:#b8c9db;font-weight:400}
+`;
+
 export default function StatusPanel(props: PortalSlotProps) {
   return (
-    <>
+    <div className="tc-battle">
+      <style>{OVER_CSS}</style>
       <BattleHelp key={`${props.team.eventId}:${props.jobId}:${props.team.teamId}`} {...props} />
       <BattleSurface {...props} />
-
-    </>
+    </div>
   );
 }

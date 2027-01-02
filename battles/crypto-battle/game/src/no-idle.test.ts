@@ -132,7 +132,7 @@ describe("90-minute contract cadence leaves no idle window", () => {
   // above cannot see: `startedMatch` consumes the onboarding slot, so it
   // measures the belt once the match is a contest. A real player's FIRST gap
   // comes after the one-Order opening, and pacing that at the full interval
-  // left them looking at 「次の Order を待っています…」 for five minutes with
+  // left them looking at 「次のお題を待っています…」 for five minutes with
   // nothing to do -- an opening that reads as a broken game.
   test("the gap after the ONE-Order opening is the onboarding follow-up, not a full interval", () => {
     const config = DEFAULT_CONFIG;

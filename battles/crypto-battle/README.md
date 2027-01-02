@@ -16,7 +16,7 @@ Join an organizer-provided event, or use the [local preview](dev/README.md). Thi
 
 1. Press **I'M READY**. Normally, play starts when every team is ready; the waiting room also offers an explicit start-without-everyone action.
 2. Select an **Order card**. Read its task, remaining time and reward; use the formula and inputs in that card.
-3. **Calculate, enter the answer and submit.** Check the result and score, then select another Order.
+3. **Calculate, enter the answer and press the button right below it.** Check the result and score, then select another Order.
 
 **Missing a deadline normally costs 15 points. Scores never fall below zero.** Explanations and hints do not pause the clock. New Orders arrive at varying intervals; they do not replace an unfinished answer. If three Orders are already open, additional arrivals are skipped until there is room.
 

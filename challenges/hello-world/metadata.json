@@ -8,8 +8,8 @@
   "difficulty": 1,
   "estimatedDuration": "5〜10 分",
   "shortDescription": "入社初日。前の担当者が残したのは、「SSM の hello を見て」という 1 行のメモだけでした。AWS に置かれた値を 1 つ読み出して、提出しましょう。",
-  "instructions": "## はじめに\n\n今日は、天下クラウド株式会社への入社初日です。前の担当者は先週いなくなり、「SSM の hello を見て」という 1 行のメモだけが残っていました。\n\nSSM は、AWS (Amazon のクラウド) の **パラメータストア** のことです。プログラムの設定値に名前を付けて、しまっておく棚だと思ってください。この棚に、`hello` という名前の値が 1 つ入っています。\n\nその値を読んで、そのまま提出するのが、あなたの仕事です。値は `TC{` で始まり `}` で終わる 1 行です。チームごとに違うので、読むまでだれにもわかりません。このような合言葉を flag (フラグ) と呼びます。\n\n## 最初の一手\n\nAWS の画面で **Systems Manager** を開き、パラメータストアで名前が `/hello` で終わる項目を選びます。**値**（Value）の欄を見てください。\n\nここまで、画面だけで進められます。コマンド (キーボードで打ち込む命令) で読みたい人だけ、先に左のメニューの「SSO 資格情報」を開いてください。「CLI / SDK の一時資格情報」という欄で、自分の PC から AWS を使うための鍵を受け取れます。この欄がなければコマンドは使えないので、AWS の画面で読みましょう。\n\n## ゴール\n\n値を `TC{` から最後の `}` まで、そのまま提出します。正しければ 100 点です。間違えるたびに 5 点、ヒント 1 を開くと 20 点、ヒント 2 を開くと 30 点引かれます。",
-  "description": "Challenge と flag 採点の最小 sample。\n\nデプロイすると、競技者の AWS アカウントへ `/{NamePrefix}/hello` という SSM Parameter を 1 つ作成する。値はデプロイごとのランダム値を含む `TC{…}` で、NamePrefix からは推測できない。参加者が AWS Console または CLI で Parameter の実値を読み、Participant Portal へ提出すると、`ParameterValue` Output と一致した場合に 100 pt を加点する。\n\nSSM Standard tier の Parameter だけを使い、EC2、VPC、公開 endpoint は作成しない。",
+  "instructions": "## はじめに\n\n今日は、天下クラウド株式会社への入社初日です。前の担当者は先週いなくなり、「SSM の hello を見て」という 1 行のメモだけが残っていました。\n\nSSM は、AWS (Amazon のクラウド) の **Systems Manager** というサービスのことです。その中に **パラメータストア** があります。プログラムの設定値に名前を付けて、しまっておく棚だと思ってください。この棚に、`hello` という名前の値が 1 つ入っています。\n\nその値を読んで、そのまま提出するのが、あなたの仕事です。値は `TC{` で始まり `}` で終わる 1 行です。環境を作るたびに変わるので、読むまでだれにもわかりません。このような合言葉を flag (フラグ) と呼びます。\n\n## 最初の一手\n\n1. 「SSO 資格情報」のページを開きます。AWS への入口が並んでいます。\n2. 「AWS の画面を開く」を押します。サインイン済みの AWS が、新しいタブで開きます。\n3. **Systems Manager** を開き、パラメータストアで名前が `/hello` で終わる項目を選びます。**値**（Value）の欄を見てください。\n4. 値をコピーして、この問題のページに戻ります。\n\nAWS の画面の代わりに、コマンド (キーボードで打ち込む命令) でも読めます。「SSO 資格情報」のページの「CLI 用の鍵」で鍵を発行し、自分の PC のターミナルに貼り付けてから、次のコマンドを実行します。`/…/hello` は、このページにある「パラメータの名前」に書き換えてください。\n\n```\naws ssm get-parameter --name \"/…/hello\" \\\n  --query Parameter.Value --output text\n```\n\n## ゴール\n\n値を `TC{` から最後の `}` まで、そのまま提出します。正しければ 100 点です。間違えるたびに 5 点、ヒント 1 を開くと 20 点、ヒント 2 を開くと 30 点引かれます。",
+  "description": "AWS に置かれた値を 1 つ読み出して提出する、最初の練習問題です。flag 採点の最小の見本でもあります。\n\nデプロイすると、競技者の AWS アカウントへ `/{NamePrefix}/hello` という SSM Parameter を 1 つ作成する。値はデプロイごとのランダム値を含む `TC{…}` で、NamePrefix からは推測できない。参加者が AWS Console または CLI で Parameter の実値を読み、Participant Portal へ提出すると、`ParameterValue` Output と一致した場合に 100 pt を加点する。\n\nSSM Standard tier の Parameter だけを使い、EC2、VPC、公開 endpoint は作成しない。",
   "tags": [
     "sample",
     "challenge",
@@ -34,8 +34,8 @@
     "en": {
       "name": "Hello World (Sample)",
       "shortDescription": "Your first day at work. All that your predecessor left is a note: \"look at hello in SSM\". Read one value that is stored in AWS, and submit it.",
-      "instructions": "## Introduction\n\nIt is your first day at TenkaCloud Inc. Your predecessor left last week. All that is left is a note with one line: \"look at hello in SSM\".\n\nSSM is the **Parameter Store** of AWS, the cloud of Amazon. Think of it as a shelf where programs keep their settings, each under a name. On this shelf there is one value with the name `hello`.\n\nYour job is to read that value and to submit it as it is. It is one line that starts with `TC{` and ends with `}`. It is different for every team, so nobody knows it before they read it. Such a passphrase is called a flag.\n\n## First move\n\nIn the AWS console, open **Systems Manager**. In Parameter Store, select the name ending in `/hello`. Find the **Value** field.\n\nThe screen is all you need. Only if you would rather type commands on your own PC, first open SSO Credentials in the menu on the left. Its section CLI / SDK temporary credentials gives you a key that lets your PC use AWS. If that section is not there, commands do not work here, so read the value in the AWS console.\n\n## Goal\n\nSubmit the entire value, from `TC{` through the final `}`. A correct answer earns 100 points. Each wrong answer costs 5 points. Opening the first hint costs 20 points and the second costs 30.",
-      "description": "Minimal sample for Challenge flag scoring.\n\nDeploying creates one SSM Parameter named `/{NamePrefix}/hello` in the competitor's AWS account. Its value is a per-deploy random token in `TC{…}` form and cannot be derived from NamePrefix. The participant reads the actual value through the AWS Console or CLI and submits it in the Participant Portal. The scoring engine compares it with the `ParameterValue` Output and awards 100 points on a match.\n\nThe stack creates no EC2 instance, VPC, or public endpoint.",
+      "instructions": "## Introduction\n\nIt is your first day at TenkaCloud Inc. Your predecessor left last week. All that is left is a note with one line: \"look at hello in SSM\".\n\nSSM is short for **Systems Manager**, a service of AWS (the cloud by Amazon). One part of it is **Parameter Store**. Think of it as a shelf where programs keep their settings, each under a name. One value on this shelf is named `hello`.\n\nYour job is to read that value and to submit it as it is. It is one line that starts with `TC{` and ends with `}`. It changes with every new environment, so nobody knows it before they read it. Such a passphrase is called a flag.\n\n## First move\n\n1. Open the page \"SSO Credentials\". It has the ways into AWS.\n2. Press \"Open AWS Console\". AWS opens in a new tab, and you are already signed in.\n3. Open **Systems Manager**. In Parameter Store, select the name ending in `/hello`. Find the **Value** field.\n4. Copy the value, and come back to this page.\n\nYou can also read it with a command instead of the AWS Console. On the page \"SSO Credentials\", issue keys under \"Keys for the CLI\" and paste them into a terminal on your own computer. Then run the command below. Replace `/…/hello` with the \"Name of the parameter\" on this page.\n\n```\naws ssm get-parameter --name \"/…/hello\" \\\n  --query Parameter.Value --output text\n```\n\n## Goal\n\nSubmit the entire value, from `TC{` through the final `}`. A correct answer earns 100 points. Each wrong answer costs 5 points. Opening the first hint costs 20 points and the second costs 30.",
+      "description": "The first exercise: read one value that is stored in AWS, and submit it. It is also the smallest sample of flag scoring.\n\nDeploying creates one SSM Parameter named `/{NamePrefix}/hello` in the competitor's AWS account. Its value is a per-deploy random token in `TC{…}` form and cannot be derived from NamePrefix. The participant reads the actual value through the AWS Console or CLI and submits it in the Participant Portal. The scoring engine compares it with the `ParameterValue` Output and awards 100 points on a match.\n\nThe stack creates no EC2 instance, VPC, or public endpoint.",
       "learningGoals": [
         "Read a value that is stored in the Parameter Store of AWS",
         "Go once through what every problem asks for: read something, submit it, and get points"
@@ -43,11 +43,11 @@
       "hints": [
         {
           "id": "hint-1",
-          "content": "If you cannot find `hello`, you may be looking at another region. Things with the same name in another region are different things. Set the region at the top right of the screen to the \"Region\" on the page of the problem."
+          "content": "Look for the \"Name of the parameter\" on this page. In the AWS Console, open Systems Manager and select that name in the list of Parameter Store. Its value appears. If the list does not have it, compare the region at the top of the screen with the one on this page."
         },
         {
           "id": "hint-2",
-          "content": "Do not submit the name that ends with `/hello`. Submit what is in the field \"Value\": everything from `TC{` to `}`, without leaving out a letter."
+          "content": "If your answer is not accepted, check three things. Submit what is in the field \"Value\", not the name that ends with `/hello`. Use the value of the environment that runs now: a new environment has a new value. Paste it instead of typing it, because `0` and `O`, or capital and small letters, are easy to mix up."
         }
       ]
     }
@@ -60,12 +60,12 @@
     "hints": [
       {
         "id": "hint-1",
-        "content": "`hello` が見つからないときは、地域 (リージョン) が違うのかもしれません。同じ名前でも、地域が違えば別のものです。画面の右上に出ている地域を、問題ページの「リージョン」と同じにしましょう。",
+        "content": "探す名前は、この問題のページにある「パラメータの名前」と同じものです。AWS の画面で Systems Manager を開き、「パラメータストア」の一覧でその名前を選ぶと、値が出ます。一覧にないときは、画面の上の地域 (リージョン) が、この問題のページと同じか見てください。",
         "penalty": 20
       },
       {
         "id": "hint-2",
-        "content": "提出するのは、`/hello` で終わる名前ではなく、「値」 (Value) の欄の中身です。`TC{` から `}` までを、1 文字も省かずに貼り付けます。",
+        "content": "答えが違うと言われるときは、次の 3 つを見てください。`/hello` で終わる名前ではなく、「値」 (Value) の欄の中身を提出していること。前の環境の値ではなく、いまの環境の値であること (環境を作り直すと、値も変わります)。大文字と小文字、`0` と `O` を打ち間違えないよう、手で打たずに貼り付けていること。",
         "penalty": 30
       }
     ]

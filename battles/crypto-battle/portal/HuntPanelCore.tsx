@@ -112,6 +112,8 @@ export default function HuntPanel(props: Props) {
   const [readyOnly, setReadyOnly] = useState(false);
   const options = useMemo(() => huntOptions(projection), [projection]);
   const listing = huntOpponentPage(projection, options, "", readyOnly, 0);
+  // Playing alone, no filter brings anybody.
+  const alone = !Object.values(projection.teams).some(team => team.teamId !== projection.vault.teamId);
   const opponents = Object.values(projection.teams).filter(team => team.teamId !== projection.vault.teamId && (!readyOnly || listing.ready.has(team.teamId)))
     .sort((a, b) => Number(listing.ready.has(b.teamId)) - Number(listing.ready.has(a.teamId)) || a.teamId.localeCompare(b.teamId));
   const firstTeam = listing.items[0]?.teamId;
@@ -126,16 +128,18 @@ export default function HuntPanel(props: Props) {
   return <section className="tc-hunt-entry" aria-label={ja ? "相手を攻撃する HUNT" : "Attack an opponent with HUNT"}>
     <h2>{ja ? "相手を攻撃する（HUNT）" : "Attack an opponent (HUNT)"}</h2>
     <p>{ja ? "相手を選ぶ → 公開材料で秘密を計算 → 答えを送る" : "Choose an opponent → calculate from public evidence → submit"}</p>
-    <p className="tc-hunt-notice" role="status" aria-live="polite">{ja ? `材料を確認できる相手：${readyTeams}チーム。` : `Opponents with available worksheets: ${readyTeams}.`}{!readyTeams && (ja ? "材料が集まるまでは、自分のお題を進めましょう。" : "Work on your Orders while evidence accumulates.")}</p>
+    <p className="tc-hunt-notice" role="status" aria-live="polite">{ja ? `材料を確認できる相手：${readyTeams}チーム。` : `Opponents with available worksheets: ${readyTeams}. `}{!readyTeams && (ja ? "材料が集まるまでは、自分のお題を進めましょう。" : "Work on your Orders while evidence accumulates.")}</p>
     <h3>{ja ? "1. 相手を選ぶ" : "1. Choose an opponent"}</h3>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
       <label>{ja ? "相手チーム " : "Opponent team "}<select value={choice?.teamId ?? ""} disabled={!opponents.length} onChange={e => chooseTeam(e.target.value)} style={{maxWidth:"100%"}}>
-        {!opponents.length && <option value="">{ja ? "該当する相手がいません" : "No matching opponents"}</option>}
+        {!opponents.length && <option value="">{ja ? "攻撃できる相手がいません" : "No opponents"}</option>}
         {opponents.map(team => <option key={team.teamId} value={team.teamId}>{name(team.teamId)}{name(team.teamId) !== team.teamId ? ` (${team.teamId})` : ""} · {team.score}{ja ? "点" : "pt"} · {listing.ready.has(team.teamId) ? (ja ? "材料あり" : "Evidence available") : (ja ? "材料待ち" : "Waiting for evidence")}</option>)}
       </select></label>
       <label><input type="checkbox" checked={readyOnly} onChange={e => setReadyOnly(e.target.checked)} />{ja ? "材料のある相手だけ" : "With evidence only"}</label>
     </div>
-    {!opponents.length && <p role="status">{ja ? "条件に合う相手はいません。絞り込みを変更してください。" : "No matching opponents. Change the filter."}</p>}
+    {!opponents.length && <p role="status">{alone
+      ? ja ? "1 人の試合なので、攻撃する相手はいません。お題を解いて、得点を伸ばしましょう。" : "You play alone, so there is nobody to attack. Solve Orders to raise your score."
+      : ja ? "材料のそろった相手は、まだいません。「材料のある相手だけ」を外すと、全員が出ます。" : "No opponent has evidence yet. Clear “With evidence only” to see all of them."}</p>}
     {choice && <section aria-label={ja ? "選択中の相手と攻撃方法" : "Selected opponent and method"}>
       <h3>{ja ? "2. " : "2. "}{name(choice.teamId)} · {ja ? "攻撃方法と材料を確認" : "Choose a method and inspect evidence"}</h3>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{options.filter(o => o.teamId === choice.teamId).map(option => <button key={option.key} type="button" className="tc-target-chip" aria-pressed={choice.key === option.key} onClick={() => setSelected(option.key)}>{copy[option.mode]} · {(option.mode === "sudoku" || option.mode === "rotor") && option.status === "ready" ? (ja ? "材料を確認して解く" : "Inspect evidence and solve") : copy[option.status]}</button>)}</div>
