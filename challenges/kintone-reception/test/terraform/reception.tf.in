@@ -1,0 +1,60 @@
+# Only the TLS fixture supplies the ephemeral port. No inputs or remote backend.
+terraform {
+  required_version = "= 1.14.3"
+  required_providers {
+    kintone = { source = "susumutomita/kintone" }
+  }
+}
+provider "kintone" {
+  base_url = "https://127.0.0.1:__PORT__"
+  username = "operator"
+}
+resource "kintone_space" "fixture" {
+  template_id       = "10"
+  name              = "Reception fixture"
+  app_name          = "Event reception"
+  is_private        = true
+  delete_on_destroy = true
+  members = [{
+    entity_type  = "USER"
+    entity_code  = "operator"
+    is_admin     = true
+    include_subs = false
+  }]
+}
+resource "kintone_app" "fixture" {
+  name               = "Event reception"
+  description        = "Fictional guests only"
+  managed_app_json   = kintone_space.fixture.app_reference_json
+  restore_after_play = true
+  rights = [{
+    entity_type       = "USER"
+    entity_code       = "operator"
+    include_subs      = false
+    app_editable      = true
+    record_viewable   = true
+    record_addable    = true
+    record_editable   = true
+    record_deletable  = true
+    record_importable = false
+    record_exportable = false
+  }]
+  managed_fields_json = jsonencode([
+    { type = "SINGLE_LINE_TEXT", code = "title", label = "Name", required = true, unique = true },
+    { type = "SINGLE_LINE_TEXT", code = "phone", label = "Phone" },
+    { type = "DROP_DOWN", code = "category", label = "Category", options = ["Guest", "Surprise"] },
+    { type = "CHECK_BOX", code = "tags", label = "Attendance", options = ["Present"] }
+  ])
+  managed_records_json = jsonencode([
+    for guest in [
+      ["Sakura", "Guest", "090-0000-0001"],
+      ["Itsuki", "Guest", "090-0000-0002"],
+      ["Nagi", "Surprise", "090-0000-0004"]
+      ] : {
+      title    = { value = guest[0] }
+      category = { value = guest[1] }
+      phone    = { value = guest[2] }
+      tags     = { value = [] }
+    }
+  ])
+}

@@ -1,0 +1,254 @@
+// Inserted into the pinned TLS fixture only in the paired browser test.
+// The browser has no access to this directory or to any CLI arguments.
+team := strings.Split(t.Name(), "/")[1]
+if team != "blue" && team != "green" && team != "cleanup" && team != "unknown" {
+	t.Fatal("unknown local team")
+}
+prefix := filepath.Join("__BRIDGE__", team+"-")
+waitFor := func(step string) {
+	deadline := time.Now().Add(90 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(prefix + step); err == nil {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("timeout waiting for %s", step)
+}
+__PANEL__
+verifiedOwner := map[string]any{}
+snapshot := func(step string) {
+	mu.Lock()
+	defer mu.Unlock()
+	raw, err := os.ReadFile(filepath.Join(dir, "terraform.tfstate"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "TC{") {
+        t.Fatal("unexpected scoring answer in Terraform state")
+    }
+    var state struct {
+		Resources []struct {
+			Type      string
+			Instances []struct{ Attributes map[string]any }
+		}
+	}
+	if json.Unmarshal(raw, &state) != nil {
+		t.Fatal("invalid state")
+	}
+	var owner, appState map[string]any
+	count := 0
+	for _, resource := range state.Resources {
+		count += len(resource.Instances)
+		if resource.Type == "kintone_app" && len(resource.Instances) == 1 {
+			appState = resource.Instances[0].Attributes
+		}
+		if resource.Type == "kintone_space" && len(resource.Instances) == 1 {
+			owner = resource.Instances[0].Attributes
+		}
+	}
+	if team == "unknown" {
+		if !failed || owner == nil || space == nil || owner["origin"] != server.URL ||
+			owner["id"] != space["id"] || owner["app_creation_status"] != "app_creation_submitting" ||
+			!appExists || spaceCreates != 1 || appCreates != 1 || deletes != 0 || inserts != 0 {
+			t.Fatal("expected an unresolved app identity")
+		}
+		t.Log("unconfirmed app identity: stopped for operator review, no retry or deletion")
+		return
+	}
+	if space != nil {
+		expectedRows := 3
+		if team == "cleanup" {
+			expectedRows = 0
+		}
+		if owner == nil || owner["app_creation_status"] != "created" || owner["origin"] != server.URL || owner["id"] != space["id"] ||
+			owner["default_thread_id"] != space["defaultThread"] ||
+			owner["creator"] != space["creator"].(map[string]string)["code"] ||
+			owner["app_id"] != "42" || !appExists || !deployed ||
+			len(records) != expectedRows || len(recordIDs) != len(records) {
+			t.Fatal("state and live fixture disagree")
+		}
+		checkPanel(step, appState)
+	} else if count != 0 || appExists || len(records) != 0 || !deleted {
+		t.Fatal("incomplete teardown")
+	}
+	// Only allowlisted fixture observations cross the test boundary.
+	data := map[string]any{
+		"team": team, "deleted": deleted, "origin": server.URL, "instances": count, "rows": records, "ids": recordIDs,
+		"app": appExists, "space": space != nil, "deletes": deletes, "updates": updates,
+	}
+	if team == "blue" && space != nil {
+		data["publishedRevision"] = liveRevision
+	}
+	if owner != nil {
+		for _, key := range []string{"id", "creator", "default_thread_id", "app_id"} {
+			if old, ok := verifiedOwner[key]; ok && old != owner[key] {
+				t.Fatal("owner changed")
+			}
+			verifiedOwner[key] = owner[key]
+		}
+	}
+	for k, value := range verifiedOwner {
+		data[k] = value
+	}
+	b, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := prefix + step + ".json"
+	if err := os.WriteFile(path+".tmp", b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s: %d rows, %d state instances, %d updates, %d delete attempts",
+		step, len(records), count, updates, deletes)
+}
+mu.Lock()
+if space != nil || appExists || len(records) != 0 || spaceCreates != 0 || appCreates != 0 || inserts != 0 {
+	t.Fatal("unexpected pre-existing resources")
+}
+mu.Unlock()
+statePath := filepath.Join(dir, "terraform.tfstate")
+if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+	t.Fatal("expected absent initial state")
+}
+if team == "unknown" {
+	run(1, "apply", "-auto-approve")
+	snapshot("unknown")
+	return
+}
+if team == "cleanup" {
+	// The mock rejects the insert before any rows are committed.
+	run(1, "apply", "-auto-approve")
+	snapshot("rejected")
+	mu.Lock()
+	known := failed && spaceCreates == 1 && appCreates == 1 && inserts == 0 && deletes == 0
+	mu.Unlock()
+	if !known {
+		t.Fatal("no positive ownership evidence for cleanup")
+	}
+	run(0, "destroy", "-auto-approve")
+	run(0, "plan", "-destroy", "-detailed-exitcode")
+	snapshot("removed")
+	mu.Lock()
+	defer mu.Unlock()
+	if deletes != 1 || inserts != 0 {
+		t.Fatal("unexpected cleanup counts")
+	}
+	return
+}
+initial, err := json.Marshal(map[string]string{"team": team, "origin": server.URL})
+if err != nil || os.WriteFile(prefix+"initial.tmp", initial, 0600) != nil ||
+	os.Rename(prefix+"initial.tmp", prefix+"initial.json") != nil {
+	t.Fatal("cannot publish initial identity")
+}
+t.Log("empty roster and no state before create")
+waitFor("create")
+if team == "green" {
+	// The upstream mock commits all rows but withholds the success response.
+	run(1, "apply", "-auto-approve")
+	snapshot("committed")
+	mu.Lock()
+	confirmed := failed && spaceCreates == 1 && appCreates == 1 && inserts == 1 &&
+		deletes == 0 && slices.Equal(recordIDs, []string{"20", "21", "22"})
+	mu.Unlock()
+	if !confirmed {
+		t.Fatal("unconfirmed write, operator review required")
+	}
+	waitFor("reconcile")
+}
+run(0, "apply", "-auto-approve")
+if team == "blue" {
+	before, err := os.ReadFile(statePath)
+	if err != nil || len(before) == 0 {
+		t.Fatal("missing initial state")
+	}
+	mu.Lock()
+	pauseRead = true
+	mu.Unlock()
+	run(-1, "plan", "-detailed-exitcode")
+	mu.Lock()
+	pauseRead = false
+	paused := observedPause
+	mu.Unlock()
+	afterState, err := os.ReadFile(statePath)
+	if !paused || err != nil || !slices.Equal(before, afterState) {
+		t.Fatal("readback interruption did not preserve state")
+	}
+	// A separate synthetic object store round-trips only this test state.
+	// Pin bytes independently in the coordinator before relinquishing the directory.
+	digest := sha256.Sum256(afterState)
+	if os.WriteFile(prefix+"checkpoint", afterState, 0600) != nil {
+		t.Fatal("checkpoint unavailable")
+	}
+	before, afterState = nil, nil
+	snapshot("interrupted")
+	waitFor("saved")
+	// Quarantine the old directory until Go's test cleanup. No file is copied from it.
+	if os.Rename(dir, filepath.Join(t.TempDir(), "lost")) != nil {
+		t.Fatal("cannot isolate working directory")
+	}
+	dir = t.TempDir()
+	statePath = filepath.Join(dir, "terraform.tfstate")
+	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+		t.Fatal("expected empty replacement directory")
+	}
+	put("cert.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
+	put("terraform.rc", maintainerCLIConfig(filepath.Dir(provider)))
+	__FIXTURE__
+	installPanel()
+	waitFor("resume")
+	recovered, err := os.ReadFile(prefix+"recovered")
+	if err != nil || sha256.Sum256(recovered) != digest {
+		t.Fatal("state mismatch, operator review required")
+	}
+	put("terraform.tfstate", recovered)
+	t.Log("restored exact saved state in a new directory")
+}
+run(0, "plan", "-detailed-exitcode")
+snapshot("created")
+waitFor("reset")
+if team == "blue" {
+	// Model a missing panel in the isolated fake. No replacement code executes.
+	mu.Lock()
+	liveScripts, scripts = nil, nil
+	inspectedKey, servedKey, servedPanel = "", "", nil
+	liveRevision++
+	revision = liveRevision
+	mu.Unlock()
+	// Check for drift before the independent attendance change.
+	run(2, "plan", "-detailed-exitcode")
+	t.Log("missing desktop script alone produced plan exit 2")
+}
+// Model a check-in in the synthetic roster. Verify that apply actually restores it.
+mu.Lock()
+records[0]["tags"] = struct{ Value json.RawMessage }{json.RawMessage(`["Present"]`)}
+recordRevisions[0] = "2"
+mu.Unlock()
+run(2, "plan", "-detailed-exitcode")
+run(0, "apply", "-auto-approve")
+run(0, "plan", "-detailed-exitcode")
+snapshot("restored")
+waitFor("remove")
+if team == "blue" {
+	for i := 1; i <= 4; i++ {
+		run(1, "destroy", "-auto-approve")
+		snapshot("failed" + strconv.Itoa(i))
+	}
+	waitFor("retry")
+}
+run(0, "destroy", "-auto-approve")
+run(0, "plan", "-destroy", "-detailed-exitcode")
+snapshot("removed")
+mu.Lock()
+defer mu.Unlock()
+expected := 1
+if team == "blue" {
+	expected = 5
+}
+if spaceCreates != 1 || appCreates != 1 || inserts != 1 || updates != 1 || deletes != expected {
+	t.Fatal("unexpected resource counts")
+}
+return

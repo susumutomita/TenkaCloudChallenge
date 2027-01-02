@@ -1,0 +1,55 @@
+// The artifact is embedded as data only. Its source and the HCL override are
+// pinned independently. The blue working directory can be regenerated.
+const panelDigest = "__PANEL_DIGEST__"
+panelBytes, decodeErr := base64.StdEncoding.DecodeString("__PANEL_DATA__")
+if decodeErr != nil || fmt.Sprintf("%x", sha256.Sum256(panelBytes)) != panelDigest {
+	t.Fatal("invalid synthetic customization")
+}
+installPanel := func() {
+	put("reception.js", panelBytes)
+	put("panel_override.tf", []byte("__OVERRIDE__"))
+}
+if team == "blue" {
+	installPanel()
+}
+var firstKey string
+checkPanel := func(step string, attrs map[string]any) {
+	if team != "blue" {
+		if len(liveScripts) != 0 || len(scripts) != 0 {
+			t.Fatal("unexpected customization outside the dedicated app")
+		}
+		return
+	}
+	if len(liveScripts) != 1 || !slices.Equal(scripts, liveScripts) {
+		t.Fatal("expected exactly one published script and a matching preview")
+	}
+	key := liveScripts[0]
+	file := files[key]
+	if file == nil || file.name != "reception.js" || !slices.Equal(file.content, panelBytes) {
+		t.Fatal("unexpected published customization")
+	}
+	if step != "created" && step != "restored" {
+		return
+	}
+	// Only accept bytes actually served by GET after live customization lookup.
+	if key != servedKey || key != inspectedKey || !slices.Equal(servedPanel, panelBytes) ||
+		fmt.Sprintf("%x", sha256.Sum256(servedPanel)) != panelDigest {
+		t.Fatal("missing or inconsistent live file readback")
+	}
+	var configured []struct{ Name, Content string }
+	raw, ok := attrs["desktop_js_json"].(string)
+	if !ok || json.Unmarshal([]byte(raw), &configured) != nil || len(configured) != 1 ||
+		configured[0].Name != file.name || configured[0].Content != string(servedPanel) {
+		t.Fatal("state and served file disagree")
+	}
+	if step == "created" {
+		firstKey = key
+	} else if firstKey == "" || firstKey == key {
+		t.Fatal("missing replacement attachment")
+	}
+	// The consumer waits for the atomic JSON report before reading this file.
+	if os.WriteFile(prefix+step+".js", servedPanel, 0600) != nil {
+		t.Fatal("cannot share verified desktop file")
+	}
+	t.Logf("%s desktop GET: %d bytes, sha256 %s", step, len(servedPanel), panelDigest)
+}

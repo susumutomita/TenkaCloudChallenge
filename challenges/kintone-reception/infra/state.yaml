@@ -1,0 +1,64 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "DISABLED design for an account and region state bucket outside team stacks.",
+  "Parameters": {
+    "Delivery": {"Type": "String", "AllowedValues": ["disabled"], "Default": "disabled"}
+  },
+  "Rules": {
+    "NotReleased": {"Assertions": [{
+      "Assert": {"Fn::Equals": [{"Ref": "Delivery"}, "verified"]},
+      "AssertDescription": "Blocked until the official release and shared store owner are verified."
+    }]}
+  },
+  "Resources": {
+    "StateBucket": {
+      "Type": "AWS::S3::Bucket",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "BucketName": {"Fn::Sub": "tc-reception-${AWS::AccountId}-${AWS::Region}"},
+        "Tags": [{"Key": "Challenge", "Value": "kintone-reception"}],
+        "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
+        "VersioningConfiguration": {"Status": "Enabled"},
+        "BucketEncryption": {"ServerSideEncryptionConfiguration": [{
+          "ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}
+        }]},
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true, "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true, "RestrictPublicBuckets": true
+        }
+      }
+    },
+    "StatePolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Bucket": {"Ref": "StateBucket"},
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "RequireTransportSecurity",
+              "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+              "Resource": [{"Fn::GetAtt": ["StateBucket", "Arn"]}, {"Fn::Sub": "${StateBucket.Arn}/*"}],
+              "Condition": {"Bool": {"aws:SecureTransport": "false"}}
+            },
+            {
+              "Sid": "RequireExplicitEncryption",
+              "Effect": "Deny", "Principal": "*", "Action": "s3:PutObject",
+              "Resource": {"Fn::Sub": "${StateBucket.Arn}/*"},
+              "Condition": {"StringNotEquals": {"s3:x-amz-server-side-encryption": "AES256"}}
+            },
+            {
+              "Sid": "RejectUnconditionalWrites",
+              "Effect": "Deny", "Principal": "*", "Action": "s3:PutObject",
+              "Resource": {"Fn::Sub": "${StateBucket.Arn}/*"},
+              "Condition": {"Null": {"s3:if-match": "true", "s3:if-none-match": "true"}}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

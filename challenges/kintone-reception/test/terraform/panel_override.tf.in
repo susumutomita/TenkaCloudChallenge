@@ -1,0 +1,6 @@
+# Fixed desktop-only customization for the isolated blue fixture.
+resource "kintone_app" "fixture" {
+  desktop_js_json = jsonencode([
+    { name = "reception.js", content = file("reception.js") }
+  ])
+}

@@ -1,0 +1,212 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "DISABLED reception infrastructure design only. Provider and callbacks unavailable.",
+  "Parameters": {
+    "Delivery": {
+      "Type": "String",
+      "AllowedValues": [
+        "disabled"
+      ],
+      "Default": "disabled"
+    },
+    "NamePrefix": {
+      "Type": "String",
+      "MinLength": 5,
+      "MaxLength": 100,
+      "AllowedPattern": "^tc-[a-z0-9]+(-[a-z0-9]+)+$"
+    }
+  },
+  "Rules": {
+    "NotReleased": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "Delivery"
+              },
+              "verified"
+            ]
+          },
+          "AssertDescription": "Blocked until official distribution, callbacks and role observations are available."
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "LifecycleRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "OneStackState",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetBucketVersioning",
+                    "s3:GetBucketPublicAccessBlock",
+                    "s3:GetBucketOwnershipControls",
+                    "s3:GetEncryptionConfiguration"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:s3:::tc-reception-${AWS::AccountId}-${AWS::Region}"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "s3:ResourceAccount": {
+                        "Ref": "AWS::AccountId"
+                      }
+                    },
+                    "Bool": {
+                      "aws:SecureTransport": "true"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:PutObject"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": [
+                      "arn:${AWS::Partition}:s3:::tc-reception-${AWS::AccountId}-${AWS::Region}/teams/${NamePrefix}/${StackUuid}/state.json",
+                      {
+                        "StackUuid": {
+                          "Fn::Select": [
+                            2,
+                            {
+                              "Fn::Split": [
+                                "/",
+                                {
+                                  "Ref": "AWS::StackId"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "s3:ResourceAccount": {
+                        "Ref": "AWS::AccountId"
+                      }
+                    },
+                    "Bool": {
+                      "aws:SecureTransport": "true"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "JudgeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        }
+      }
+    },
+    "Lifecycle": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Description": "Disabled until distribution, lifecycle and callback adapters exist.",
+        "Role": {
+          "Fn::GetAtt": [
+            "LifecycleRole",
+            "Arn"
+          ]
+        },
+        "Runtime": "python3.13",
+        "Handler": "index.lifecycle",
+        "Timeout": 900,
+        "Environment": {
+          "Variables": {
+            "STATE_ACCOUNT": {
+              "Ref": "AWS::AccountId"
+            },
+            "TEAM_PREFIX": {
+              "Ref": "NamePrefix"
+            },
+            "STACK_UUID": {
+              "Fn::Select": [
+                2,
+                {
+                  "Fn::Split": [
+                    "/",
+                    {
+                      "Ref": "AWS::StackId"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "Code": {
+          "ZipFile": "\"\"\"Disabled lifecycle interface. Only the tests inject a synthetic object client.\"\"\"\nfrom dataclasses import dataclass, replace\nimport json\nimport re\nfrom typing import Literal, Protocol\nfrom uuid import UUID\n\n\nclass MissingState(KeyError):\n    \"\"\"Only an explicit missing-key result from a trusted adapter.\"\"\"\n\n\nclass Refused(RuntimeError):\n    pass\n\n\n@dataclass(frozen=True)\nclass Scope:\n    account: str\n    region: str\n    team: str\n    stack: str\n\n    def __post_init__(self):\n        if not (re.fullmatch(r\"[0-9]{12}\", self.account)\n                and re.fullmatch(r\"[a-z]{2}(-[a-z]+)+-[0-9]+\", self.region)\n                and re.fullmatch(r\"tc-[a-z0-9]+(-[a-z0-9]+)+\", self.team)\n                and len(self.team) <= 100\n                and re.fullmatch(r\"[0-9a-f-]{36}\", self.stack)\n                and str(UUID(self.stack)) == self.stack):\n            raise Refused(\"invalid stack identity\")\n\n    def physical_id(self):\n        return \"reception-\" + self.stack\n\n    def location(self):\n        return dict(Bucket=f\"tc-reception-{self.account}-{self.region}\",\n                    Key=f\"teams/{self.team}/{self.stack}/state.json\",\n                    ExpectedBucketOwner=self.account)\n\n\n@dataclass(frozen=True)\nclass Record:\n    scope: Scope\n    epoch: int\n    operation: str\n    started: int\n    status: str\n    sequence: int = 0\n    target: str = \"\"\n    observation: tuple = ()\n\n\n@dataclass(frozen=True)\nclass Snapshot:\n    record: Record\n    etag: str\n\n\ndef validate(record):\n    if (type(record.epoch) is not int or record.epoch < 1\n            or type(record.started) is not int or record.started < 0\n            or type(record.sequence) is not int or record.sequence < 0\n            or (record.sequence and not re.fullmatch(r\"[0-9a-f]{64}\", record.target))\n            or (not record.sequence and record.target != \"\")\n            or record.operation not in (\"create\", \"reset\", \"remove\")\n            or record.status not in (\"active\", \"failed\", \"ready\", \"removed\")):\n        raise Refused(\"invalid lifecycle record\")\n    if record.sequence:\n        if record.status == \"active\":\n            if record.observation:\n                raise Refused(\"uncommitted observation\")\n        else:\n            action = \"delete\" if record.operation == \"remove\" else record.operation\n            request = Request(record.scope, action, record.sequence)\n            proof = Evidence(request, record.target, *record.observation)\n            if proof.outcome(request, record.target) != record.status:\n                raise Refused(\"inconsistent completion\")\n\n\nclass ObjectStore:\n    \"\"\"One versioned key for both lease and state, with no list or delete API.\"\"\"\n    def __init__(self, client, scope):\n        self.client = client\n        self.scope = scope\n\n    def _check_bucket(self):\n        loc = self.scope.location()\n        bucket = dict(Bucket=loc[\"Bucket\"], ExpectedBucketOwner=loc[\"ExpectedBucketOwner\"])\n        if self.client.get_bucket_versioning(**bucket).get(\"Status\") != \"Enabled\":\n            raise Refused(\"bucket versioning required\")\n        public = self.client.get_public_access_block(**bucket)[\"PublicAccessBlockConfiguration\"]\n        if not all(public.get(k) is True for k in (\n                \"BlockPublicAcls\", \"IgnorePublicAcls\", \"BlockPublicPolicy\", \"RestrictPublicBuckets\")):\n            raise Refused(\"private bucket required\")\n        ownership = self.client.get_bucket_ownership_controls(**bucket)[\"OwnershipControls\"]\n        if ownership[\"Rules\"] != [{\"ObjectOwnership\": \"BucketOwnerEnforced\"}]:\n            raise Refused(\"bucket ownership required\")\n        config = self.client.get_bucket_encryption(**bucket)[\"ServerSideEncryptionConfiguration\"]\n        if (len(config[\"Rules\"]) != 1\n                or config[\"Rules\"][0][\"ApplyServerSideEncryptionByDefault\"][\"SSEAlgorithm\"] != \"AES256\"):\n            raise Refused(\"bucket encryption required\")\n\n    def read(self):\n        self._check_bucket()\n        # Access errors and missing keys must propagate. Only create uses IfNoneMatch.\n        result = self.client.get_object(**self.scope.location())\n        with result[\"Body\"] as body:\n            raw = body.read(4097)\n        if len(raw) > 4096:\n            raise Refused(\"oversized state\")\n        data = json.loads(raw)\n        if data.pop(\"scope\") != vars(self.scope):\n            raise Refused(\"state belongs to a different stack\")\n        data[\"observation\"] = tuple(data.get(\"observation\", []))\n        record = Record(scope=self.scope, **data)\n        validate(record)\n        return self._snapshot(record, result)\n\n    @staticmethod\n    def _snapshot(record, result):\n        etag = result.get(\"ETag\")\n        if (not isinstance(etag, str) or not re.fullmatch(r'\"[A-Za-z0-9-]+\"', etag)\n                or result.get(\"ServerSideEncryption\") != \"AES256\"\n                or not isinstance(result.get(\"VersionId\"), str)\n                or result[\"VersionId\"] in (\"\", \"null\")):\n            raise Refused(\"unconfirmed encrypted version\")\n        return Snapshot(record, etag)\n\n    def _write(self, record, previous):\n        validate(record)\n        if record.scope != self.scope or (previous and previous.record.scope != self.scope):\n            raise Refused(\"wrong scope\")\n        if previous and not re.fullmatch(r'\"[A-Za-z0-9-]+\"', previous.etag):\n            raise Refused(\"missing conditional version\")\n        self._check_bucket()\n        condition = {\"IfMatch\": previous.etag} if previous else {\"IfNoneMatch\": \"*\"}\n        body = json.dumps({**vars(record), \"scope\": vars(record.scope)},\n                          sort_keys=True, separators=(\",\", \":\")).encode()\n        result = self.client.put_object(**self.scope.location(), **condition,\n                                        ServerSideEncryption=\"AES256\", Body=body)\n        return self._snapshot(record, result)\n\n    def create(self, now, *, sequence=0, target=\"\"):\n        return self._write(Record(self.scope, 1, \"create\", now, \"active\", sequence, target), None)\n\n    def acquire(self, previous, operation, now, *, sequence=None):\n        old = previous.record\n        if sequence is None:\n            sequence = old.sequence\n        if old.status == \"active\" and sequence != old.sequence:\n            raise Refused(\"another request owns this operation\")\n        if now < old.started or old.status == \"removed\":\n            raise Refused(\"unavailable state\")\n        if old.status == \"active\":\n            if now - old.started <= 960 or operation != old.operation:\n                raise Refused(\"lease in use\")\n        elif old.status == \"failed\":\n            if operation not in (old.operation, \"remove\"):\n                raise Refused(\"recover the failed operation first\")\n        elif operation not in (\"reset\", \"remove\"):\n            raise Refused(\"already created\")\n        return self._write(Record(self.scope, old.epoch + 1, operation, now, \"active\",\n                                  sequence, old.target), previous)\n\n    def complete(self, lease, request, proof, now, remaining_ms):\n        record = lease.record\n        expected = \"delete\" if record.operation == \"remove\" else record.operation\n        if (record.scope != self.scope or record.status != \"active\"\n                or request != Request(self.scope, expected, record.sequence)\n                or type(proof) is not Evidence):\n            raise Refused(\"unconfirmed lease\")\n        deadline(record, now, remaining_ms)\n        status = proof.outcome(request, record.target)\n        facts = (proof.space, proof.app, proof.instances, proof.rows, proof.deleted)\n        return self._write(replace(record, status=status, observation=facts), lease)\n\n    def fail(self, lease, now):\n        record = lease.record\n        if type(now) is not int or record.status != \"active\" or not 0 <= now - record.started < 900:\n            raise Refused(\"expired lease\")\n        return self._write(replace(record, status=\"failed\"), lease)\n\n\ndef deadline(record, now, remaining_ms):\n    elapsed = now - record.started\n    if record.status != \"active\" or type(now) is not int or type(remaining_ms) is not int:\n        raise Refused(\"invalid invocation\")\n    if elapsed < 0 or elapsed >= 900 or remaining_ms <= 0:\n        raise Refused(\"expired invocation\")\n    limit = 180 if record.operation == \"reset\" else 780\n    if elapsed >= limit or remaining_ms <= 120000:\n        raise Refused(\"stop and retain state\")\n\n\ndef failure_notice(scope, lease, now, remaining_ms):\n    \"\"\"Synthetic adapter result only. Never accept a destination or return a success.\"\"\"\n    if lease.record.scope != scope:\n        raise Refused(\"wrong scope\")\n    try:\n        deadline(lease.record, now, remaining_ms)\n    except Refused as error:\n        reason = str(error)\n    else:\n        reason = \"official provider distribution unavailable\"\n    return {\"Status\": \"FAILED\", \"PhysicalResourceId\": scope.physical_id(), \"Reason\": reason}\n\n\ndef lifecycle(event, context):\n    # No SDK client, callback URL handling, credentials, subprocess or live endpoint.\n    # A Lambda return value alone would not acknowledge a CFN custom resource.\n    raise Refused(\"official provider distribution and response adapter unavailable\")\n\n\n@dataclass(frozen=True)\nclass Request:\n    \"\"\"Internal only. The trusted dispatcher supplies one increasing sequence per stack.\"\"\"\n    scope: Scope\n    operation: Literal[\"create\", \"reset\", \"delete\"]\n    sequence: int\n\n    def __post_init__(self):\n        if (not isinstance(self.scope, Scope) or type(self.sequence) is not int\n                or not 1 <= self.sequence < 2**63 or self.operation not in (\"create\", \"reset\", \"delete\")):\n            raise Refused(\"invalid internal request\")\n\n\n@dataclass(frozen=True)\nclass Reply:\n    status: Literal[\"ready\", \"removed\", \"failed\", \"pending\", \"rejected\"]\n    sequence: int\n    physical_id: str\n\n\n@dataclass(frozen=True)\nclass Evidence:\n    request: Request\n    target: str\n    space: bool\n    app: bool\n    instances: int\n    rows: int\n    deleted: bool\n\n    def outcome(self, request, target):\n        if (self.request != request or self.target != target\n                or type(self.rows) is not int or type(self.instances) is not int):\n            raise Refused(\"unconfirmed observation\")\n        if request.operation == \"delete\":\n            if (self.deleted is True and self.space is False and self.app is False\n                    and self.instances == 0 and self.rows == 0):\n                return \"removed\"\n            if (self.deleted is False and self.space is True and self.app is True\n                    and self.instances > 0 and self.rows == 3):\n                return \"failed\"\n        elif (self.deleted is False and self.space is True and self.app is True\n              and self.instances == 2 and self.rows == 3):\n            return \"ready\"\n        raise Refused(\"ambiguous outcome\")\n\n\nclass Actions(Protocol):\n    scope: Scope\n    target: str\n\n    def create(self, request: Request, budget_ms: int) -> Evidence: ...\n    def reset(self, request: Request, budget_ms: int) -> Evidence: ...\n    def delete(self, request: Request, budget_ms: int) -> Evidence: ...\n    def inspect(self, request: Request, budget_ms: int) -> Evidence: ...\n\n\nclass Dispatcher:\n    \"\"\"Injected fixed actions only. The public Lambda entry point remains blocked.\"\"\"\n    def __init__(self, store: ObjectStore, actions: Actions, clock, remaining_ms):\n        self.store = store\n        self.actions = actions\n        self.clock = clock\n        self.remaining_ms = remaining_ms\n\n    def _budget(self, record):\n        now, left = self.clock(), self.remaining_ms()\n        deadline(record, now, left)\n        limit = 180 if record.operation == \"reset\" else 780\n        return min(left - 120000, (record.started + limit - now) * 1000)\n\n    def handle(self, request: Request) -> Reply:\n        if type(request) is not Request:\n            raise Refused(\"internal request required\")\n        scope = self.store.scope\n\n        def reply(status):\n            return Reply(status, request.sequence, scope.physical_id())\n\n        if (request.scope != scope or self.actions.scope != scope\n                or not re.fullmatch(r\"[0-9a-f]{64}\", self.actions.target)):\n            return reply(\"rejected\")\n        operation = \"remove\" if request.operation == \"delete\" else request.operation\n        try:\n            if self.remaining_ms() <= 120000:\n                return reply(\"pending\")\n            try:\n                previous = self.store.read()\n            except MissingState:\n                previous = None\n            now = self.clock()\n            recover = False\n            if previous is None:\n                if request.sequence != 1 or operation != \"create\":\n                    return reply(\"rejected\")\n                lease = self.store.create(now, sequence=1, target=self.actions.target)\n            else:\n                old = previous.record\n                if old.target != self.actions.target:\n                    return reply(\"rejected\")\n                if request.sequence == old.sequence:\n                    if old.operation != operation:\n                        return reply(\"rejected\")\n                    if old.status != \"active\":\n                        return reply(old.status)\n                    if now - old.started <= 960:\n                        return reply(\"pending\")\n                    recover = True\n                elif (request.sequence != old.sequence + 1 or old.status == \"removed\"\n                      or operation == \"create\"):\n                    return reply(\"rejected\")\n                elif old.status == \"active\":\n                    return reply(\"pending\")\n                lease = self.store.acquire(previous, operation, now, sequence=request.sequence)\n\n            # A prior invocation may have performed the effect without saving a receipt.\n            # Reconciliation never repeats that effect. Uncertainty keeps the lease.\n            budget = self._budget(lease.record)\n            if recover:\n                proof = self.actions.inspect(request, budget)\n            elif operation == \"create\":\n                proof = self.actions.create(request, budget)\n            elif operation == \"reset\":\n                proof = self.actions.reset(request, budget)\n            else:\n                proof = self.actions.delete(request, budget)\n            committed = self.store.complete(lease, request, proof, self.clock(), self.remaining_ms())\n            return reply(committed.record.status)\n        except Exception:\n            # Provider and client errors can contain sensitive input. Return no raw\n            # exception, event, URI or roster. A new delivery reads the durable key.\n            return reply(\"pending\")\n"
+        }
+      }
+    },
+    "Judge": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Description": "Disabled, no endpoint or state permissions.",
+        "Role": {
+          "Fn::GetAtt": [
+            "JudgeRole",
+            "Arn"
+          ]
+        },
+        "Runtime": "python3.13",
+        "Handler": "index.judge",
+        "Timeout": 5,
+        "Code": {
+          "ZipFile": "\"\"\"No live role adapter is authorized for this draft.\"\"\"\n\n\ndef judge(event, context):\n    raise RuntimeError(\"read-only role observations unavailable\")\n"
+        }
+      }
+    },
+    "Reception": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "Lifecycle",
+            "Arn"
+          ]
+        },
+        "ServiceTimeout": "1020"
+      }
+    }
+  }
+}
