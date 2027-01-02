@@ -9,20 +9,30 @@ from time import monotonic, sleep
 from playwright.sync_api import expect, sync_playwright
 
 from game import deploy
-from judge import Guest, ROSTER
-from lifecycle import Identity, remove, removal_result, release
+from observations import App
+from operations import Store
 from local import TeamServer
+
+
+SCOPE = ("synthetic-account", "local")
 
 
 class Fixture(TeamServer):
     """One fixed TLS fake's observations. Control stays outside the public handler."""
-    def __init__(self, team):
+    def __init__(self, team, store):
+        self.store = store
         self.team = team
         self.stage = "created"
         data = self.read(self.stage)
-        self.owner = self.identity(data)
-        self.app_id = data["app_id"]
-        super().__init__(game=deploy(self.owner, self.roster(data)))
+        self.app = App.from_report(data)
+        self.owner = self.app.owner
+        if self.owner.team != team:
+            raise ValueError("unexpected fixture team")
+        lease = store.begin(SCOPE, self.app, "create", monotonic())
+        state = store.finish(SCOPE, lease, monotonic(), data)
+        game = deploy(self.owner, self.app.roster(data))
+        assert game.state == state
+        super().__init__(game=game)
         Thread(target=self.serve_forever, daemon=True).start()
 
     def read(self, stage):
@@ -34,44 +44,35 @@ class Fixture(TeamServer):
             sleep(0.025)
         return json.loads(path.read_text())
 
-    def identity(self, data):
-        return Identity(self.team, data["origin"], data["creator"], data["id"],
-                        data["default_thread_id"])
-
-    def roster(self, data):
-        if (self.identity(data) != self.owner or data["app_id"] != self.app_id
-                or not data["space"] or not data["app"] or data["instances"] != 2
-                or len(set(data["ids"])) != len(data["rows"])):
-            raise ValueError("unconfirmed app")
-        guests = []
-        for row in data["rows"]:
-            category = row["category"]["Value"]
-            if category not in ("Guest", "Surprise") or row["tags"]["Value"] != []:
-                raise ValueError("unexpected record")
-            guests.append(Guest(row["title"]["Value"].lower(), row["phone"]["Value"],
-                                category == "Surprise"))
-        if tuple(guests) != ROSTER:
-            raise ValueError("changed roster")
-        return tuple(guests)
-
     def observe(self, data):
         if not self.game.state.app:
             return super().observe(data)
+        lease = None
         if (isinstance(data, dict) and data.get("action") == "reset"
                 and data.get("revision") == self.game.revision and data.get("value") is None
                 and self.stage == "created"):
             # Release exactly one pre-scheduled reset; the Go fixture owns apply.
+            lease = self.store.begin(SCOPE, self.app, "reset", monotonic())
             Path(self.team + "-reset").touch()
             self.stage = "restored"
         report = self.read(self.stage)
         if self.stage == "restored" and report["updates"] != 1:
             return None
-        self.game = replace(self.game, roster=self.roster(report))
-        return super().observe(data)
+        if lease:
+            restored = self.store.finish(SCOPE, lease, monotonic(), report)
+            if restored.phase != "ready":
+                return None
+        self.game = replace(self.game, roster=self.app.roster(report))
+        payload = super().observe(data)
+        if isinstance(data, dict) and data.get("action") == "publish":
+            self.store.publish(SCOPE, self.app, self.game.state.generation, payload["settings"])
+        assert self.store.read(SCOPE, self.app) == self.game.state
+        return payload
 
     def cleanup(self, *, retry=False):
         with self.lock:
-            state = remove(self.game.state)
+            lease = self.store.begin(SCOPE, self.app, "remove", monotonic())
+            state = self.store.read(SCOPE, self.app)
             assert state.phase == "removing"
             Path(self.team + ("-retry" if retry else "-remove")).touch()
             if self.team == "blue" and not retry:
@@ -79,9 +80,8 @@ class Fixture(TeamServer):
                     data = self.read("failed" + str(attempt))
                     assert data["instances"] > 0 and data["deletes"] == attempt
                     assert data["space"] and data["app"] and len(data["rows"]) == 3
-                    assert data["app_id"] == self.app_id
-                    state = removal_result(state, state.generation, attempt,
-                                           self.identity(data), "still_present")
+                    assert data["app_id"] == self.app.app_id
+                    state = self.store.finish(SCOPE, lease, monotonic(), data)
                 assert state.phase == "remove_failed" and state.retained
                 assert self.owner.space in state.error
             else:
@@ -89,8 +89,7 @@ class Fixture(TeamServer):
                 assert data["origin"] == self.owner.origin
                 assert not data["app"] and not data["space"] and not data["rows"]
                 assert data["instances"] == 0
-                state = release(removal_result(state, state.generation, 1,
-                                               self.owner, "confirmed_absent"))
+                state = self.store.finish(SCOPE, lease, monotonic(), data)
                 assert state.phase == "removed" and not state.retained
             self.game = replace(self.game, state=state)
 
@@ -139,7 +138,8 @@ def unavailable(page, message):
 if __name__ == "__main__":
     if not Path("overlay.json").is_file():
         raise RuntimeError("Run from the new private overlay directory")
-    with sync_playwright() as pw, Fixture("blue") as blue, Fixture("green") as green:
+    store = Store(*SCOPE)
+    with sync_playwright() as pw, Fixture("blue", store) as blue, Fixture("green", store) as green:
         browser = pw.chromium.launch(executable_path=which("chromium"))
         assert blue.owner.origin != green.owner.origin
         assert blue.game.phrase != green.game.phrase
@@ -155,7 +155,9 @@ if __name__ == "__main__":
         green.cleanup()
         right.reload()
         unavailable(right, "この練習環境は撤去されました")
+        assert store.allocated and store.read(SCOPE, green.app) is None
         blue.cleanup(retry=True)
+        assert not store.allocated
         left.locator('[data-action="read"]').click()
         unavailable(left, "この練習環境は撤去されました")
         blue.shutdown()

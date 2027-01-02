@@ -24,7 +24,11 @@ Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-k
 
 The server uses lifecycle.py for publication and reset. Unit tests also cover removal independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.
 
-Failures and confirmation of absence are test inputs. The model contains no actual Terraform configuration, storage, locking, timing controls, artifact verification or cloud operations.
+The paired test uses observations.py to read mock evidence and judge.py to evaluate it without I/O. The in-memory store in operations.py checks scope and identity, serializes work per team and fences late results. It releases a record only on a matching positive deletion receipt with zero remaining resources. Tests use injected times and short synthetic byte strings for deadline and version/digest checks. These checks do not verify provider binaries or official releases.
+
+## Local bundle
+
+Run `python3 tools/build.py` to regenerate template.yaml and `python3 tools/build.py --check` to enforce freshness and the 51,200-byte limit. The file is an inert local data bundle with readable handler sources, fixed mock Terraform input and compressed web assets. There are no CloudFormation resources or execution hooks. Run local.py directly. See the [issue checklist in Japanese](CHECKLIST.ja.md).
 
 ## Integration scope
 

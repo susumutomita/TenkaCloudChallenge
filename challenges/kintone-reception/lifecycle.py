@@ -25,6 +25,7 @@ class State:
                    "removing", "remove_failed", "verified", "removed", "rolled_back"] = "new"
     generation: int = 0
     attempt: int = 0
+    delete_attempts: int = 0
     queued: bool = False
     retained: bool = False
     error: str = ""

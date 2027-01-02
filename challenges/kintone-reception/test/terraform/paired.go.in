@@ -15,6 +15,7 @@ waitFor := func(step string) {
 	}
 	t.Fatalf("timeout waiting for %s", step)
 }
+verifiedOwner := map[string]any{}
 snapshot := func(step string) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -52,13 +53,19 @@ snapshot := func(step string) {
 	}
 	// Only allowlisted fixture observations cross the test boundary.
 	data := map[string]any{
-		"origin": server.URL, "instances": count, "rows": records, "ids": recordIDs,
+		"team": team, "deleted": deleted, "origin": server.URL, "instances": count, "rows": records, "ids": recordIDs,
 		"app": appExists, "space": space != nil, "deletes": deletes, "updates": updates,
 	}
 	if owner != nil {
 		for _, key := range []string{"id", "creator", "default_thread_id", "app_id"} {
-			data[key] = owner[key]
+			if old, ok := verifiedOwner[key]; ok && old != owner[key] {
+				t.Fatal("owner changed")
+			}
+			verifiedOwner[key] = owner[key]
 		}
+	}
+	for k, value := range verifiedOwner {
+		data[k] = value
 	}
 	b, err := json.Marshal(data)
 	if err != nil {
