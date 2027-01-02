@@ -15,6 +15,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node
 import { dirname, join, relative, sep } from "node:path";
 import Ajv2020 from "ajv";
 import addFormats from "ajv-formats";
+import { checkLocalCompose } from "./local-compose";
 import { checkSimulationOverlay } from "./validate-simulation-overlay";
 import { checkSeedContract } from "./seed-contract";
 
@@ -734,7 +735,7 @@ export function checkComposeSeed(source: string): ValidationError[] {
 }
 
 function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
-  const runtime = meta.runtime as { entry?: unknown } | undefined;
+  const runtime = meta.runtime as { provider?: unknown; engine?: unknown; entry?: unknown } | undefined;
   const errors: ValidationError[] = [
     ...checkInstructionsPresent(meta),
     ...checkAc26PremiseSection(dir, meta),
@@ -748,9 +749,15 @@ function checkContainerRefs(dir: string, meta: Metadata): CrossRefResult {
     errors.push("runtime.entry is required for a container problem");
   } else if (!existsSync(join(dir, entry))) {
     errors.push(`runtime.entry "${entry}" not found`);
-  } else if ((meta.runtime as { engine?: unknown }).engine === "compose") {
-    const source = readFileSync(join(dir, entry), "utf8");
-    errors.push(...checkComposeSeed(source), ...checkSeedContract(String(meta.id), dirname(join(dir, entry)), source));
+  } else if (runtime?.engine === "compose") {
+    const path = join(dir, entry);
+    if (!lstatSync(path).isFile()) {
+      errors.push("Compose entry must be a regular file");
+    } else {
+      const source = readFileSync(path, "utf8");
+      errors.push(...checkComposeSeed(source), ...checkSeedContract(meta.id, dirname(path), source));
+      if (runtime.provider === "docker") errors.push(...checkLocalCompose(source));
+    }
   }
   const scoringKind = (meta.scoring as { kind?: unknown } | undefined)?.kind;
   // [TenkaCloud#2252] container 問題の採点はコンテナ /verify への委譲のみ:

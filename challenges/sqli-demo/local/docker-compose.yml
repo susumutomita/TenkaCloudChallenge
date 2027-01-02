@@ -3,6 +3,7 @@
 name: sqli-demo
 services:
   sqli-demo:
+    user: node
     build:
       context: .
       dockerfile: Dockerfile

@@ -19,6 +19,7 @@
 name: wp-midnight-admin
 services:
   db:
+    user: mysql
     build:
       context: .
       dockerfile: mariadb.Dockerfile
@@ -120,6 +121,7 @@ services:
     restart: "no"
 
   verify:
+    user: node
     build:
       context: ./verify
       dockerfile: Dockerfile
