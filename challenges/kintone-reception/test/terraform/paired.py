@@ -261,9 +261,9 @@ if __name__ == "__main__":
         assert blue.owner.origin != green.owner.origin
         assert blue.game.phrase != green.game.phrase
         left, right = open_list(browser, blue), open_list(browser, green)
-        exercise_host(browser, "ja", 1280, checkpoint="created")
+        exercise_host(browser, "ja", 1280, checkpoint="created", observed=blue.read("created"))
         score_and_reset(left, blue)
-        exercise_host(browser, "en", 1280, checkpoint="restored")
+        exercise_host(browser, "en", 1280, checkpoint="restored", observed=blue.read("restored"))
         blue.cleanup()
         left.reload()
         unavailable(left, "練習環境の撤去に失敗しました")

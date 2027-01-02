@@ -74,6 +74,9 @@ snapshot := func(step string) {
 		"team": team, "deleted": deleted, "origin": server.URL, "instances": count, "rows": records, "ids": recordIDs,
 		"app": appExists, "space": space != nil, "deletes": deletes, "updates": updates,
 	}
+	if team == "blue" && space != nil {
+		data["publishedRevision"] = liveRevision
+	}
 	if owner != nil {
 		for _, key := range []string{"id", "creator", "default_thread_id", "app_id"} {
 			if old, ok := verifiedOwner[key]; ok && old != owner[key] {

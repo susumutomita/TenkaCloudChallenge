@@ -23,6 +23,8 @@ Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-k
 
 The [desktop customization test](test/terraform/README.md#desktop-customization-readback) uses the pinned provider to load the reviewed script into the blue TLS fake. Chromium runs the verified file read back after creation and reset. Mobile delivery and live host integration remain unverified.
 
+The [read-only role fixture](host/README.md#role-evidence-and-synthetic-success-gate) joins separate synthetic administrator and reception observations against one publication. Its internal success phrase is omitted from the list panel. The conventional standalone scoring flow is unchanged.
+
 ## Terraform lifecycle simulation
 
 The server uses lifecycle.py for publication and reset. Unit tests also cover removal independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.

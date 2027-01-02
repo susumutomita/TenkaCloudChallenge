@@ -6,15 +6,15 @@ from shutil import which
 from playwright.sync_api import expect, sync_playwright
 
 from test.customization import verified_panel
-from host.reader import Reader
-from test.test_host import OWNER, START, END
+from observations import App
+from test.role_fixture import Fixture, OWNER, IDS, desk
 
 ORIGIN = "http://127.0.0.1:8092"
 LIST = ORIGIN + "/k/42/"
 SETTINGS = ORIGIN + "/k/admin/app/settings?app=42"
 
 
-def run(browser, lang, width, *, checkpoint=None):
+def run(browser, lang, width, *, checkpoint=None, observed=None):
     panel_source = verified_panel(checkpoint).decode("utf-8")
     page = browser.new_page(locale="en" if lang == "ja" else "ja",
                             viewport={"width": width, "height": 800}, service_workers="block")
@@ -33,9 +33,16 @@ def run(browser, lang, width, *, checkpoint=None):
             req.abort()
 
     page.route("**/*", route)
-    report = START
-    reader = Reader(OWNER, lambda: report)
-    page.expose_function("readPublished", lambda: reader.response())
+    if checkpoint:
+        app = App.from_report(observed)
+        if (app.owner.team != OWNER.team or app.app_id != str(OWNER.app)
+                or tuple(observed["ids"]) != IDS):
+            raise ValueError("unexpected mock identity")
+        fixture = Fixture(revision=observed["publishedRevision"], roster=app.roster(observed))
+    else:
+        fixture = Fixture()
+    base = fixture.current.revision
+    page.expose_function("readPublished", lambda: fixture.service.panel(OWNER))
 
     def load():
         page.evaluate("([lang,mobile]) => initHost(lang,mobile)", [lang, width == 390])
@@ -100,17 +107,36 @@ def run(browser, lang, width, *, checkpoint=None):
     panel.locator('[data-action="settings"]').click()
     expect(page).to_have_url(SETTINGS)
     expect(page.locator("h1")).to_have_text("Mock app settings")
-    report = END
+    # Saving alone leaves all four original incidents. Only the synthetic
+    # coordinator can switch the observed publication.
+    fixture.draft = desk(replace(fixture.current, stage="draft"), (True,) * 4)
+    assert "phrase" not in fixture.service.response(OWNER)
+    page.go_back()
+    load()
+    expect(cards).to_have_count(4)
+    expect(panel.locator(".ok")).to_have_count(0)
+    panel.locator('[data-action="settings"]').click()
+    expect(page).to_have_url(SETTINGS)
+    fixture.show_publication(base + 1, (True,) * 4)
+    assert "phrase" in fixture.service.response(OWNER)
+    assert "phrase" not in fixture.service.panel(OWNER)
     page.go_back()
     load()
     expect(panel.locator(".ok")).to_have_count(4)
     expect(panel.locator("table tbody tr")).to_have_count(2)
     expect(panel.locator("table")).not_to_contain_text("090-")
-    report = START
+    original = fixture.admin
+    fixture.admin = replace(original, rows=original.rows[:-1])
     todo.click()
     expect(panel.locator("article,table")).to_have_count(0)
     expect(todo).to_be_visible()
-    report = replace(START, revision=3)
+    assert fixture.service.response(OWNER) is None
+    fixture.admin = original
+    fixture.show_publication(base, (False,) * 4)
+    todo.click()
+    expect(panel.locator("article,table")).to_have_count(0)
+    expect(todo).to_be_visible()
+    fixture.show_publication(base + 2, (False,) * 4)
     todo.click()
     expect(cards).to_have_count(4)
     expect(panel.locator(".ok")).to_have_count(0)
