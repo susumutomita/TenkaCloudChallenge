@@ -970,6 +970,7 @@ ${SUCCESS_CSS}
 .tc-gate{display:grid;justify-items:start;gap:10px;padding:18px;border:1px solid #cfd8e3;border-radius:12px;background:#fff;width:100%;min-width:0}
 .tc-gate-title{font-size:15px;font-weight:900;letter-spacing:.08em}
 .tc-gate-body{margin:0;font-size:13px;line-height:1.7;color:#3b4a5a}
+.tc-final-score{font-size:28px;line-height:1.2;color:#16212e}
 .tc-gate-note{margin:0;font-size:11px;color:#5f6b7a}
 .tc-start-button{font-size:15px;font-weight:900;letter-spacing:.06em;padding:12px 22px;border-radius:10px;border:1px solid #0f5c9e;background:#0972d3;color:#fff;cursor:pointer}
 .tc-start-button:disabled{opacity:.6;cursor:default}
@@ -994,6 +995,7 @@ ${SUCCESS_CSS}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
 .tc-result-anchor{position:sticky;z-index:20;bottom:16px;width:100%;max-width:460px;justify-self:end;max-height:50vh;overflow-x:hidden;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tc-result-here{margin-bottom:12px;border-radius:10px}.tc-result-here:focus{outline:2px solid #2563a6;outline-offset:3px}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -1097,11 +1099,11 @@ export function readyFeedback(next: CryptoBattleProjection | undefined, locale: 
 export function EndedView({ locale, reason, score }: { readonly locale: Locale; readonly reason: "event" | "match"; readonly score?: number }) {
   const copy = FAST_MOVE_COPY[locale];
   return (
-    <section className="tc-move-shell" aria-label="crypto-battle-ended">
+    <section className="tc-move-shell tc-ended" aria-label="crypto-battle-ended">
       <style>{CSS}</style>
       <div className="tc-gate">
         <strong className="tc-gate-title">{copy.ended}</strong>
-        {score !== undefined && <p className="tc-gate-body">{locale === "ja" ? "チームの得点：" : "Your team’s score: "}<strong>{locale === "ja" ? `${score} 点` : score}</strong></p>}
+        {score !== undefined && <p className="tc-gate-body">{locale === "ja" ? "チームの得点：" : "Your team’s score: "}<strong className="tc-final-score">{locale === "ja" ? `${score} 点` : score}</strong></p>}
         {score !== undefined && <p className="tc-gate-note">{copy.endedCost}</p>}
         <p className="tc-gate-body">{reason === "event" ? copy.eventEndedBody : copy.endedBody}</p>
       </div>
@@ -1371,6 +1373,15 @@ export default function FastMovePanel(props: PortalSlotProps) {
     );
   }
 
+  // The view of a finished Order is where the player looks, so its result stands there once. In the
+  // other layouts that view can be out of sight, and the result comes to the player.
+  const resultInPlace = layout === "tabs" && activePane === "orders" && completionPending && !!orderReceipt && !orderReceipt.item && !!feedback && feedback.kind !== "error" && !feedback.passive;
+  const result = (
+      <div ref={feedbackRef} tabIndex={-1} className={resultInPlace ? "tc-result-here" : "tc-result-anchor"} aria-live="polite" aria-atomic="true">
+        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={resultInPlace ? undefined : () => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
+      </div>
+  );
+
   return (
     <section className="tc-move-shell" aria-label="crypto-battle-fast-moves"
       // Whoever types the next answer has read what became of the last one.
@@ -1410,7 +1421,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
           <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => { setActivePane("orders"); setFeedback(null); }}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
           <button type="button" className="tc-submit-small" aria-pressed={activePane === "hunt"} onClick={() => { setActivePane("hunt"); setFeedback(null); }}>{locale === "ja" ? "相手を攻撃（HUNT）" : "Attack (HUNT)"}</button>
         </div>
-        <label>{locale === "ja" ? "並べ方 " : "Layout "}<select aria-label={locale === "ja" ? "並べ方" : "Layout"} value={layout} onChange={e => setLayout(e.target.value)}>
+        <label>{locale === "ja" ? "並べ方 " : "Layout "}<select aria-label={locale === "ja" ? "並べ方" : "Layout"} value={layout} onChange={e => { setLayout(e.target.value); setFeedback(null); }}>
           <option value="tabs">{locale === "ja" ? "切り替え" : "Switch panels"}</option>
           <option value="columns">{locale === "ja" ? "横並び" : "Side by side"}</option>
           <option value="stack">{locale === "ja" ? "縦並び" : "Stacked"}</option>
@@ -1432,8 +1443,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <div hidden={layout === "tabs" && activePane !== "orders"}>
       <section ref={workspaceRef} className="tc-workspace" aria-label={locale === "ja" ? "いま答えるお題" : "Current Order"}>
       {completionPending && orderReceipt ? <div className="tc-ticket">
+        {resultInPlace ? result : <>
         <h2>{orderReceipt.id.replace(/^.*-c/, "ORDER #")} · {locale === "ja" ? "完了" : "Completed"}</h2>
         <p>{orderReceipt.item ? (locale === "ja" ? "このお題は完了です。横取りアイテムを獲得しました。アイテム欄から相手を選んで使えます。" : "This Order is complete. You acquired a score item. Choose an opponent in your inventory to use it.") : (locale === "ja" ? `このお題の回答は完了しました。獲得した得点は ${orderReceipt.points} 点です。` : `This Order is complete. You earned ${orderReceipt.points} points.`)}</p>
+        </>}
         <p>{!orders.length ? (locale === "ja" ? "次のお題が届くのを待っています。届くと、下のボタンで進めます。" : "Waiting for the next Order. When it arrives, go on with the button below.") : locale === "ja" ? "続けるときは「次のお題へ」、または上の一覧から別のお題を選んでください。" : "Choose Next Order or select another Order from the queue to continue."}</p>
         <button type="button" className="tc-submit-small" disabled={!orders.length} onClick={() => { setCompletionPending(false); setFeedback(null); }}>{locale === "ja" ? "次のお題へ →" : "Next Order →"}</button>
       </div> : <>
@@ -1902,9 +1915,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
       </div>
       <MatchRecords projection={projection} locale={locale} />
       {/* Last, so that it stays at the bottom of the screen but never covers what follows the panel. */}
-      <div ref={feedbackRef} tabIndex={-1} className="tc-result-anchor" aria-live="polite" aria-atomic="true">
-        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={() => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
-      </div>
+      {!resultInPlace && result}
     </section>
   );
 }

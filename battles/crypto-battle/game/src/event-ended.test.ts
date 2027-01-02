@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PortalCoordinationClient, PortalSlotProps } from "@tenkacloud/portal-plugin-sdk";
 import { applyOp, initialState, projectForTeam, tick } from "./reducer.ts";
+import StatusPanel from "../../portal/StatusPanel.tsx";
 import FastMovePanel, { EndedView, FAST_MOVE_COPY, closedReason, finalScore, isClosed, outcomeError } from "../../portal/FastMovePanel.tsx";
 
 function minimalProps(locale: "ja" | "en", overrides: Partial<PortalSlotProps> = {}): PortalSlotProps {
@@ -135,4 +136,12 @@ test("FastMovePanel is unaffected by eventEndsAt when it is undefined (pre-exist
   );
   expect(html).not.toContain("crypto-battle-ended");
   expect(html).toContain("Waiting for the first match update");
+});
+
+test("the result stands above the help once the match is over, and the help is no longer the first thing to press", () => {
+  const html = renderToStaticMarkup(createElement(StatusPanel, minimalProps("ja", { coordinationClient: fakeClient(), eventEndsAt: "2000-01-01T00:00:00Z" })));
+  // Both are direct children of the element whose style puts the result first.
+  expect(html).toContain('<div class="tc-battle">');
+  expect(html).toContain(".tc-battle&gt;.tc-ended{order:-1}".replace("&gt;", ">"));
+  expect(html).toContain('<section class="tc-move-shell tc-ended"');
 });
