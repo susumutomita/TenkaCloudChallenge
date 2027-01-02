@@ -28,30 +28,34 @@ Checks apply, empty plan, three fictional rows, destroy, empty destroy plan, dis
 
 ## Two-team browser test
 
-Both the original fixture and the browser test use detached, unmodified provider builds. The two tested revisions of `claude/project-thread-fubqgr` are pinned independently.
+Both the original fixture and the browser test use detached, unmodified provider builds. The three tested revisions of `claude/project-thread-fubqgr` are pinned independently.
 
 | Selection | Provider revision | Checkout | Binary directory under /tmp/reception-tools |
 | --- | --- | --- | --- |
 | default | `9d3a11056ba97d6a63000a3d9deb74d0edc51681` | /tmp/provider1029 | bin |
 | `--head` | `0601d4748bef14a5b66bdd680e2cb289a0e6e6cc` | /tmp/provider1029-head | latest |
+| `--final` | `6b2b300511b59b621aa419ad73c742afba85999e` | /tmp/provider1029-final | final |
 
-For the second build use the corresponding checkout and output directory in the build commands above. The newer revision changes proxy handling in a separate maintainer test. That test is outside this exercise. The paired fixture uses a private environment and the same pinned provider test source digest for both.
+For the final build use `--final` with either overlay. The final source models automatic title selection and implicit Everyone denial and checks the dropdown operator. The fixed reception configuration has no dropdown filter. Its permissions and HCL are unchanged. The upstream Go test file is pinned independently at `e916a411129abcdc5fa266355d04b4b7f4c4e43edb9e2f3402babd1ea809be76`. Both the single fixture and the paired browser test passed. This evidence is local only.
+
+For each additional build use the corresponding checkout and output directory in the build commands above. The second revision changes proxy handling in a separate maintainer test. That test is outside this exercise. The paired fixture uses a private environment and the same pinned provider test source digest for the first two builds.
 
 ### Executable checks
 
-The test runner checks the exact local Linux amd64 bytes below before running any Terraform command. The Go test writes verified copies to private directories and only the isolated provider directory is visible to dev overrides. The binary hashes are independent of the archive and source pins. Both provider builds were reproduced offline in clean detached checkouts with the paths and Go version above. Different build paths or toolchains can change the output. A mismatch stops the test. These local builds have no official release status.
+The test runner checks the exact local Linux amd64 bytes below before running any Terraform command. The Go test writes verified copies to private directories and only the isolated provider directory is visible to dev overrides. The binary hashes are independent of the archive and source pins. All three provider builds were reproduced offline in clean detached checkouts with the paths and Go version above. Different build paths or toolchains can change the output. A mismatch stops the test. These local builds have no official release status.
 
 | Executable | SHA-256 |
 | --- | --- |
 | Terraform 1.14.3 extracted from the verified ZIP | `8f3ada6edab121eeed886edb2adff2584cec65fe8d245377d4d0d01a1198447e` |
 | Provider 9d3a1105 | `0a1f6ef01d02e8a3611226cff048b578964e8b0ec909ba5f78e41d3a3307a215` |
 | Provider 0601d474 | `97c145d3c7685904307d87aee2afeb8b1100d6e99183e7929f5bf67a3d983a60` |
+| Provider 6b2b3005 | `f9323d715d46e210b511790e6b1a2f154accd6a3eb2a7321ea23646f3666068a` |
 
 Only the exact apply, plan, destroy and destroy-plan argument lists in overlay.py are accepted. Each CLI process gets 15 seconds, then an interrupt and up to four seconds of grace before forced termination. The intentional blue readback timeout uses two seconds. Each Go signal wait is capped at 90 seconds. Use a trusted test checkout and a new private directory for each run.
 
 ### Run the paired test
 
-Run `python3 test/terraform/overlay.py --browser` in the challenge directory, adding `--head` for the second revision. Use the newly printed file path for OVERLAY, its parent for DIRECTORY, and the absolute challenge directory for CHALLENGE. Start the second terminal while the first waits. Use a fresh overlay per run.
+Run `python3 test/terraform/overlay.py --browser` in the challenge directory, adding `--head` for the second revision or `--final` for the final one. Use the newly printed file path for OVERLAY, its parent for DIRECTORY, and the absolute challenge directory for CHALLENGE. Start the second terminal while the first waits. Use a fresh overlay per run.
 
 Terminal 1, in the corresponding provider checkout
 
@@ -68,7 +72,7 @@ PYTHONPATH=CHALLENGE python3 CHALLENGE/test/terraform/paired.py
 
 Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS mock and selected Terraform state attributes under the private directory. It never sends raw state to the player. Each Python server reads only its team's snapshot. The normal browser entry point displays those rows and scores hypothetical permissions. The browser cannot select a team, destination, executable or Terraform argument. The fixed test waits for creation, recovery, reset and organizer cleanup signals. Only the harness can request removal and retry.
 
-| Observed checkpoint on both builds | Rows in TLS fake | Terraform instances | Other observations |
+| Observed checkpoint on all three builds | Rows in TLS fake | Terraform instances | Other observations |
 | --- | ---: | ---: | --- |
 | Before typed create | 0 | 0 | No state file, no space or app |
 | Blue after interrupted plan | 3 | 2 | Byte-identical state before and after interruption |
@@ -85,7 +89,7 @@ The fake models the space deletion cascade by clearing its record and revision a
 
 The test-only InternalHandler validates the typed request, context scope, physical ID and available time before dispatch. The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
 
-The paired flow exercises the [injected S3 adapter](../../infra/README.md#injected-s3-persistence) through a fresh SQLite-backed client on every delivery. On both builds green removed five predecessor versions while blue retained its failed receipt and history. After the organizer retry blue removed eight predecessor versions. A second maintenance pass returned zero and replaying the terminal delete kept the same receipts. The database retained exactly green version 6 and blue version 9. This does not test S3 network calls or retirement of a shared bucket.
+The paired flow exercises the [injected S3 adapter](../../infra/README.md#injected-s3-persistence) through a fresh SQLite-backed client on every delivery. On all three builds green removed five predecessor versions while blue retained its failed receipt and history. After the organizer retry blue removed eight predecessor versions. A second maintenance pass returned zero and replaying the terminal delete kept the same receipts. The database retained exactly green version 6 and blue version 9. This does not test S3 network calls or retirement of a shared bucket.
 
 After the first blue apply, the TLS fake delays a GET during plan. The test requires a deadline, a graceful error exit, unchanged Terraform state bytes and matching live resources. The active lease remains pending through redelivery. The harness discards the app binding and advances the dispatcher clock by 961 seconds. A new adapter, dispatcher and storage client recover the same request by running only a fresh plan and comparing the entire observation. Final counters require exactly one space creation, app creation, roster insert batch and reset update per team.
 
@@ -95,7 +99,7 @@ The paired test alone adds [panel_override.tf.in](panel_override.tf.in) as a Ter
 
 The script is the exact [fake-host browser artifact](../../host/README.md). The overlay embeds verified bytes as data and writes a fixed file alongside the configuration. A fresh directory after the blue timeout receives the same inputs. The script contains only the synthetic loopback origin and a fixed local settings path. Its contents are present in Terraform state. Keep all secrets and scoring material out of this artifact. The build digest is reviewed separately from the source of the HCL override. Any edit requires another review before updating a pin.
 
-Both pinned builds produced the same observations.
+All three pinned builds produced the same observations.
 
 | Step | Verified result |
 | --- | --- |
@@ -106,9 +110,9 @@ Both pinned builds produced the same observations.
 | Four failed blue removal attempts | Published script and owner still match, three rows and one Terraform instance remain |
 | Retry removal | No app, space, rows or Terraform instances. No claim about file retention in a real service |
 
-The overlay observes the provider's existing GET of the published customization for app 42 and the successful file GET for that attachment. It compares the returned bytes with the pinned input, Terraform state, preview and published attachment. Chromium accepts the two private readback files only after comparing every byte to the reviewed build. It runs the Japanese 1280 px host flow after creation and English 1280 px after reset. The host test starts with the matching blue mock roster, original IDs and published revision from the Go snapshot (4 at creation and 6 after reset on both builds). The subsequent draft and publication transitions and reception observations are supplied in memory by the [role fixture](../role_fixture.py). No kintone role is changed or logged in. The 100-point browser tests still exercise the standalone server. No live tenant or authenticated role is involved.
+The overlay observes the provider's existing GET of the published customization for app 42 and the successful file GET for that attachment. It compares the returned bytes with the pinned input, Terraform state, preview and published attachment. Chromium accepts the two private readback files only after comparing every byte to the reviewed build. It runs the Japanese 1280 px host flow after creation and English 1280 px after reset. The host test starts with the matching blue mock roster, original IDs and published revision from the Go snapshot (4 at creation and 6 after reset on all three builds). The subsequent draft and publication transitions and reception observations are supplied in memory by the [role fixture](../role_fixture.py). No kintone role is changed or logged in. The 100-point browser tests still exercise the standalone server. No live tenant or authenticated role is involved.
 
-These provider versions support only desktop JavaScript in this field. The 390 px screenshots cover the separate simulated mobile host, without Terraform mobile delivery. State and readback checks do not establish native loading on a real device. Both provider checkouts and binaries remain unchanged.
+These provider versions support only desktop JavaScript in this field. The 390 px screenshots cover the separate simulated mobile host, without Terraform mobile delivery. State and readback checks do not establish native loading on a real device. All three provider checkouts and binaries remain unchanged.
 
 ### Recovery boundaries
 

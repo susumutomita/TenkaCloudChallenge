@@ -14,15 +14,20 @@ def pinned(path, digest):
     return data.decode()
 
 
-if set(sys.argv[1:]) - {"--browser", "--head"}:
-    raise ValueError("only --browser and --head are supported")
+if (set(sys.argv[1:]) - {"--browser", "--head", "--final"}
+        or {"--head", "--final"}.issubset(sys.argv)):
+    raise ValueError("select at most one of --head and --final, optionally with --browser")
 checkout = Path("/tmp/provider1029-head" if "--head" in sys.argv else "/tmp/provider1029")
 revision = ("0601d4748bef14a5b66bdd680e2cb289a0e6e6cc" if "--head" in sys.argv else
             "9d3a11056ba97d6a63000a3d9deb74d0edc51681")
+if "--final" in sys.argv:
+    checkout = Path("/tmp/provider1029-final")
+    revision = "6b2b300511b59b621aa419ad73c742afba85999e"
 if (checkout / ".git/HEAD").read_text().strip() != revision:
     raise ValueError("Expected a detached checkout at the pinned revision")
 source = checkout / "internal/provider/managed_app_cli_test.go"
-test = pinned(source, "f15a57708dca3266a5d8c2faf13001b675149bf7aebd1519b1fd1669767f3148")
+test = pinned(source, "e916a411129abcdc5fa266355d04b4b7f4c4e43edb9e2f3402babd1ea809be76"
+              if "--final" in sys.argv else "f15a57708dca3266a5d8c2faf13001b675149bf7aebd1519b1fd1669767f3148")
 config = pinned(Path(__file__).with_name("reception.tf.in"),
                 "4d9e05239b50be826de9799d974185a5a07116febac28b1508d003467dda45da")
 
@@ -50,6 +55,8 @@ tools = Path(__file__).with_name("tools.go.in").read_text()
 build, digest = (("latest", "97c145d3c7685904307d87aee2afeb8b1100d6e99183e7929f5bf67a3d983a60")
                  if "--head" in sys.argv else
                  ("bin", "0a1f6ef01d02e8a3611226cff048b578964e8b0ec909ba5f78e41d3a3307a215"))
+if "--final" in sys.argv:
+    build, digest = "final", "f9323d715d46e210b511790e6b1a2f154accd6a3eb2a7321ea23646f3666068a"
 test = test.replace('import (', 'import (\n"crypto/sha256"\n"slices"', 1)
 start = test.index('terraform, provider := os.Getenv("KINTONE_TEST_TERRAFORM")')
 test = (test[:start] + tools.replace("__BUILD__", build).replace("__PROVIDER_SHA__", digest)

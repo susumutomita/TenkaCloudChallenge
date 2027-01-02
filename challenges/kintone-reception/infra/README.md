@@ -57,6 +57,14 @@ Run `python3 -m unittest test.test_coordination`. The [local authority](../test/
 
 **X-3 remains incomplete.** A per-stack lock cannot exclude new allocations and in-flight writes across the account and Region. The linked history cannot prove that unlinked versions or delete markers are absent. Even an empty inventory would race new writers. Keep the shared bucket. This adapter has no bucket listing or bucket deletion operation.
 
+### Account and Region coordination in the local fixture
+
+[SharedRegistry](../test/shared_registry.py) models a challenge-owned authority outside every team stack. Run `python3 -m unittest test.test_shared_registry`. A fresh fake bucket and the authority share one SQLite database. One immediate transaction checks the immutable account, Region, bucket and generation before admitting each reservation or writer. Every writer commits a unique token before acting and clears it after returning. A lost process can strand a token or reservation, which blocks completion pending operator review. The file-based slot and SQLite commits are separate. A slot alone cannot authorize a writer.
+
+An explicit seal transaction requires at least one assignment, all assignments retired through the scoped procedure and zero active writers. It closes admission atomically. A racing reservation either commits first and blocks sealing or is refused. The final transaction checks the same generation and uses a storage-local existence test without returning any keys. A remaining version keeps the seal in place. The only terminal effect is a simulated `removed` state with admission permanently closed. No file, table or actual bucket is dropped. This test is separate from the paired Terraform run.
+
+The challenge can own this interface without modifying core if all writers, including recovery jobs, must use it and it outlives all team stacks. The local transaction cannot span AWS services. Production still needs authenticated membership and delivery receipts, durable exclusion of outstanding writes, and independent confirmation that the owned bucket generation has no objects, old versions or markers. A missing proof requires retention. No production authority or AWS deletion path is installed.
+
 ### Integration work still required
 
 The team and stack binding is available for storage. TenkaCloud [engine.rs at d6ef426e](https://github.com/susumutomita/TenkaCloud/blob/d6ef426eb425f0b8764bbd5c15fa7283d547fb06/rust/crates/cloud/src/engine.rs#L506-L561) derives the stack name from the job, problem and team and passes NamePrefix. CloudFormation supplies account, Region and stack UUID. The prefix may be truncated and is never proof of a browser identity. The storage interface needs no core change. An authenticated participant-to-team route for the live judge is a separate unresolved integration.
