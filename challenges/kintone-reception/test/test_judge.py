@@ -3,7 +3,7 @@ from dataclasses import replace
 from itertools import product
 
 from judge import Observation, ROSTER, judge, simulate
-from local import INITIAL
+from judge import INITIAL
 
 
 class JudgeTest(unittest.TestCase):

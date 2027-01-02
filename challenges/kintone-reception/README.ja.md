@@ -25,3 +25,9 @@ PYTHONPATH=. python3 test/browser.py
 2つ目は Python Playwright と Chromium が必要です。日英各2幅の操作を確認し、evidence の画像を再生成します。実機・初見の参加者・実サービスは未確認です。ルートの検査はこの模擬版のテストを含みません。
 
 [プロバイダー PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11) の claude/project-thread-fubqgr、指定コミット 9d3a11056ba97d6a63000a3d9deb74d0edc51681 を参照。公式配布物は未リリースです。Terraform とプロバイダーは実行しません。
+
+## Terraform の流れを模擬するテスト
+
+lifecycle.py は画面から独立したメモリ上のモデルです。上の unittest で作成、変更、初期化、撤去を順に試せます。初期化中の撤去は完了を待ちます。チーム、接続先、作成者、スペース、スレッドの照合が一致し、消失が確認されたときだけ模擬の記録を解放します。不明のままなら初回と再試行3回で停止し、記録を残します。古い処理の結果は世代番号で区別します。
+
+失敗理由と消失確認はテストが渡す仮定です。実際の Terraform 設定、保存先、ロック、時間制御、配布物の検証、実環境の作成と削除は含みません。

@@ -3,13 +3,11 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from judge import simulate
+from judge import INITIAL, simulate
 
 WEB = Path(__file__).with_name("web")
 FILES = {"/": ("index.html", "text/html"), "/view.js": ("view.js", "text/javascript"),
          "/style.css": ("style.css", "text/css")}
-INITIAL = dict(open=True, edit=True, delete=True, special=True, name=False,
-               phone=True, arrival=True)
 
 
 class Preview(BaseHTTPRequestHandler):

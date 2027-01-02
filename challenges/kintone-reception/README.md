@@ -19,3 +19,9 @@ PYTHONPATH=. python3 test/browser.py
 The second command needs Python Playwright and Chromium. It exercises both languages at two viewport widths and regenerates evidence. Physical devices, first-time users and live services remain untested. The root gate does not run the mock tests.
 
 Reference only — [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681. Official distribution unreleased. Neither Terraform nor the provider runs here.
+
+## Terraform lifecycle simulation
+
+The unit tests exercise lifecycle.py independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.
+
+Failures and confirmation of absence are test inputs. The model contains no actual Terraform configuration, storage, locking, timing controls, artifact verification or cloud operations.

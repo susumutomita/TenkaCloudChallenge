@@ -57,3 +57,7 @@ def simulate(settings):
                r.guest.phone if r.number else None, r.check_in, r.removable]
               for r in rows if r.visible],
         admin=[[g.key, g.surprise, g.phone, True, True] for g in ROSTER])
+
+
+INITIAL = dict(open=True, edit=True, delete=True, special=True, name=False,
+               phone=True, arrival=True)
