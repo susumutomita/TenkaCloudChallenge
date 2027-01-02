@@ -61,7 +61,8 @@ so every run is unique and nothing secret is committed.
 sqli-demo/
 ├── metadata.json            # runtime (docker/compose) + scoring (verify) + hints
 └── local/
-    ├── docker-compose.yml   # one service, loopback-only ports + healthcheck
+    ├── docker-compose.yml   # two services with loopback ports and health checks
     ├── Dockerfile           # node:22-alpine
-    └── app/server.mjs       # vulnerable login (:8080) + /verify (:8081)
+    ├── app/server.mjs       # :8080
+    └── verify/server.mjs    # :8081 /verify
 ```

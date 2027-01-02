@@ -9,7 +9,7 @@ const wordpress = {
   verify: "verify/server.mjs",
 };
 export const seedEntrypoints = new Map<string, Record<string, string>>([
-  ["sqli-demo", { "sqli-demo": "app/server.mjs" }],
+  ["sqli-demo", { "sqli-demo": "app/server.mjs", verify: "verify/server.mjs" }],
   ["wp-exposed-backup", wordpress],
   ["wp-midnight-admin", wordpress],
 ]);
