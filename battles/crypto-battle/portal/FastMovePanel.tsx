@@ -93,10 +93,11 @@ export interface Feedback {
    * animation and changed no pixel -- the live run reported it as
    * 「提出しているのに反応がないからわからん」, and a player who cannot tell
    * "rejected again" from "nothing happened" stops being able to iterate. Used
-   * as the banner's React key (so the node remounts and the pop replays) and
-   * shown on the banner from the second attempt onward.
+   * as the banner's React key (so the node remounts and the pop replays).
    */
   readonly attempt: number;
+  /** How many answers to the same Order were refused in a row, shown from the second one onward. */
+  readonly misses?: number;
   readonly reward?: number;
   readonly total?: number;
   /**
@@ -236,12 +237,12 @@ export const FAST_MOVE_COPY = {
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
-      "Nothing is running yet. The match begins once every team says it is ready — Orders start arriving then, and the clock starts with them. A match set up ahead of time costs you nothing while it waits.",
+      "The match begins once every team says it is ready. Orders start arriving then, and you lose no points while you wait. The time of the event itself goes on meanwhile.",
     // One team alone has nobody to wait for.
     aloneTitle: "PRESS THE BUTTON TO START",
     aloneBody:
-      "Nothing is running yet. Orders start arriving when you press I'M READY, and the time of the battle counts from there. Until then you lose no points.",
-    waitingNote: (minutes: number) => `Once started, the match runs ${minutes} minutes.`,
+      "Orders start arriving when you press I'M READY. Until then you lose no points. The time left at the top of the page already counts down.",
+    waitingNote: (minutes: number) => `Started now, the match runs ${minutes} minutes.`,
     ready: "I'M READY",
     readyDone: "READY — waiting for the others",
     readyCount: (count: number, total: number) => `${count} of ${total} teams ready`,
@@ -983,6 +984,7 @@ ${SUCCESS_CSS}
 .tc-input-panel>.tc-submit-small:disabled{opacity:1;background:#9fb5cd;color:#fff}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
+.tc-result-anchor{position:fixed;z-index:20;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -1132,17 +1134,19 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const attemptRef = useRef(0);
+  const missesRef = useRef<{ order: string | undefined; count: number }>({ order: undefined, count: 0 });
   useEffect(() => {
     setFeedback(null);
     attemptRef.current = 0;
+    missesRef.current = { order: undefined, count: 0 };
     selectionRevision.current += 1;
     setOrderReceipt(undefined);
     setCompletionPending(false);
   }, [polled.projection?.vault.teamId]);
   useEffect(() => {
     if (feedback && feedback.kind !== "hint" && !feedback.passive) {
+      // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
-      feedbackRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [feedback?.attempt]);
 
@@ -1242,11 +1246,17 @@ export default function FastMovePanel(props: PortalSlotProps) {
     attemptRef.current += 1;
     const attempt = attemptRef.current;
     const submittedSelection = selectionRevision.current;
-    const publishFeedback = (draft: FeedbackDraft) => setFeedback({
-      ...draft, attempt,
-      title: submittedOrder ? `${submittedOrder.id.replace(/^.*-c/, "ORDER #")} · ${draft.title}` : draft.title,
-      passive: submittedSelection !== selectionRevision.current,
-    });
+    const publishFeedback = (draft: FeedbackDraft) => {
+      const order = submittedOrder?.id;
+      const before = missesRef.current.order === order ? missesRef.current.count : 0;
+      const misses = draft.kind === "error" ? before + 1 : 0;
+      missesRef.current = { order, count: misses };
+      setFeedback({
+        ...draft, attempt, misses,
+        title: submittedOrder ? `${submittedOrder.id.replace(/^.*-c/, "ORDER #")} · ${draft.title}` : draft.title,
+        passive: submittedSelection !== selectionRevision.current,
+      });
+    };
     try {
       const outcome = await task();
       const next = liveProjection(outcome);
@@ -1332,7 +1342,9 @@ export default function FastMovePanel(props: PortalSlotProps) {
   }
 
   return (
-    <section className="tc-move-shell" aria-label="crypto-battle-fast-moves">
+    <section className="tc-move-shell" aria-label="crypto-battle-fast-moves"
+      // Whoever types the next answer has read why the last one was refused.
+      onInput={() => setFeedback(shown => shown?.kind === "error" ? null : shown)}>
       <style>{CSS}</style>
       {/*
         [Issue #659] One surface: score, tickets, the counter you work at, then
@@ -1363,7 +1375,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <RpsResult projection={projection} locale={locale} />
       <RpsHuntStatus projection={projection} locale={locale} />
       <div ref={feedbackRef} tabIndex={-1} className="tc-result-anchor" aria-live="polite" aria-atomic="true">
-        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
+        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={() => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
       </div>
 
       <div className="tc-play-controls">
@@ -1861,7 +1873,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
  * under `renderToStaticMarkup` (see this file's header), so the banner is the
  * seam the miss-versus-success check has to go through.
  */
-export function FeedbackBanner({ feedback, locale, onContinue }: { readonly feedback: Feedback; readonly locale: Locale; readonly onContinue?: () => void }) {
+export function FeedbackBanner({ feedback, locale, onContinue, onClose }: { readonly feedback: Feedback; readonly locale: Locale; readonly onContinue?: () => void; readonly onClose?: () => void }) {
   const copy = FAST_MOVE_COPY[locale];
   const reward = feedback.kind !== "error" && (feedback.reward ?? 0) > 0;
   return (
@@ -1871,7 +1883,8 @@ export function FeedbackBanner({ feedback, locale, onContinue }: { readonly feed
         {reward && <span className="tc-reward-icon" aria-hidden="true">✓</span>}
         <strong>{feedback.title}</strong>
         {reward && <span className="tc-reward-points">+{feedback.reward} {locale === "ja" ? "点" : "pt"}</span>}
-        {!reward && feedback.attempt > 1 ? <em className="tc-feedback-attempt">{copy.attemptLabel(feedback.attempt)}</em> : null}
+        {(feedback.misses ?? 0) > 1 ? <em className="tc-feedback-attempt">{copy.attemptLabel(feedback.misses!)}</em> : null}
+        {onClose && <button type="button" className="tc-feedback-close" aria-label={locale === "ja" ? "結果を閉じる" : "Close the result"} onClick={onClose}>×</button>}
       </div>
       {reward && feedback.total !== undefined && <span className="tc-feedback-total">{locale === "ja" ? "現在のスコア" : "Current score"}: {feedback.total} {locale === "ja" ? "点" : "pt"}</span>}
       <span>{feedback.body}</span>
