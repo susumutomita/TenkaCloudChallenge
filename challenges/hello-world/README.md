@@ -29,7 +29,9 @@ No EC2 / VPC / public endpoint is created. SSM Standard tier is free. Everything
 
 In the AWS console, open **Systems Manager**. In Parameter Store, select the name ending in `/hello`. Find the **Value** field. Submit the entire value, from `TC{` through the final `}`. A correct answer earns 100 points.
 
-**With a command:** issue keys under **SSO Credentials**, **CLI / SDK temporary credentials**, prepare a terminal as the page says, and type:
+In solo play, select **Open the lab** and use the AWS console.
+
+**Optional commands during an event** are available only if the participant page shows **SSO Credentials** with a **CLI / SDK temporary credentials** section. Follow the on-screen terminal setup in that case. Otherwise, use the AWS console.
 
 ```bash
 aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --output text
