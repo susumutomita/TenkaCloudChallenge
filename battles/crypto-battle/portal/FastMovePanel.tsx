@@ -234,17 +234,13 @@ export const FAST_MOVE_COPY = {
     endedBody:
       "Time is up. The scores and the public records stay as they were at the end. To play again, ask the organizer for a new match.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
-    waitingTitle: "WAITING FOR THE ROOM",
+    waitingTitle: "READY WHEN YOU ARE",
     waitingBody:
-      "Nothing is running yet. The match begins once every team says it is ready — Orders start arriving then, and the clock starts with them. A match set up ahead of time costs you nothing while it waits.",
-    // One team alone has nobody to wait for.
-    aloneTitle: "PRESS THE BUTTON TO START",
-    aloneBody:
-      "Nothing is running yet. Orders start arriving when you press I'M READY, and the time of the battle counts from there. Until then you lose no points.",
+      "Nothing is running yet. The match begins once every team says it is ready. Orders start arriving then, and the time of the match counts from there. Until then you lose no points.",
     waitingNote: (minutes: number) => `Once started, the match runs ${minutes} minutes.`,
     ready: "I'M READY",
     readyDone: "READY — waiting for the others",
-    readyCount: (count: number, total: number) => `${count} of ${total} teams ready`,
+    readyCount: (count: number, total: number) => `Teams ready: ${count} of ${total}`,
     startAnyway: "start without waiting",
     start: "START THE MATCH",
     starting: "STARTING…",
@@ -399,16 +395,13 @@ export const FAST_MOVE_COPY = {
     endedBody:
       "時間になりました。得点と公開記録は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
-    waitingTitle: "全員がそろうのを待っています",
+    waitingTitle: "準備ができたら、押してください",
     waitingBody:
-      "まだ何も動いていません。全チームが準備完了になった時点で始まり、そこからお題が届き、時計も動きはじめます。先に用意しておいた試合が、待っているあいだに減点されることはありません。",
-    aloneTitle: "ボタンを押すと始まります",
-    aloneBody:
-      "まだ何も動いていません。「準備完了」を押すとお題が届きはじめ、バトルの時間はそこから数えます。押すまでは、減点されません。",
+      "まだ何も動いていません。参加する全チームが準備完了になると、お題が届きはじめます。試合の時間は、そこから数えます。それまでは減点されません。",
     waitingNote: (minutes: number) => `始めると ${minutes} 分の試合になります。`,
     ready: "準備完了",
     readyDone: "準備完了 — 相手を待っています",
-    readyCount: (count: number, total: number) => `${total} チーム中 ${count} チームが準備完了`,
+    readyCount: (count: number, total: number) => `準備完了 ${count} / ${total} チーム`,
     startAnyway: "全員を待たずに始める",
     start: "試合を始める",
     starting: "開始中…",
@@ -1289,8 +1282,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <section className="tc-move-shell" aria-label="crypto-battle-start">
         <style>{CSS}</style>
         <div className="tc-gate">
-          <strong className="tc-gate-title">{projection.ready.total === 1 ? copy.aloneTitle : copy.waitingTitle}</strong>
-          <p className="tc-gate-body">{projection.ready.total === 1 ? copy.aloneBody : copy.waitingBody}</p>
+          <strong className="tc-gate-title">{copy.waitingTitle}</strong>
+          <p className="tc-gate-body">{copy.waitingBody}</p>
           {/*
             [Issue #688] READY is the button, not START. The first team to press
             START used to start the match for everyone, including teams that had
@@ -1309,9 +1302,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
               () => submitReady(client),
               (next) => readyFeedback(next, locale),
             )}
-          >{submitting ? copy.starting : projection.ready.me ? (projection.ready.total === 1 ? copy.starting : copy.readyDone) : copy.ready}</button>
+          >{submitting ? copy.starting : projection.ready.me ? copy.readyDone : copy.ready}</button>
           <p className="tc-gate-note">
-            {projection.ready.total === 1 ? null : `${copy.readyCount(projection.ready.count, projection.ready.total)} · `}
+            {copy.readyCount(projection.ready.count, projection.ready.total)}
+            {" · "}
             {copy.waitingNote(Math.round(matchMinutes(projection)))}
           </p>
           {projection.ready.total > 1 ? (
