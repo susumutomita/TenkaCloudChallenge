@@ -231,7 +231,7 @@ export const FAST_MOVE_COPY = {
     unavailable: "The match service is unavailable.",
     ended: "MATCH ENDED",
     endedBody:
-      "Time is up. The scores and the public records stay as they were at the end. To play again, ask the organizer for a new match.",
+      "The scores stay as they were at the end. To play again, ask the organizer for a new match.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
@@ -394,7 +394,7 @@ export const FAST_MOVE_COPY = {
     unavailable: "試合サービスに接続できません。",
     ended: "試合終了",
     endedBody:
-      "時間になりました。得点と公開記録は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
+      "得点は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
