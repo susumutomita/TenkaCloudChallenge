@@ -984,7 +984,7 @@ ${SUCCESS_CSS}
 .tc-input-panel>.tc-submit-small:disabled{opacity:1;background:#9fb5cd;color:#fff}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
-.tc-result-anchor{position:fixed;z-index:20;left:16px;right:16px;bottom:16px;max-width:460px;margin-left:auto;max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tc-result-anchor{position:sticky;z-index:20;bottom:16px;width:100%;max-width:460px;justify-self:end;max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -1148,6 +1148,11 @@ export default function FastMovePanel(props: PortalSlotProps) {
       // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
     }
+    // That the match has begun is on the screen by itself. The note goes before it is in the way.
+    if (feedback?.title !== FAST_MOVE_COPY[locale].startSuccess) return;
+    const attempt = feedback.attempt;
+    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), 5_000);
+    return () => clearTimeout(gone);
   }, [feedback?.attempt]);
 
   const snapshotClock = useRef<{ clockMs: number; anchorMs: number; teamId: string } | null>(null);
@@ -1343,8 +1348,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
 
   return (
     <section className="tc-move-shell" aria-label="crypto-battle-fast-moves"
-      // Whoever types the next answer has read why the last one was refused.
-      onInput={() => setFeedback(shown => shown?.kind === "error" ? null : shown)}>
+      // Whoever types the next answer has read what became of the last one.
+      onInput={() => setFeedback(shown => shown?.kind === "hint" ? shown : null)}>
       <style>{CSS}</style>
       {/*
         [Issue #659] One surface: score, tickets, the counter you work at, then
@@ -1374,10 +1379,6 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <BreachNotice key={`${props.team.eventId}:${projection.vault.teamId}:${projection.lastBreach?.sequence ?? 0}`} projection={projection} locale={locale} />
       <RpsResult projection={projection} locale={locale} />
       <RpsHuntStatus projection={projection} locale={locale} />
-      <div ref={feedbackRef} tabIndex={-1} className="tc-result-anchor" aria-live="polite" aria-atomic="true">
-        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={() => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
-      </div>
-
       <div className="tc-play-controls">
         <div role="group" hidden={layout !== "tabs"} aria-label={locale === "ja" ? "表示する内容" : "Show panel"}>
           <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => { setActivePane("orders"); setFeedback(null); }}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
@@ -1867,6 +1868,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
       </div>
       </div>
       <MatchRecords projection={projection} locale={locale} />
+      {/* Last, so that it stays at the bottom of the screen but never covers what follows the panel. */}
+      <div ref={feedbackRef} tabIndex={-1} className="tc-result-anchor" aria-live="polite" aria-atomic="true">
+        {feedback && <FeedbackBanner key={feedback.attempt} feedback={{ ...feedback, total: projection.teams[projection.vault.teamId]?.score }} locale={locale} onClose={() => setFeedback(null)} onContinue={orders.length && (!completionPending || feedback.kind === "hunt") ? () => { setActivePane("orders"); setFeedback(null); setCompletionPending(false); workspaceRef.current?.scrollIntoView({ block: "start" }); } : undefined} />}
+      </div>
     </section>
   );
 }

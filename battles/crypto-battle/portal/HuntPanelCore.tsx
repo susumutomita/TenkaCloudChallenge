@@ -128,7 +128,7 @@ export default function HuntPanel(props: Props) {
   return <section className="tc-hunt-entry" aria-label={ja ? "相手を攻撃する HUNT" : "Attack an opponent with HUNT"}>
     <h2>{ja ? "相手を攻撃する（HUNT）" : "Attack an opponent (HUNT)"}</h2>
     <p>{ja ? "相手を選ぶ → 公開材料で秘密を計算 → 答えを送る" : "Choose an opponent → calculate from public evidence → submit"}</p>
-    <p className="tc-hunt-notice" role="status" aria-live="polite">{ja ? `材料を確認できる相手：${readyTeams}チーム。` : `Opponents with available worksheets: ${readyTeams}.`}{!readyTeams && (ja ? "材料が集まるまでは、自分のお題を進めましょう。" : "Work on your Orders while evidence accumulates.")}</p>
+    <p className="tc-hunt-notice" role="status" aria-live="polite">{ja ? `材料を確認できる相手：${readyTeams}チーム。` : `Opponents with available worksheets: ${readyTeams}. `}{!readyTeams && (ja ? "材料が集まるまでは、自分のお題を進めましょう。" : "Work on your Orders while evidence accumulates.")}</p>
     <h3>{ja ? "1. 相手を選ぶ" : "1. Choose an opponent"}</h3>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
       <label>{ja ? "相手チーム " : "Opponent team "}<select value={choice?.teamId ?? ""} disabled={!opponents.length} onChange={e => chooseTeam(e.target.value)} style={{maxWidth:"100%"}}>
