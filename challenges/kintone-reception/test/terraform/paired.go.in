@@ -1,7 +1,7 @@
 // Inserted into the pinned TLS fixture only in the paired browser test.
 // The browser has no access to this directory or to any CLI arguments.
 team := strings.Split(t.Name(), "/")[1]
-if team != "blue" && team != "green" {
+if team != "blue" && team != "green" && team != "cleanup" && team != "unknown" {
 	t.Fatal("unknown local team")
 }
 prefix := filepath.Join("__BRIDGE__", team+"-")
@@ -40,12 +40,25 @@ snapshot := func(step string) {
 			owner = resource.Instances[0].Attributes
 		}
 	}
+	if team == "unknown" {
+		if !failed || owner == nil || space == nil || owner["origin"] != server.URL ||
+			owner["id"] != space["id"] || owner["app_creation_status"] != "app_creation_submitting" ||
+			!appExists || spaceCreates != 1 || appCreates != 1 || deletes != 0 || inserts != 0 {
+			t.Fatal("expected an unresolved app identity")
+		}
+		t.Log("unconfirmed app identity: stopped for operator review, no retry or deletion")
+		return
+	}
 	if space != nil {
-		if owner == nil || owner["origin"] != server.URL || owner["id"] != space["id"] ||
+		expectedRows := 3
+		if team == "cleanup" {
+			expectedRows = 0
+		}
+		if owner == nil || owner["app_creation_status"] != "created" || owner["origin"] != server.URL || owner["id"] != space["id"] ||
 			owner["default_thread_id"] != space["defaultThread"] ||
 			owner["creator"] != space["creator"].(map[string]string)["code"] ||
 			owner["app_id"] != "42" || !appExists || !deployed ||
-			len(records) != 3 || len(recordIDs) != len(records) {
+			len(records) != expectedRows || len(recordIDs) != len(records) {
 			t.Fatal("state and live fixture disagree")
 		}
 	} else if count != 0 || appExists || len(records) != 0 || !deleted {
@@ -90,6 +103,31 @@ statePath := filepath.Join(dir, "terraform.tfstate")
 if _, err := os.Stat(statePath); !os.IsNotExist(err) {
 	t.Fatal("expected absent initial state")
 }
+if team == "unknown" {
+	run(1, "apply", "-auto-approve")
+	snapshot("unknown")
+	return
+}
+if team == "cleanup" {
+	// The mock rejects the insert before any rows are committed.
+	run(1, "apply", "-auto-approve")
+	snapshot("rejected")
+	mu.Lock()
+	known := failed && spaceCreates == 1 && appCreates == 1 && inserts == 0 && deletes == 0
+	mu.Unlock()
+	if !known {
+		t.Fatal("no positive ownership evidence for cleanup")
+	}
+	run(0, "destroy", "-auto-approve")
+	run(0, "plan", "-destroy", "-detailed-exitcode")
+	snapshot("removed")
+	mu.Lock()
+	defer mu.Unlock()
+	if deletes != 1 || inserts != 0 {
+		t.Fatal("unexpected cleanup counts")
+	}
+	return
+}
 initial, err := json.Marshal(map[string]string{"team": team, "origin": server.URL})
 if err != nil || os.WriteFile(prefix+"initial.tmp", initial, 0600) != nil ||
 	os.Rename(prefix+"initial.tmp", prefix+"initial.json") != nil {
@@ -97,6 +135,19 @@ if err != nil || os.WriteFile(prefix+"initial.tmp", initial, 0600) != nil ||
 }
 t.Log("empty roster and no state before create")
 waitFor("create")
+if team == "green" {
+	// The upstream mock commits all rows but withholds the success response.
+	run(1, "apply", "-auto-approve")
+	snapshot("committed")
+	mu.Lock()
+	confirmed := failed && spaceCreates == 1 && appCreates == 1 && inserts == 1 &&
+		deletes == 0 && slices.Equal(recordIDs, []string{"20", "21", "22"})
+	mu.Unlock()
+	if !confirmed {
+		t.Fatal("unconfirmed write, operator review required")
+	}
+	waitFor("reconcile")
+}
 run(0, "apply", "-auto-approve")
 if team == "blue" {
 	before, err := os.ReadFile(statePath)
@@ -115,8 +166,34 @@ if team == "blue" {
 	if !paused || err != nil || !slices.Equal(before, afterState) {
 		t.Fatal("readback interruption did not preserve state")
 	}
+	// A separate synthetic object store round-trips only this test state.
+	// Pin bytes independently in the coordinator before relinquishing the directory.
+	digest := sha256.Sum256(afterState)
+	if os.WriteFile(prefix+"checkpoint", afterState, 0600) != nil {
+		t.Fatal("checkpoint unavailable")
+	}
+	before, afterState = nil, nil
 	snapshot("interrupted")
+	waitFor("saved")
+	// Quarantine the old directory until Go's test cleanup. No file is copied from it.
+	if os.Rename(dir, filepath.Join(t.TempDir(), "lost")) != nil {
+		t.Fatal("cannot isolate working directory")
+	}
+	dir = t.TempDir()
+	statePath = filepath.Join(dir, "terraform.tfstate")
+	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+		t.Fatal("expected empty replacement directory")
+	}
+	put("cert.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
+	put("terraform.rc", maintainerCLIConfig(filepath.Dir(provider)))
+	__FIXTURE__
 	waitFor("resume")
+	recovered, err := os.ReadFile(prefix+"recovered")
+	if err != nil || sha256.Sum256(recovered) != digest {
+		t.Fatal("state mismatch, operator review required")
+	}
+	put("terraform.tfstate", recovered)
+	t.Log("restored exact saved state in a new directory")
 }
 run(0, "plan", "-detailed-exitcode")
 snapshot("created")

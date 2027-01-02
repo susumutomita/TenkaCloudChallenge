@@ -91,17 +91,23 @@ if "--browser" in sys.argv:
     # Add a separate test. No lifecycle steps or commands come from the client.
     test += """
 func TestReceptionBrowser(t *testing.T) {
-    for _, name := range []string{"blue", "green"} {
+    for _, name := range []string{"blue", "green", "cleanup", "unknown"} {
         t.Run(name, func(t *testing.T) {
             t.Parallel()
             t.Run("maintainer_synthetic_fixture", func(t *testing.T) {
-                runManagedLifecycle(t, "", false, false, false, false, false)
+                failure := ""
+                if name != "blue" { failure = "records" }
+                if name == "unknown" { failure = "app_create" }
+                lost := name == "green" || name == "unknown"
+                runManagedLifecycle(t, failure, lost, false, false, false, false)
             })
         })
     }
 }
 """
     paired = Path(__file__).with_name("paired.go.in").read_text()
+    # Regenerate only trusted inputs when switching to a fresh directory.
+    paired = paired.replace("__FIXTURE__", fixture)
     # Only this test uses the expanded mock (including cascading fixture deletion).
     test = test.replace('if failDelete && deletes == 1 {',
                         'if (failDelete && deletes == 1) || (strings.HasPrefix(t.Name(), "TestReceptionBrowser/blue/") && deletes <= 4) {')

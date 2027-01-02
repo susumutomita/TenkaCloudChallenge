@@ -4,13 +4,15 @@ import json
 from hashlib import sha256
 from pathlib import Path
 from shutil import which
+from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
 
 from playwright.sync_api import expect, sync_playwright
 
 from game import deploy
-from infra.runtime import Dispatcher, Evidence, ObjectStore, Request
+from test.internal import Checkpoint, Context, InternalHandler
+from infra.runtime import Evidence, ObjectStore, Request
 from test.storage import DiskS3, SCOPE as BASE
 from observations import App
 from operations import Store
@@ -35,10 +37,8 @@ class LoopbackActions:
         receipt = None
         for _ in range(2):
             store = ObjectStore(DiskS3(Path.cwd()), self.scope)
-            started = monotonic()
-            dispatcher = Dispatcher(store, self, lambda: int(monotonic()) + self.offset,
-                                    lambda: 900000 - int(1000 * (monotonic() - started)))
-            reply = dispatcher.handle(request)
+            handler = InternalHandler(store, self, lambda: int(monotonic()) + self.offset)
+            reply = handler(request, Context(self.scope, self.scope.physical_id()))
             saved = "active" if expected == "pending" else expected
             snapshot = store.read()
             if receipt is not None and snapshot != receipt:
@@ -66,13 +66,29 @@ class LoopbackActions:
         Path(self.fixture.team + "-create").touch(exist_ok=False)
         if self.fixture.team == "blue":
             self._created(request, "interrupted", budget_ms)
+            checkpoint = Checkpoint(self.fixture.cache, request, self.target)
+            path = Path("blue-checkpoint")
+            self.fixture.receipt = checkpoint.save(path.read_bytes())
+            path.unlink()
+            Path("blue-saved").touch(exist_ok=False)
             raise TimeoutError("readback interrupted")
-        return self._created(request, "created", budget_ms)
+        # Only release the fixed retry after both the live roster and the
+        # Terraform owner have been confirmed. No retry on unknown identity.
+        self._created(request, "committed", budget_ms)
+        prior = self.fixture.read("committed")
+        Path("green-reconcile").touch(exist_ok=False)
+        proof = self._created(request, "created", budget_ms)
+        if self.fixture.read("created") != prior:
+            raise ValueError("write retry changed the roster or owner")
+        return proof
 
     def inspect(self, request, budget_ms):
         if self.fixture.team != "blue" or request.operation != "create" or request.sequence != 1:
             raise ValueError("unexpected recovery")
         prior = self.fixture.read("interrupted", budget_ms)
+        checkpoint = Checkpoint(self.fixture.cache, request, self.target)
+        with Path("blue-recovered").open("xb") as recovered:
+            recovered.write(checkpoint.restore(self.fixture.receipt))
         Path("blue-resume").touch(exist_ok=False)
         proof = self._created(request, "created", budget_ms)
         if self.fixture.read("created") != prior:
@@ -111,6 +127,8 @@ class Fixture(TeamServer):
             raise ValueError("unexpected initial fixture")
         self.origin = initial["origin"]
         if team == "blue":
+            cache = TemporaryDirectory()
+            self.cache = Path(cache.name)
             LoopbackActions(self).dispatch("create", 1, "pending")
             # The live lease suppresses duplicate effects. Reopen the client
             # and advance only the dispatcher clock past its recovery limit.
@@ -118,6 +136,9 @@ class Fixture(TeamServer):
             del self.app
         self.actions = LoopbackActions(self, offset=961 if team == "blue" else 0)
         self.actions.dispatch("create", 1, "ready")
+        if team == "blue":
+            Path("blue-recovered").unlink()
+            cache.cleanup()
         data = self.read(self.stage)
         self.owner = self.app.owner
         lease = store.begin(SCOPE, self.app, "create", monotonic())

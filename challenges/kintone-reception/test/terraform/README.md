@@ -72,6 +72,9 @@ Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS
 | --- | ---: | ---: | --- |
 | Before typed create | 0 | 0 | No state file, no space or app |
 | Blue after interrupted plan | 3 | 2 | Byte-identical state before and after interruption |
+| Green after committed POST returns 503 | 3 | 2 | Apply exits 1. Owner confirmed, IDs 20, 21, 22 |
+| Green after one reconciliation apply | 3 | 2 | Same owner, IDs and rows. Exactly one insert batch in total |
+| Separate pre-insert rejection | 0 | 2 | Known owner, zero inserts. Destroy and empty destroy plan leave zero instances |
 | Created per team | 3 | 2 | Empty plan, separate TLS origins, 100 / 100 in each UI |
 | Reset per team | 3 | 2 | A simulated check-in makes plan exit 2, apply updates one row, next plan exits 0 |
 | Blue removal denied four times | 3 | 1 | Parent identity retained, browser shows failure |
@@ -80,8 +83,14 @@ Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS
 
 The fake models the space deletion cascade by clearing its record and revision arrays only in its successful deletion handler. Each snapshot checks the actual arrays and Terraform instance list. The fixture reuses numeric IDs across distinct TLS origins. Team isolation here means distinct servers, Terraform working directories and state within the test, without user authentication. The browser receives snapshots at lifecycle checkpoints. Permission choices remain educational booleans in the local server. No real kintone ACLs or hosted grading are exercised.
 
-The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
+The test-only InternalHandler validates the typed request, context scope, physical ID and available time before dispatch. The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
 
 After the first blue apply, the TLS fake delays a GET during plan. The test requires a deadline, a graceful error exit, unchanged Terraform state bytes and matching live resources. The active lease remains pending through redelivery. The harness discards the app binding and advances the dispatcher clock by 961 seconds. A new adapter, dispatcher and storage client recover the same request by running only a fresh plan and comparing the entire observation. Final counters require exactly one space creation, app creation, roster insert batch and reset update per team.
 
-The fake, working directory and test coordinator stay alive. This checks a real interrupted read-only CLI process. A crash during a write, loss of the working directory, recovery of an AWS execution environment and production latency are unverified. No deployed handler can start this runner.
+### Recovery boundaries
+
+Blue saves its synthetic Terraform state to a separate, temporary DiskS3 database. This checkpoint can contain the fictional roster. It is excluded from the operation ledger and the browser. The upstream marker checks cover the state before saving it. The coordinator quarantines the old working directory for Go test cleanup, starts with an empty directory and regenerates the trusted inputs. A new client retrieves the checkpoint by scope, target and create sequence. Version, ETag and digest must match. The Go coordinator independently verifies the original byte digest before installing it. The temporary database and transfer files are discarded on success. The fixture and coordinator retain the TLS identity and receipt. Total coordinator loss, an actual host crash, real S3 encryption and production latency remain unverified.
+
+Green uses the pinned mock's post-insert failure hook. It commits the records and returns a synthetic 503 instead of a success acknowledgement. The fixed create action may issue one reconciliation apply within its live lease only after checking the created parent, app ID, live roster, IDs and operation counts. The complete observation must match afterward. This exercises a lost success response. It does not simulate a process crash during the write.
+
+Two additional Go-only cases run in separate TLS fakes. The cleanup case rejects the write before insertion and destroys the positively identified resources. The unknown case withholds the app creation acknowledgement. Terraform records `app_creation_submitting`. Stop for operator review. Neither apply nor destroy is retried, even though the fake can see an app. Test shutdown discards that in-memory fake. No deletion is claimed for the unresolved app. Missing or inconsistent recovery evidence must also block further effects. No deployed handler can start this runner.
