@@ -45,14 +45,44 @@ test = test.replace('if maintainerFixture {\n\t\trun(0, "destroy"', '''if mainta
         }
         mu.Unlock()
         run(0, "destroy"''')
-test = test.replace('terraform, provider := os.Getenv("KINTONE_TEST_TERRAFORM"), os.Getenv("KINTONE_TEST_PROVIDER")',
-                    '''if !strings.HasSuffix(t.Name(), "/maintainer_synthetic_fixture") {
-            t.Fatal("unexpected fixture")
+tools = Path(__file__).with_name("tools.go.in").read_text()
+build, digest = (("latest", "97c145d3c7685904307d87aee2afeb8b1100d6e99183e7929f5bf67a3d983a60")
+                 if "--head" in sys.argv else
+                 ("bin", "0a1f6ef01d02e8a3611226cff048b578964e8b0ec909ba5f78e41d3a3307a215"))
+test = test.replace('import (', 'import (\n"crypto/sha256"\n"slices"', 1)
+start = test.index('terraform, provider := os.Getenv("KINTONE_TEST_TERRAFORM")')
+test = (test[:start] + tools.replace("__BUILD__", build).replace("__PROVIDER_SHA__", digest)
+        + test[test.index("var mu sync.Mutex", start):])
+test = test.replace('ctx, cancel := context.WithTimeout(context.Background(), time.Minute)', """
+        check := slices.Equal(args, []string{"plan", "-detailed-exitcode"})
+        if !check && !slices.Equal(args, []string{"plan", "-destroy", "-detailed-exitcode"}) &&
+            !slices.Equal(args, []string{"apply", "-auto-approve"}) &&
+            !slices.Equal(args, []string{"destroy", "-auto-approve"}) {
+            t.Fatal("unexpected test action")
         }
-        terraform, provider := "/tmp/reception-tools/terraform", "/tmp/reception-tools/bin/terraform-provider-kintone"''')
-if "--head" in sys.argv:
-    test = test.replace("/tmp/reception-tools/bin/terraform-provider-kintone",
-                        "/tmp/reception-tools/latest/terraform-provider-kintone")
+        limit := 15*time.Second
+        if want == -1 {
+            if !check || !strings.HasPrefix(t.Name(), "TestReceptionBrowser/blue/") {
+                t.Fatal("interruption only allowed during blue readback")
+            }
+            limit = 2*time.Second
+        }
+        ctx, cancel := context.WithTimeout(context.Background(), limit)
+""")
+test = test.replace('cmd.Dir = dir', """
+        cmd.Dir = dir
+        cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+        cmd.WaitDelay = 4*time.Second
+""")
+test = test.replace('if code != want {', """
+        if want == -1 {
+            if ctx.Err() != context.DeadlineExceeded || code != 1 {
+                t.Fatal("expected graceful readback timeout")
+            }
+            return
+        }
+        if ctx.Err() != nil { t.Fatal("unexpected command timeout") }
+        if code != want {""")
 # The child receives only the test paths and the fixture values set by the upstream test.
 test = test.replace('append(os.Environ(), "TF_CLI_CONFIG_FILE="',
                     'append([]string{"HOME="+dir}, "TF_CLI_CONFIG_FILE="')
@@ -77,7 +107,21 @@ func TestReceptionBrowser(t *testing.T) {
                         'if (failDelete && deletes == 1) || (strings.HasPrefix(t.Name(), "TestReceptionBrowser/blue/") && deletes <= 4) {')
     test = test.replace('deleted = true\n', 'deleted = true\n'
                         'if strings.HasPrefix(t.Name(), "TestReceptionBrowser/") { records, recordIDs, recordRevisions = nil, nil, nil }\n', 1)
-    marker = 'if maintainerFixture {\n        mu.Lock()'
+    test = test.replace('server := httptest.NewTLSServer', """
+        var pauseRead, observedPause bool
+        server := httptest.NewTLSServer""", 1)
+    test = test.replace('reply := func(v any)', """
+        if pauseRead && r.Method == http.MethodGet {
+            observedPause = true
+            select {
+            case <-r.Context().Done():
+            case <-time.After(3*time.Second):
+            }
+            w.WriteHeader(http.StatusRequestTimeout)
+            return
+        }
+        reply := func(v any)""", 1)
+    marker = 'if failure != "" {\n\t\trun(1, "apply", "-auto-approve")'
     if test.count(marker) != 1:
         raise ValueError("missing lifecycle hook")
     test = test.replace(marker, 'if strings.HasPrefix(t.Name(), "TestReceptionBrowser/") {\n'

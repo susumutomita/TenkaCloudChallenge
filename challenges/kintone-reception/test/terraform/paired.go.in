@@ -81,6 +81,44 @@ snapshot := func(step string) {
 	t.Logf("%s: %d rows, %d state instances, %d updates, %d delete attempts",
 		step, len(records), count, updates, deletes)
 }
+mu.Lock()
+if space != nil || appExists || len(records) != 0 || spaceCreates != 0 || appCreates != 0 || inserts != 0 {
+	t.Fatal("unexpected pre-existing resources")
+}
+mu.Unlock()
+statePath := filepath.Join(dir, "terraform.tfstate")
+if _, err := os.Stat(statePath); !os.IsNotExist(err) {
+	t.Fatal("expected absent initial state")
+}
+initial, err := json.Marshal(map[string]string{"team": team, "origin": server.URL})
+if err != nil || os.WriteFile(prefix+"initial.tmp", initial, 0600) != nil ||
+	os.Rename(prefix+"initial.tmp", prefix+"initial.json") != nil {
+	t.Fatal("cannot publish initial identity")
+}
+t.Log("empty roster and no state before create")
+waitFor("create")
+run(0, "apply", "-auto-approve")
+if team == "blue" {
+	before, err := os.ReadFile(statePath)
+	if err != nil || len(before) == 0 {
+		t.Fatal("missing initial state")
+	}
+	mu.Lock()
+	pauseRead = true
+	mu.Unlock()
+	run(-1, "plan", "-detailed-exitcode")
+	mu.Lock()
+	pauseRead = false
+	paused := observedPause
+	mu.Unlock()
+	afterState, err := os.ReadFile(statePath)
+	if !paused || err != nil || !slices.Equal(before, afterState) {
+		t.Fatal("readback interruption did not preserve state")
+	}
+	snapshot("interrupted")
+	waitFor("resume")
+}
+run(0, "plan", "-detailed-exitcode")
 snapshot("created")
 waitFor("reset")
 // Model a check-in in the synthetic roster. Verify that apply actually restores it.

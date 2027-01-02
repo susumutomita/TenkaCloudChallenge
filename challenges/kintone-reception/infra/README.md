@@ -32,7 +32,7 @@ The generated lifecycle source includes an internal Dispatcher. The AWS entry po
 
 The object adapter uses an injected S3-like interface. The disk fixture in test/storage.py opens a fresh SQLite connection per operation and serializes conditional writes in a transaction. SQLite simulates version receipts and encryption metadata. It is test-only and does not implement S3 encryption. The tests recreate the dispatcher and client, cover a lost final write response, verify that late completion cannot commit, and run concurrent teams and competing same-team requests. No actual process crash or AWS service was tested.
 
-The [paired fixture](../test/terraform/README.md) uses an independent local database in each private test directory. It checks the actual TLS fake's ownership before projecting counts. The Go fixture has already applied the resources when create observes them. Reset and removal release the fixed test steps. Blue and green share the test database with separate scoped keys. A terminal record preserves deletion evidence after Terraform resource counts reach zero. Deleting all stored versions is outside the test.
+The [paired fixture](../test/terraform/README.md) uses an independent local database in each private test directory. It checks the actual TLS fake's ownership before projecting counts. Only a leased create releases the first apply. Blue interrupts post-apply plan, retains its state and recovers with a new read-only plan after simulated lease expiry. Reset and removal release fixed test steps. Blue and green share the test database with separate scoped keys. A terminal record preserves deletion evidence after Terraform resource counts reach zero. Deleting all stored versions is outside the test.
 
 ## Missing before event use
 

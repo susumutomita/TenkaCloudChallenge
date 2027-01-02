@@ -22,22 +22,29 @@ SCOPE = ("synthetic-account", "local")
 
 class LoopbackActions:
     """Release only the fixed steps in TestReceptionBrowser. No command input."""
-    def __init__(self, fixture):
+    def __init__(self, fixture, offset=0):
+        self.offset = offset
         self.fixture = fixture
         self.scope = replace(BASE, team="tc-reception-" + fixture.team,
                              stack=BASE.stack[:-1] + {"blue": "1", "green": "2"}[fixture.team])
-        self.target = sha256(repr(fixture.app).encode()).hexdigest()
+        self.target = sha256(repr((fixture.team, fixture.origin)).encode()).hexdigest()
 
     def dispatch(self, operation, sequence, expected):
         # Reopen the same database for every delivery, including duplicates.
         request = Request(self.scope, operation, sequence)
+        receipt = None
         for _ in range(2):
             store = ObjectStore(DiskS3(Path.cwd()), self.scope)
             started = monotonic()
-            dispatcher = Dispatcher(store, self, lambda: int(monotonic()),
+            dispatcher = Dispatcher(store, self, lambda: int(monotonic()) + self.offset,
                                     lambda: 900000 - int(1000 * (monotonic() - started)))
             reply = dispatcher.handle(request)
-            if reply.status != expected or store.read().record.status != expected:
+            saved = "active" if expected == "pending" else expected
+            snapshot = store.read()
+            if receipt is not None and snapshot != receipt:
+                raise AssertionError("duplicate delivery changed stored state")
+            receipt = snapshot
+            if reply.status != expected or snapshot.record.status != saved:
                 raise AssertionError((operation, reply.status))
 
     def _proof(self, request, data):
@@ -46,11 +53,31 @@ class LoopbackActions:
         return Evidence(request, self.target, data["space"], data["app"], data["instances"],
                         len(data["rows"] or []), data["deleted"])
 
-    def create(self, request, budget_ms):
-        # The Go test has already applied and checked the empty plan.
-        data = self.fixture.read("created")
-        self.fixture.app.roster(data)
+    def _created(self, request, stage, budget_ms):
+        data = self.fixture.read(stage, budget_ms)
+        app = App.from_report(data)
+        if app.owner.team != self.fixture.team or app.owner.origin != self.fixture.origin:
+            raise ValueError("unexpected fixture identity")
+        app.roster(data)
+        self.fixture.app = app
         return self._proof(request, data)
+
+    def create(self, request, budget_ms):
+        Path(self.fixture.team + "-create").touch(exist_ok=False)
+        if self.fixture.team == "blue":
+            self._created(request, "interrupted", budget_ms)
+            raise TimeoutError("readback interrupted")
+        return self._created(request, "created", budget_ms)
+
+    def inspect(self, request, budget_ms):
+        if self.fixture.team != "blue" or request.operation != "create" or request.sequence != 1:
+            raise ValueError("unexpected recovery")
+        prior = self.fixture.read("interrupted", budget_ms)
+        Path("blue-resume").touch(exist_ok=False)
+        proof = self._created(request, "created", budget_ms)
+        if self.fixture.read("created") != prior:
+            raise ValueError("recovery changed fixture")
+        return proof
 
     def reset(self, request, budget_ms):
         Path(self.fixture.team + "-reset").touch(exist_ok=False)
@@ -72,9 +99,6 @@ class LoopbackActions:
             raise ValueError("unconfirmed cleanup")
         return self._proof(request, data)
 
-    def inspect(self, request, budget_ms):
-        raise ValueError("no recovery report in this browser scenario")
-
 
 class Fixture(TeamServer):
     """One fixed TLS fake's observations. Control stays outside the public handler."""
@@ -82,14 +106,21 @@ class Fixture(TeamServer):
         self.store = store
         self.team = team
         self.stage = "created"
-        data = self.read(self.stage)
-        self.app = App.from_report(data)
-        self.owner = self.app.owner
-        if self.owner.team != team:
-            raise ValueError("unexpected fixture team")
-        lease = store.begin(SCOPE, self.app, "create", monotonic())
-        self.actions = LoopbackActions(self)
+        initial = self.read("initial")
+        if initial["team"] != team or Path(team + "-created.json").exists():
+            raise ValueError("unexpected initial fixture")
+        self.origin = initial["origin"]
+        if team == "blue":
+            LoopbackActions(self).dispatch("create", 1, "pending")
+            # The live lease suppresses duplicate effects. Reopen the client
+            # and advance only the dispatcher clock past its recovery limit.
+            assert self.app and not Path("blue-created.json").exists()
+            del self.app
+        self.actions = LoopbackActions(self, offset=961 if team == "blue" else 0)
         self.actions.dispatch("create", 1, "ready")
+        data = self.read(self.stage)
+        self.owner = self.app.owner
+        lease = store.begin(SCOPE, self.app, "create", monotonic())
         state = store.finish(SCOPE, lease, monotonic(), data)
         game = deploy(self.owner, self.app.roster(data))
         assert game.state == state
@@ -182,7 +213,9 @@ def score_and_reset(page, fixture):
     page.locator("#answer").fill(page.locator("code").inner_text())
     click("submit")
     expect(page.locator("#answer")).to_have_count(0)
+    expect(page.locator("#score h2")).to_have_text("獲得点 · 100 / 100")
     assert fixture.game.solved and fixture.game.points == 100
+    print(f"{fixture.team} scored {fixture.game.points}")
     before = fixture.game.state.app
     click("reset")
     expect(page.locator(".ok")).to_have_count(0)

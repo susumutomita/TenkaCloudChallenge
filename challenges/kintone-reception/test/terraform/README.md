@@ -37,6 +37,20 @@ Both the original fixture and the browser test use detached, unmodified provider
 
 For the second build use the corresponding checkout and output directory in the build commands above. The newer revision changes proxy handling in a separate maintainer test. That test is outside this exercise. The paired fixture uses a private environment and the same pinned provider test source digest for both.
 
+### Executable checks
+
+The test runner checks the exact local Linux amd64 bytes below before running any Terraform command. The Go test writes verified copies to private directories and only the isolated provider directory is visible to dev overrides. The binary hashes are independent of the archive and source pins. Both provider builds were reproduced offline in clean detached checkouts with the paths and Go version above. Different build paths or toolchains can change the output. A mismatch stops the test. These local builds have no official release status.
+
+| Executable | SHA-256 |
+| --- | --- |
+| Terraform 1.14.3 extracted from the verified ZIP | `8f3ada6edab121eeed886edb2adff2584cec65fe8d245377d4d0d01a1198447e` |
+| Provider 9d3a1105 | `0a1f6ef01d02e8a3611226cff048b578964e8b0ec909ba5f78e41d3a3307a215` |
+| Provider 0601d474 | `97c145d3c7685904307d87aee2afeb8b1100d6e99183e7929f5bf67a3d983a60` |
+
+Only the exact apply, plan, destroy and destroy-plan argument lists in overlay.py are accepted. Each CLI process gets 15 seconds, then an interrupt and up to four seconds of grace before forced termination. The intentional blue readback timeout uses two seconds. Each Go signal wait is capped at 90 seconds. Use a trusted test checkout and a new private directory for each run.
+
+### Run the paired test
+
 Run `python3 test/terraform/overlay.py --browser` in the challenge directory, adding `--head` for the second revision. Use the newly printed file path for OVERLAY, its parent for DIRECTORY, and the absolute challenge directory for CHALLENGE. Start the second terminal while the first waits. Use a fresh overlay per run.
 
 Terminal 1, in the corresponding provider checkout
@@ -52,11 +66,13 @@ cd DIRECTORY
 PYTHONPATH=CHALLENGE python3 CHALLENGE/test/terraform/paired.py
 ```
 
-Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS mock and selected Terraform state attributes under the private directory. It never sends raw state to the player. Each Python server reads only its team's snapshot. The normal browser entry point displays those rows and scores hypothetical permissions. The browser cannot select a team, destination, executable or Terraform argument. The fixed test waits for reset and organizer cleanup signals. Only the harness can request removal and retry.
+Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS mock and selected Terraform state attributes under the private directory. It never sends raw state to the player. Each Python server reads only its team's snapshot. The normal browser entry point displays those rows and scores hypothetical permissions. The browser cannot select a team, destination, executable or Terraform argument. The fixed test waits for creation, recovery, reset and organizer cleanup signals. Only the harness can request removal and retry.
 
 | Observed checkpoint on both builds | Rows in TLS fake | Terraform instances | Other observations |
 | --- | ---: | ---: | --- |
-| Created per team | 3 | 2 | Empty plan, separate TLS origins |
+| Before typed create | 0 | 0 | No state file, no space or app |
+| Blue after interrupted plan | 3 | 2 | Byte-identical state before and after interruption |
+| Created per team | 3 | 2 | Empty plan, separate TLS origins, 100 / 100 in each UI |
 | Reset per team | 3 | 2 | A simulated check-in makes plan exit 2, apply updates one row, next plan exits 0 |
 | Blue removal denied four times | 3 | 1 | Parent identity retained, browser shows failure |
 | Green removed while blue failed | 0 | 0 | One delete attempt |
@@ -64,4 +80,8 @@ Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS
 
 The fake models the space deletion cascade by clearing its record and revision arrays only in its successful deletion handler. Each snapshot checks the actual arrays and Terraform instance list. The fixture reuses numeric IDs across distinct TLS origins. Team isolation here means distinct servers, Terraform working directories and state within the test, without user authentication. The browser receives snapshots at lifecycle checkpoints. Permission choices remain educational booleans in the local server. No real kintone ACLs or hosted grading are exercised.
 
-The paired test also delivers each typed operation twice through the internal dispatcher with a fresh object client and the same private fixture.sqlite. Create validates the resources the Go fixture already created. Reset and removal use one-shot file signals for the existing fixed steps. A second signal would fail the test. The original Terraform count assertions remain in force. The versioned test record stores an ownership fingerprint and observed counts without roster contents. It survives teardown as replay evidence. The AWS entry point, SDK and official artifacts are not involved.
+The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
+
+After the first blue apply, the TLS fake delays a GET during plan. The test requires a deadline, a graceful error exit, unchanged Terraform state bytes and matching live resources. The active lease remains pending through redelivery. The harness discards the app binding and advances the dispatcher clock by 961 seconds. A new adapter, dispatcher and storage client recover the same request by running only a fresh plan and comparing the entire observation. Final counters require exactly one space creation, app creation, roster insert batch and reset update per team.
+
+The fake, working directory and test coordinator stay alive. This checks a real interrupted read-only CLI process. A crash during a write, loss of the working directory, recovery of an AWS execution environment and production latency are unverified. No deployed handler can start this runner.

@@ -44,7 +44,7 @@ An injected S3-like client stores conditional versions in a local SQLite fixture
 
 ## Integration scope
 
-Both builds passed the [two-team browser test](test/terraform/README.md). The normal standalone server uses fixed data. In the paired test the same UI and judge consume the actual synthetic records at creation and reset checkpoints. Both teams scored 100 in Chromium. After a failed removal and a successful organizer retry the participant could refresh status without gaining cleanup authority.
+Both builds passed the [two-team browser test](test/terraform/README.md). The normal standalone server uses fixed data. In the paired test the same UI and judge consume the actual synthetic records at creation and reset checkpoints. Typed creation starts from empty fixtures. A timed-out read-only plan preserved blue’s state and a fresh plan confirmed recovery without repeating apply. Both teams scored 100 in Chromium. After a failed removal and a successful organizer retry the participant could refresh status without gaining cleanup authority.
 
 - C/J permission choices are local projections. Role-specific reads, live kintone.proxy, authenticated publication and hosted flag scoring remain unverified.
 - P/L/X production artifact verification, timing, Lambda, durable state, locks and AWS cleanup are absent. Record deletion cascades inside the TLS fake.
