@@ -26,9 +26,17 @@ The server uses lifecycle.py for publication and reset. Unit tests also cover re
 
 The paired test uses observations.py to read mock evidence and judge.py to evaluate it without I/O. The in-memory store in operations.py checks scope and identity, serializes work per team and fences late results. It releases a record only on a matching positive deletion receipt with zero remaining resources. Tests use injected times and short synthetic byte strings for deadline and version/digest checks. These checks do not verify provider binaries or official releases.
 
-## Local bundle
+## Disabled AWS design
 
-Run `python3 tools/build.py` to regenerate template.yaml and `python3 tools/build.py --check` to enforce freshness and the 51,200-byte limit. The file is an inert local data bundle with readable handler sources, fixed mock Terraform input and compressed web assets. There are no CloudFormation resources or execution hooks. Run local.py directly. See the [issue checklist in Japanese](CHECKLIST.ja.md).
+The generated `template.yaml` describes the team Lambda functions, IAM roles and custom resource. The separate `infra/state.yaml` describes the shared state bucket outside team stacks. Both templates reject every allowed delivery parameter. Both handlers refuse invocation. The original inert fixture is now `test/local-bundle.json`. Use local.py for play.
+
+```sh
+python3 tools/build.py
+python3 tools/build.py --check
+cfn-lint template.yaml infra/state.yaml
+```
+
+The builder checks a 51,200-byte ceiling per artifact. Static validation used cfn-lint 1.64.0. No stack or paid resource was created. A future deployment could incur Lambda and S3 request and storage costs in the stack Region. Read the [design and missing interfaces](infra/README.md) and [issue checklist in Japanese](CHECKLIST.ja.md).
 
 ## Integration scope
 

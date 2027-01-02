@@ -5,12 +5,12 @@ import zlib
 
 from game import deploy
 from local import FILES
-from tools.build import ASSETS, LIMIT, ROOT, SOURCES, TEMPLATE, built
+from tools.build import ASSETS, LIMIT, ROOT, SOURCES, BUNDLE, built
 
 
 class BundleTests(unittest.TestCase):
     def test_fixed_sources_are_current_and_inert(self):
-        data = TEMPLATE.read_bytes()
+        data = BUNDLE.read_bytes()
         self.assertEqual(data, built())
         self.assertLessEqual(len(data), LIMIT)
         bundle = json.loads(data)
@@ -23,7 +23,7 @@ class BundleTests(unittest.TestCase):
         self.assertNotIn(deploy().phrase.encode(), data)
 
     def test_web_assets_round_trip_without_server_sources(self):
-        bundle = json.loads(TEMPLATE.read_bytes())
+        bundle = json.loads(BUNDLE.read_bytes())
         self.assertEqual(set(bundle["WebZlibBase64"]), set(ASSETS))
         self.assertEqual(set(ASSETS), {name for name, _ in FILES.values()})
         for name, encoded in bundle["WebZlibBase64"].items():

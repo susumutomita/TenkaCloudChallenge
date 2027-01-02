@@ -1,0 +1,90 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "DISABLED reception infrastructure design only. Provider and callbacks unavailable.",
+  "Parameters": {
+    "Delivery": {"Type": "String", "AllowedValues": ["disabled"], "Default": "disabled"},
+    "NamePrefix": {"Type": "String", "MinLength": 5, "MaxLength": 100, "AllowedPattern": "^tc-[a-z0-9]+(-[a-z0-9]+)+$"}
+  },
+  "Rules": {
+    "NotReleased": {"Assertions": [{
+      "Assert": {"Fn::Equals": [{"Ref": "Delivery"}, "verified"]},
+      "AssertDescription": "Blocked until official distribution, callbacks and role observations are available."
+    }]}
+  },
+  "Resources": {
+    "LifecycleRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]
+        },
+        "Policies": [{
+          "PolicyName": "OneStackState",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [{
+              "Effect": "Allow",
+              "Action": ["s3:GetBucketVersioning", "s3:GetBucketPublicAccessBlock", "s3:GetBucketOwnershipControls", "s3:GetEncryptionConfiguration"],
+              "Resource": {"Fn::Sub": "arn:${AWS::Partition}:s3:::tc-reception-${AWS::AccountId}-${AWS::Region}"},
+              "Condition": {
+                "StringEquals": {"s3:ResourceAccount": {"Ref": "AWS::AccountId"}},
+                "Bool": {"aws:SecureTransport": "true"}
+              }
+            }, {
+              "Effect": "Allow",
+              "Action": ["s3:GetObject", "s3:PutObject"],
+              "Resource": {"Fn::Sub": [
+                "arn:${AWS::Partition}:s3:::tc-reception-${AWS::AccountId}-${AWS::Region}/teams/${NamePrefix}/${StackUuid}/state.json",
+                {"StackUuid": {"Fn::Select": [2, {"Fn::Split": ["/", {"Ref": "AWS::StackId"}]}]}}
+              ]},
+              "Condition": {
+                "StringEquals": {"s3:ResourceAccount": {"Ref": "AWS::AccountId"}},
+                "Bool": {"aws:SecureTransport": "true"}
+              }
+            }]
+          }
+        }]
+      }
+    },
+    "JudgeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]
+        }
+      }
+    },
+    "Lifecycle": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Description": "Disabled until distribution, lifecycle and callback adapters exist.",
+        "Role": {"Fn::GetAtt": ["LifecycleRole", "Arn"]},
+        "Runtime": "python3.13", "Handler": "index.lifecycle", "Timeout": 900,
+        "Environment": {"Variables": {
+          "STATE_ACCOUNT": {"Ref": "AWS::AccountId"},
+          "TEAM_PREFIX": {"Ref": "NamePrefix"},
+          "STACK_UUID": {"Fn::Select": [2, {"Fn::Split": ["/", {"Ref": "AWS::StackId"}]}]}
+        }},
+        "Code": {"ZipFile": "__LIFECYCLE__"}
+      }
+    },
+    "Judge": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Description": "Disabled, no endpoint or state permissions.",
+        "Role": {"Fn::GetAtt": ["JudgeRole", "Arn"]},
+        "Runtime": "python3.13", "Handler": "index.judge", "Timeout": 5,
+        "Code": {"ZipFile": "__JUDGE__"}
+      }
+    },
+    "Reception": {
+      "Type": "AWS::CloudFormation::CustomResource",
+      "Properties": {
+        "ServiceToken": {"Fn::GetAtt": ["Lifecycle", "Arn"]},
+        "ServiceTimeout": "1020"
+      }
+    }
+  }
+}

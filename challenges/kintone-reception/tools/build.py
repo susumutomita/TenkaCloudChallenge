@@ -1,4 +1,4 @@
-"""Reproducible mock-only data bundle. No deployable CloudFormation Resources."""
+"""Generate a blocked CloudFormation design and a separate inert test bundle."""
 import argparse
 import base64
 import json
@@ -6,7 +6,9 @@ from pathlib import Path
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "template.yaml"
+BUNDLE = ROOT / "test" / "local-bundle.json"
+STACK = ROOT / "template.yaml"
+BUCKET = ROOT / "infra" / "state.yaml"
 LIMIT = 51_200
 SOURCES = ("local.py", "game.py", "judge.py", "lifecycle.py", "observations.py",
            "operations.py", "test/terraform/reception.tf.in")
@@ -32,14 +34,26 @@ def built():
     return data
 
 
+def stack():
+    template = json.loads((ROOT / "infra/team.json.in").read_bytes())
+    for name, source in [("Lifecycle", "runtime.py"), ("Judge", "judge_handler.py")]:
+        code = template["Resources"][name]["Properties"]["Code"]
+        if code != {"ZipFile": "__" + name.upper() + "__"}:
+            raise ValueError("unexpected inline code slot")
+        code["ZipFile"] = (ROOT / "infra" / source).read_text()
+    return (json.dumps(template, indent=2) + "\n").encode("ascii")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    data = built()
-    if args.check:
-        if not TEMPLATE.is_file() or TEMPLATE.read_bytes() != data:
-            raise SystemExit("Stale mock template. Run python3 tools/build.py")
-    else:
-        TEMPLATE.write_bytes(data)
-    print(f"Local mock template.yaml {len(data)} / {LIMIT} bytes")
+    for path, data in ((BUNDLE, built()), (STACK, stack()), (BUCKET, BUCKET.read_bytes())):
+        if len(data) > LIMIT:
+            raise SystemExit(f"{path.name} exceeds {LIMIT} bytes")
+        json.loads(data)
+        if path != BUCKET and not args.check:
+            path.write_bytes(data)
+        elif not path.is_file() or path.read_bytes() != data:
+            raise SystemExit(f"Stale {path.name}. Run python3 tools/build.py")
+        print(f"{path.relative_to(ROOT)} {len(data)} / {LIMIT} bytes")
