@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 from tempfile import mkdtemp
+from release_artifact import archive_name, verified_binary, PINS
 
 
 def pinned(path, digest):
@@ -14,20 +15,21 @@ def pinned(path, digest):
     return data.decode()
 
 
-if (set(sys.argv[1:]) - {"--browser", "--head", "--final"}
-        or {"--head", "--final"}.issubset(sys.argv)):
-    raise ValueError("select at most one of --head and --final, optionally with --browser")
+if (set(sys.argv[1:]) - {"--browser", "--head", "--final", "--release"}
+        or sum(x in sys.argv for x in ("--head", "--final", "--release")) > 1):
+    raise ValueError("select at most one provider revision or --release, optionally with --browser")
+final_source = "--final" in sys.argv or "--release" in sys.argv
 checkout = Path("/tmp/provider1029-head" if "--head" in sys.argv else "/tmp/provider1029")
 revision = ("0601d4748bef14a5b66bdd680e2cb289a0e6e6cc" if "--head" in sys.argv else
             "9d3a11056ba97d6a63000a3d9deb74d0edc51681")
-if "--final" in sys.argv:
+if final_source:
     checkout = Path("/tmp/provider1029-final")
     revision = "6b2b300511b59b621aa419ad73c742afba85999e"
 if (checkout / ".git/HEAD").read_text().strip() != revision:
     raise ValueError("Expected a detached checkout at the pinned revision")
 source = checkout / "internal/provider/managed_app_cli_test.go"
 test = pinned(source, "e916a411129abcdc5fa266355d04b4b7f4c4e43edb9e2f3402babd1ea809be76"
-              if "--final" in sys.argv else "f15a57708dca3266a5d8c2faf13001b675149bf7aebd1519b1fd1669767f3148")
+              if final_source else "f15a57708dca3266a5d8c2faf13001b675149bf7aebd1519b1fd1669767f3148")
 config = pinned(Path(__file__).with_name("reception.tf.in"),
                 "4d9e05239b50be826de9799d974185a5a07116febac28b1508d003467dda45da")
 
@@ -57,6 +59,31 @@ build, digest = (("latest", "97c145d3c7685904307d87aee2afeb8b1100d6e99183e7929f5
                  ("bin", "0a1f6ef01d02e8a3611226cff048b578964e8b0ec909ba5f78e41d3a3307a215"))
 if "--final" in sys.argv:
     build, digest = "final", "f9323d715d46e210b511790e6b1a2f154accd6a3eb2a7321ea23646f3666068a"
+if "--release" in sys.argv:
+    # This harness runs Linux amd64 only. The other architecture is verified separately.
+    from platform import machine, system
+    if (system(), machine()) != ("Linux", "x86_64"):
+        raise ValueError("release fixture requires Linux amd64")
+    root = Path("/tmp/reception-tools")
+    archive = root / "archives" / archive_name("amd64")
+    if archive.is_symlink() or not archive.is_file() or archive.stat().st_size > 32 * 1024 * 1024:
+        raise ValueError("expected the fixed release archive in the private fixture directory")
+    payload = verified_binary(archive.read_bytes(), "amd64")
+    destination = root / "release"
+    destination.mkdir(mode=0o700, exist_ok=True)
+    if destination.is_symlink() or not destination.is_dir():
+        raise ValueError("expected a private release directory")
+    target = destination / "terraform-provider-kintone"
+    if target.is_symlink():
+        raise ValueError("unexpected provider executable link")
+    if target.exists():
+        if not target.is_file() or target.read_bytes() != payload:
+            raise ValueError("existing release executable differs")
+    else:
+        with target.open("xb") as output:
+            output.write(payload)
+        target.chmod(0o700)
+    build, digest = "release", PINS["amd64"][1]
 test = test.replace('import (', 'import (\n"crypto/sha256"\n"slices"', 1)
 start = test.index('terraform, provider := os.Getenv("KINTONE_TEST_TERRAFORM")')
 test = (test[:start] + tools.replace("__BUILD__", build).replace("__PROVIDER_SHA__", digest)

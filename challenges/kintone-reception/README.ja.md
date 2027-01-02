@@ -43,7 +43,7 @@ PYTHONPATH=. python3 test/host_browser.py
 
 2・3つ目は Python Playwright と Chromium が必要です。日英各2幅の操作を確認し、evidence の画像を再生成します。実機・初見の参加者・実サービスは未確認です。ルートの検査はこの模擬版のテストを含みません。
 
-[プロバイダー PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11) の claude/project-thread-fubqgr、指定コミット 9d3a11056ba97d6a63000a3d9deb74d0edc51681、更新後の 0601d4748bef14a5b66bdd680e2cb289a0e6e6cc、最終版 6b2b300511b59b621aa419ad73c742afba85999e を別々にビルドしました。公式配布物は未リリースです。画面から Terraform は起動できません。別の[ループバック試験](test/terraform/README.md)で Terraform 1.14.3 とローカルビルドを使用し、模擬スペースとアプリの作成、架空の3行、差分なし、撤去と消失を確認しました。単独起動は引き続き固定データを使います。結合試験では同じ画面と判定が、チームごとに Terraform で作成した模擬名簿のスナップショットを使います。
+[プロバイダー PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11) の claude/project-thread-fubqgr、指定コミット 9d3a11056ba97d6a63000a3d9deb74d0edc51681、更新後の 0601d4748bef14a5b66bdd680e2cb289a0e6e6cc、最終版 6b2b300511b59b621aa419ad73c742afba85999e を別々にビルドしました。本人が[公式 v0.1.0](https://github.com/susumutomita/terraform-provider-kintone/releases/tag/v0.1.0)を公開しました。Linux の両 ZIP を指定 SHA-256 で照合し、一致しました。以後の固定ループバック試験では `--release` で配布済み amd64 バイナリを選びます。配布物での通し試験と arm64 実動作は未確認です。画面から Terraform は起動できません。別の[ループバック試験](test/terraform/README.md)で Terraform 1.14.3 とローカルビルドを使用し、模擬スペースとアプリの作成、架空の3行、差分なし、撤去と消失を確認しました。単独起動は引き続き固定データを使います。結合試験では同じ画面と判定が、チームごとに Terraform で作成した模擬名簿のスナップショットを使います。
 
 ## Terraform の流れを模擬するテスト
 

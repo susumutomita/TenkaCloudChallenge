@@ -2,6 +2,19 @@
 
 This exercises the reception roster and a fixed desktop customization in private, operator-only fixtures. The Go overlay adapts the pinned provider's TLS fake to return the additional phone field and substitutes the three-row Terraform fixture. It does not modify the provider checkout or executable. The TLS server must bind to 127.0.0.1. Its numeric port is the only substitution. The client rejects redirects. The child receives a private HOME and the upstream synthetic fixture settings with local dev overrides. No init, remote backend or provider registry is used.
 
+## Current release fixture (v0.1.0)
+
+Use the [official release](https://github.com/susumutomita/terraform-provider-kintone/releases/tag/v0.1.0) from now on. The following archive SHA-256 values are fixed by Issue 1029 and were independently matched on the Dot PC:
+
+| Linux archive | SHA-256 |
+| --- | --- |
+| `terraform-provider-kintone_0.1.0_linux_amd64.zip` | `474d047a40b822b933b7720d5a6e4da42510a2d1cd55a6fcc011d105226e38e0` |
+| `terraform-provider-kintone_0.1.0_linux_arm64.zip` | `be8ce7df896392e42aad713bd1014dfbd11ba75507a2f530d1d5c7d49de85c49` |
+
+In a fresh private operator workspace, place the unmodified amd64 ZIP at `/tmp/reception-tools/archives/terraform-provider-kintone_0.1.0_linux_amd64.zip`. Use the detached final source checkout at `/tmp/provider1029-final` (6b2b300511b59b621aa419ad73c742afba85999e) only for the existing Go mock, not for building the executable. `python3 test/terraform/overlay.py --release` verifies the archive and exact ELF member before staging the release executable. The Go fixture independently verifies the extracted executable digest before execution. Add `--browser` for the paired test; use the same normal commands below with the final source checkout and generated overlay. No registry or real service is used. The arm64 ZIP is verified but has not been executed. Released-binary lifecycle execution remains unverified.
+
+## Historical source-build evidence
+
 The checkout at /tmp/provider1029 must be clean at 9d3a11056ba97d6a63000a3d9deb74d0edc51681 from [PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11). Use a fresh private workspace. The following Linux amd64 archives were verified against their publishers' SHA-256 lists before extraction into /tmp/reception-tools.
 
 - Go 1.26.2, `990e6b4bbba816dc3ee129eaeaf4b42f17c2800b88a2166c265ac1a200262282`
@@ -24,11 +37,11 @@ cd /tmp/provider1029
 env -i PATH=/tmp/reception-tools/go/bin:/usr/bin:/bin HOME=/tmp/reception-tools GOPATH=/tmp/reception-tools/modules GOTOOLCHAIN=local GOPROXY=off go test -overlay=OVERLAY -mod=readonly -count=1 -v -run '^TestTerraformManagedAppCLI$/^maintainer_synthetic_fixture$' ./internal/provider
 ```
 
-Checks apply, empty plan, three fictional rows, destroy, empty destroy plan, disappearance of both fake resources and absence of the synthetic credential marker from output, trace and state. No real credentials, user-provided URL, UI integration, participant ACL changes, timed retries or remote deletion are exercised. The provider has no official release here.
+Checks apply, empty plan, three fictional rows, destroy, empty destroy plan, disappearance of both fake resources and absence of the synthetic credential marker from output, trace and state. No real credentials, user-provided URL, UI integration, participant ACL changes, timed retries or remote deletion are exercised. These observations predate the official release.
 
 ## Two-team browser test
 
-Both the original fixture and the browser test use detached, unmodified provider builds. The three tested revisions of `claude/project-thread-fubqgr` are pinned independently.
+Earlier runs of the original fixture and the browser test used detached, unmodified provider builds. The three tested revisions of `claude/project-thread-fubqgr` are pinned independently.
 
 | Selection | Provider revision | Checkout | Binary directory under /tmp/reception-tools |
 | --- | --- | --- | --- |
