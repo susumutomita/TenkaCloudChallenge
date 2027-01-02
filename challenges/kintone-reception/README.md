@@ -38,6 +38,10 @@ cfn-lint template.yaml infra/state.yaml
 
 The builder checks a 51,200-byte ceiling per artifact. Static validation used cfn-lint 1.64.0. No stack or paid resource was created. A future deployment could incur Lambda and S3 request and storage costs in the stack Region. Read the [design and missing interfaces](infra/README.md) and [issue checklist in Japanese](CHECKLIST.ja.md).
 
+## Restart tests
+
+An injected S3-like client stores conditional versions in a local SQLite fixture. The internal dispatcher reopens the same state key across deliveries and requires scoped evidence before recording completion. Duplicate latest requests replay the saved result. An expired, ambiguous action is inspected without performing it again. The public Lambda entry point remains blocked. See [recovery limits](infra/README.md).
+
 ## Integration scope
 
 Both builds passed the [two-team browser test](test/terraform/README.md). The normal standalone server uses fixed data. In the paired test the same UI and judge consume the actual synthetic records at creation and reset checkpoints. Both teams scored 100 in Chromium. After a failed removal and a successful organizer retry the participant could refresh status without gaining cleanup authority.

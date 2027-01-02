@@ -1,6 +1,7 @@
 """Run from the private overlay directory alongside TestReceptionBrowser."""
 from dataclasses import replace
 import json
+from hashlib import sha256
 from pathlib import Path
 from shutil import which
 from threading import Thread
@@ -9,12 +10,70 @@ from time import monotonic, sleep
 from playwright.sync_api import expect, sync_playwright
 
 from game import deploy
+from infra.runtime import Dispatcher, Evidence, ObjectStore, Request
+from test.storage import DiskS3, SCOPE as BASE
 from observations import App
 from operations import Store
 from local import TeamServer
 
 
 SCOPE = ("synthetic-account", "local")
+
+
+class LoopbackActions:
+    """Release only the fixed steps in TestReceptionBrowser. No command input."""
+    def __init__(self, fixture):
+        self.fixture = fixture
+        self.scope = replace(BASE, team="tc-reception-" + fixture.team,
+                             stack=BASE.stack[:-1] + {"blue": "1", "green": "2"}[fixture.team])
+        self.target = sha256(repr(fixture.app).encode()).hexdigest()
+
+    def dispatch(self, operation, sequence, expected):
+        # Reopen the same database for every delivery, including duplicates.
+        request = Request(self.scope, operation, sequence)
+        for _ in range(2):
+            store = ObjectStore(DiskS3(Path.cwd()), self.scope)
+            started = monotonic()
+            dispatcher = Dispatcher(store, self, lambda: int(monotonic()),
+                                    lambda: 900000 - int(1000 * (monotonic() - started)))
+            reply = dispatcher.handle(request)
+            if reply.status != expected or store.read().record.status != expected:
+                raise AssertionError((operation, reply.status))
+
+    def _proof(self, request, data):
+        if App.from_report(data) != self.fixture.app:
+            raise ValueError("wrong fixture")
+        return Evidence(request, self.target, data["space"], data["app"], data["instances"],
+                        len(data["rows"] or []), data["deleted"])
+
+    def create(self, request, budget_ms):
+        # The Go test has already applied and checked the empty plan.
+        data = self.fixture.read("created")
+        self.fixture.app.roster(data)
+        return self._proof(request, data)
+
+    def reset(self, request, budget_ms):
+        Path(self.fixture.team + "-reset").touch(exist_ok=False)
+        data = self.fixture.read("restored", budget_ms)
+        self.fixture.app.roster(data)
+        if data["updates"] != 1:
+            raise ValueError("unconfirmed reset")
+        return self._proof(request, data)
+
+    def delete(self, request, budget_ms):
+        team = self.fixture.team
+        retry = request.sequence == 4
+        Path(team + ("-retry" if retry else "-remove")).touch(exist_ok=False)
+        failed = team == "blue" and not retry
+        data = self.fixture.read("failed4" if failed else "removed", budget_ms)
+        attempts = 4 if failed else (5 if retry else 1)
+        if self.fixture.app.removal(data, attempts) != (
+                "still_present" if failed else "confirmed_absent"):
+            raise ValueError("unconfirmed cleanup")
+        return self._proof(request, data)
+
+    def inspect(self, request, budget_ms):
+        raise ValueError("no recovery report in this browser scenario")
 
 
 class Fixture(TeamServer):
@@ -29,15 +88,17 @@ class Fixture(TeamServer):
         if self.owner.team != team:
             raise ValueError("unexpected fixture team")
         lease = store.begin(SCOPE, self.app, "create", monotonic())
+        self.actions = LoopbackActions(self)
+        self.actions.dispatch("create", 1, "ready")
         state = store.finish(SCOPE, lease, monotonic(), data)
         game = deploy(self.owner, self.app.roster(data))
         assert game.state == state
         super().__init__(game=game)
         Thread(target=self.serve_forever, daemon=True).start()
 
-    def read(self, stage):
+    def read(self, stage, budget_ms=20000):
         path = Path(f"{self.team}-{stage}.json")
-        deadline = monotonic() + 20
+        deadline = monotonic() + min(20, budget_ms / 1000)
         while not path.exists():
             if monotonic() > deadline:
                 raise TimeoutError(path)
@@ -53,7 +114,7 @@ class Fixture(TeamServer):
                 and self.stage == "created"):
             # Release exactly one pre-scheduled reset; the Go fixture owns apply.
             lease = self.store.begin(SCOPE, self.app, "reset", monotonic())
-            Path(self.team + "-reset").touch()
+            self.actions.dispatch("reset", 2, "ready")
             self.stage = "restored"
         report = self.read(self.stage)
         if self.stage == "restored" and report["updates"] != 1:
@@ -74,7 +135,8 @@ class Fixture(TeamServer):
             lease = self.store.begin(SCOPE, self.app, "remove", monotonic())
             state = self.store.read(SCOPE, self.app)
             assert state.phase == "removing"
-            Path(self.team + ("-retry" if retry else "-remove")).touch()
+            self.actions.dispatch("delete", 4 if retry else 3,
+                                  "failed" if self.team == "blue" and not retry else "removed")
             if self.team == "blue" and not retry:
                 for attempt in range(1, 5):
                     data = self.read("failed" + str(attempt))
