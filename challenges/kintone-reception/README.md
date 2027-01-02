@@ -13,10 +13,11 @@ Each server instance models one team in memory. Tabs on the same port share the 
 ```sh
 python3 -m unittest discover -s test
 PYTHONPATH=. python3 test/browser.py
+PYTHONPATH=. python3 test/host_browser.py
 (cd ../.. && make agent-gate)
 ```
 
-The second command needs Python Playwright and Chromium. It exercises both languages at two viewport widths and regenerates evidence. Physical devices, first-time users and live services remain untested. The root gate does not run the mock tests.
+Both browser tests need Python Playwright and Chromium. They exercise both languages at two viewport widths and regenerate separate evidence. The [list customization fixture](host/README.md) mounts the shared cards above a preserved synthetic host list. Settings navigation ends at a fixed local placeholder. Only the standalone version includes editing and scoring. Physical devices, first-time users and live services remain untested. The root gate does not run the mock tests.
 
 Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681 and 0601d4748bef14a5b66bdd680e2cb289a0e6e6cc. Official distribution unreleased. The browser never launches Terraform. A separate [loopback test](test/terraform/README.md) ran Terraform 1.14.3 with the locally built provider against a TLS fake.
 

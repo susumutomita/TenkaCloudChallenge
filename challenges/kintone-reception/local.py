@@ -9,7 +9,7 @@ from game import deploy, exchange
 
 WEB = Path(__file__).with_name("web")
 FILES = {"/": ("index.html", "text/html"), "/view.js": ("view.js", "text/javascript"),
-         "/style.css": ("style.css", "text/css")}
+         "/panel.js": ("panel.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 
 
 class Preview(BaseHTTPRequestHandler):

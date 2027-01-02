@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event reception</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #edf1f4;
+      color: #213345;
+      font:
+        16px/1.5 system-ui,
+        "Noto Sans CJK JP",
+        sans-serif;
+    }
+    nav {
+      background: #24384b;
+      color: white;
+      font-size: 14px;
+    }
+    nav div,
+    #app {
+      width: min(1100px, 96%);
+      margin: auto;
+    }
+    nav div,
+    .title {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 0;
+    }
+    nav span {
+      margin-left: auto;
+      color: #b9e7dd;
+    }
+    .title {
+      padding: 16px 0;
+    }
+    .title b {
+      background: #256a88;
+      padding: 6px;
+      border-radius: 8px;
+      color: white;
+      display: flex;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+      background: white;
+      margin-bottom: 32px;
+    }
+    caption {
+      text-align: left;
+      font-weight: bold;
+      padding-bottom: 10px;
+      font-size: 18px;
+    }
+    th,
+    td {
+      text-align: left;
+      border: 1px solid #cfdae1;
+      padding: 11px;
+    }
+    th {
+      background: #e0e9f0;
+    }
+    @media (max-width: 700px) {
+      nav {
+        font-size: 12px;
+      }
+      .title {
+        padding: 10px 0;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      th,
+      td {
+        font-size: 12px;
+        padding: 7px 4px;
+      }
+    }
+  </style>
+  <nav>
+    <div><b id="space"></b><span id="mode"></span></div>
+  </nav>
+  <div id="app">
+    <div class="title">
+      <b
+        ><svg
+          width="26"
+          height="26"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          viewBox="0 0 26 26"
+        >
+          <rect x="2" y="4" width="22" height="18" rx="2" />
+          <circle cx="9" cy="11" r="2.5" />
+          <path d="M5 18q4-7 8 0M15 10h6m-6 5h6" /></svg
+      ></b>
+      <h1></h1>
+    </div>
+    <div id="header"><span id="other"></span></div>
+    <table id="records">
+      <caption></caption>
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <script>
+    const handlers = [];
+    let user = { language: "ja", code: "organizer" };
+    let appId = 42;
+    const area = document.querySelector("#header");
+    const api = { getId: () => appId, getHeaderSpaceElement: () => area };
+    window.kintone = {
+      events: { on: (types, handler) => handlers.push({ types, handler }) },
+      app: api,
+      mobile: { app: { ...api } },
+      getLoginUser: () => user,
+    };
+    const list = document.querySelector("#records");
+    function initHost(lang, mobile) {
+      user.language = lang;
+      document.documentElement.lang = lang;
+      const t = (ja, en) => (lang === "ja" ? ja : en);
+      document.querySelector("#space").textContent = t(
+        "イベント運営　/　アプリ一覧",
+        "Event team   /   Apps",
+      );
+      document.querySelector("#mode").textContent = t(
+        "ローカル教材 · 模擬画面",
+        "Local practice · Simulated host",
+      );
+      document.querySelector("h1").textContent = t(
+        "イベント受付",
+        "Event reception",
+      );
+      list.caption.textContent = t("すべてのお客さま（3件）", "All guests (3)");
+      const columns = t(
+        ["お名前", "区分", "電話番号", "来場"],
+        ["Name", "Type", "Phone", "Present"],
+      );
+      list.tHead.innerHTML =
+        "<tr>" +
+        columns.map((col) => "<th>" + col + "</th>").join("") +
+        "</tr>";
+      list.tBodies[0].innerHTML = t(
+        ["さくら", "いつき", "なぎ"],
+        ["Sakura", "Itsuki", "Nagi"],
+      )
+        .map(
+          (name, i) =>
+            "<tr><td>" +
+            name +
+            "</td><td>" +
+            (i === 2 ? t("秘密のゲスト", "Surprise") : t("一般", "Guest")) +
+            "</td><td>090-0000-000" +
+            [1, 2, 4][i] +
+            "</td><td>—</td></tr>",
+        )
+        .join("");
+      window.original = list.outerHTML;
+      const type = (mobile ? "mobile." : "") + "app.record.index.show";
+      window.show = () => {
+        const event = {
+          type,
+          appId,
+          get records() {
+            throw Error("Host rows must remain private");
+          },
+        };
+        const active = handlers.filter((h) => h.types.includes(type));
+        return active.length === 1 && active[0].handler(event) === event;
+      };
+    }
+  </script>
+</html>

@@ -12,7 +12,7 @@ BUCKET = ROOT / "infra" / "state.yaml"
 LIMIT = 51_200
 SOURCES = ("local.py", "game.py", "judge.py", "lifecycle.py", "observations.py",
            "operations.py", "test/terraform/reception.tf.in")
-ASSETS = ("index.html", "style.css", "view.js")
+ASSETS = ("index.html", "style.css", "panel.js", "view.js")
 
 
 def built():
