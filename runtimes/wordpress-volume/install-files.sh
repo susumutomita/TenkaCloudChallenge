@@ -12,11 +12,22 @@ conflict() {
 
 [[ -d $root && ! -L $root ]] || conflict "$root"
 cd "$stage"
-shopt -s globstar nullglob dotglob
-entries=(**/*)
-(( ${#entries[@]} )) || conflict "empty staging directory"
+# Bash 3.2 on macOS has no globstar. Keep parents before their children
+# and never descend through links. The ./ prefix also protects option-like names.
+shopt -s nullglob dotglob
+count=0
+collect() {
+  local item
+  for item in "$1"/*; do
+    [[ ! -L $item ]] || conflict "$item"
+    entries[count++]=$item
+    if [[ -d $item ]]; then collect "$item"; fi
+  done
+}
+collect .
+(( count )) || conflict "empty staging directory"
 
-# Bash expands parents before children. Check every path before creating any.
+# Check every path before creating any.
 for path in "${entries[@]}"; do
   target=$root/$path
   [[ ! -L $path && ! -L $target ]] || conflict "$path"
@@ -24,7 +35,7 @@ for path in "${entries[@]}"; do
     [[ ! -e $target || ( -d $target && -x $target ) ]] || conflict "$path"
   elif [[ -f $path ]]; then
     if [[ -e $target ]]; then
-      [[ -f $target ]] && cmp -s -- "$path" "$target" || conflict "$path"
+      [[ -f $target ]] && cmp -s "$path" "$target" || conflict "$path"
     fi
   else
     conflict "$path"
@@ -33,17 +44,27 @@ done
 
 # Publish each complete file with a no-replace hard link on the same volume.
 pending=
-trap 'if [[ -n $pending ]]; then rm -f -- "$pending"; fi' EXIT
+cleanup() {
+  if [[ -n $pending ]]; then
+    rm -f "$pending/${target##*/}"
+    rmdir "$pending"
+  fi
+}
+trap cleanup EXIT
 for path in "${entries[@]}"; do
   target=$root/$path
   if [[ -d $path ]]; then
-    if [[ ! -e $target ]]; then mkdir -m 0750 -- "$target"; fi
+    if [[ ! -e $target ]]; then mkdir -m 0750 "$target"; fi
   elif [[ ! -e $target ]]; then
-    pending=$(mktemp -- "${target%/*}/.new.XXXXXXXX")
-    cat -- "$path" > "$pending"
-    chmod 0440 "$pending"
-    ln -T -- "$pending" "$target" || conflict "$path"
-    rm -- "$pending"
+    # Use the directory form of ln, supported by both BSD and GNU. The
+    # temporary file has the desired basename, so ln cannot replace a target.
+    parent=${target%/*}
+    pending=$(mktemp -d "$parent/.new.XXXXXXXX")
+    file=$pending/${target##*/}
+    cat "$path" > "$file"
+    chmod 0440 "$file"
+    ln "$file" "$parent/" || conflict "$path"
+    cleanup
     pending=
   fi
 done
