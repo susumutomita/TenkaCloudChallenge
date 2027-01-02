@@ -79,11 +79,20 @@ class S3Store(ObjectStore):
     client: object = field(repr=False)
     scope: Scope
     target: str
+    allocation: str = ""
 
     def __post_init__(self):
         if (type(self.scope) is not Scope or type(self.target) is not str
-                or not re.fullmatch("[0-9a-f]{64}", self.target)):
+                or not re.fullmatch("[0-9a-f]{64}", self.target)
+                or type(self.allocation) is not str
+                or (self.allocation and not re.fullmatch("[0-9a-f]{32}", self.allocation))):
             raise Refused("invalid binding")
+
+    def _metadata(self, parent):
+        data = {"previous": _link(parent)}
+        if self.allocation:
+            data["allocation"] = self.allocation
+        return data
 
     def _check_bucket(self):
         region = self.scope.region
@@ -124,7 +133,7 @@ class S3Store(ObjectStore):
         received = _version(obj["VersionId"])
         parent = _parent(obj["Metadata"])
         if ((version is not None and received != version) or received == parent
-                or len(raw) != size or obj["Metadata"] != {"previous": _link(parent)}):
+                or len(raw) != size or obj["Metadata"] != self._metadata(parent)):
             raise Refused("unconfirmed version")
         values = json.loads(raw)
         if values.pop("scope") != vars(self.scope) or type(values["observation"]) is not list:
@@ -141,6 +150,9 @@ class S3Store(ObjectStore):
             self._check_bucket()
             return self._load()
         except MissingState:
+            if self.allocation:
+                # Once admitted, disappearance is never permission to re-create.
+                raise Refused("allocated state missing") from None
             raise MissingState() from None
         except Exception:
             pass
@@ -163,7 +175,7 @@ class S3Store(ObjectStore):
                 condition = {"IfMatch": previous.etag}
             result = self.client.put_object(**self.scope.location(), **condition, Body=raw,
                                             ServerSideEncryption="AES256",
-                                            Metadata={"previous": _link(parent)})
+                                            Metadata=self._metadata(parent))
             receipt = Version(record, self._snapshot(record, result).etag,
                               _version(result["VersionId"]), parent)
             if result["ResponseMetadata"]["HTTPStatusCode"] == 200 and self._load() == receipt:
