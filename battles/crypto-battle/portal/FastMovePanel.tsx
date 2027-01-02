@@ -234,6 +234,9 @@ export const FAST_MOVE_COPY = {
       "The scores stay as they were at the end. To play again, ask the organizer for a new match.",
     endedCost: "An Order that was still open at the end counts as a missed deadline.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
+    pausedTitle: "SCORING IS PAUSED",
+    pausedStart: "The organizer has paused scoring. You can press I'M READY when it resumes.",
+    pausedPlay: "The clock of the match stands still. You can send answers when it resumes.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
       "The match begins once every team says it is ready. Orders start arriving then, and you lose no points while you wait. The time of the event itself goes on meanwhile.",
@@ -398,6 +401,9 @@ export const FAST_MOVE_COPY = {
       "得点は、終わったときのまま残ります。もう一度遊ぶときは、主催者に新しい試合を頼んでください。",
     endedCost: "終わるまで答えていなかったお題は、時間切れとして減点されています。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
+    pausedTitle: "採点を一時停止しています",
+    pausedStart: "主催者が採点を一時停止しています。再開すると、「準備完了」を押せます。",
+    pausedPlay: "試合の時計も止まっています。再開すると、答えを送れます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
       "全チームが準備完了になると始まり、お題が届きはじめます。待っているあいだに、減点されることはありません。大会の残り時間は、待っているあいだも進みます。",
@@ -1165,6 +1171,14 @@ export default function FastMovePanel(props: PortalSlotProps) {
   // A result is written in the language of its moment.
   useEffect(() => setFeedback(null), [locale]);
 
+  const paused = props.scoringPaused === true;
+  // The clock of the match stands still during a pause, so what ran on here meanwhile was not true.
+  // Each snapshot is then as old as it arrives, and so is the first one afterwards.
+  const pausedRef = useRef(paused);
+  const reanchor = useRef(paused);
+  pausedRef.current = paused;
+  if (paused) reanchor.current = true;
+
   const snapshotClock = useRef<{ clockMs: number; anchorMs: number; teamId: string } | null>(null);
   const setProjection = (next: CryptoBattleProjection) => {
     const receivedAt = Date.now();
@@ -1172,9 +1186,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
     const sameTeam = previous?.teamId === next.vault.teamId;
     // Ignore a late poll that was computed before the operation response.
     if (sameTeam && next.clockMs !== undefined && next.clockMs < previous.clockMs) return;
-    const anchorMs = sameTeam && next.clockMs !== undefined
+    const anchorMs = sameTeam && next.clockMs !== undefined && !reanchor.current
       ? Math.min(receivedAt, previous.anchorMs + next.clockMs - previous.clockMs) : receivedAt;
     snapshotClock.current = next.clockMs === undefined ? null : { clockMs: next.clockMs, anchorMs, teamId: next.vault.teamId };
+    reanchor.current = pausedRef.current;
     setPolledProjection(next);
     setProjectionAtMs(anchorMs);
   };
@@ -1190,8 +1205,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
   }, []);
 
   const projection = useMemo(
-    () => ageProjection(polledProjection, projectionAtMs === null ? 0 : nowMs - projectionAtMs),
-    [polledProjection, projectionAtMs, nowMs],
+    () => ageProjection(polledProjection, projectionAtMs === null || paused ? 0 : nowMs - projectionAtMs),
+    [polledProjection, projectionAtMs, nowMs, paused],
   );
 
   // The projection only knows the match clock, so an organizer's End Event arrives through
@@ -1314,8 +1329,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
       <section className="tc-move-shell" aria-label="crypto-battle-start">
         <style>{CSS}</style>
         <div className="tc-gate">
-          <strong className="tc-gate-title">{projection.ready.total === 1 ? copy.aloneTitle : copy.waitingTitle}</strong>
-          <p className="tc-gate-body">{projection.ready.total === 1 ? copy.aloneBody : copy.waitingBody}</p>
+          <strong className="tc-gate-title">{paused ? copy.pausedTitle : projection.ready.total === 1 ? copy.aloneTitle : copy.waitingTitle}</strong>
+          <p className="tc-gate-body">{paused ? copy.pausedStart : projection.ready.total === 1 ? copy.aloneBody : copy.waitingBody}</p>
           {/*
             [Issue #688] READY is the button, not START. The first team to press
             START used to start the match for everyone, including teams that had
@@ -1329,7 +1344,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
           <button
             type="button"
             className="tc-start-button"
-            disabled={submitting || projection.ready.me}
+            disabled={submitting || paused || projection.ready.me}
             onClick={() => void run(
               () => submitReady(client),
               (next) => readyFeedback(next, locale),
@@ -1343,7 +1358,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
             <button
               type="button"
               className="tc-start-anyway"
-              disabled={submitting}
+              disabled={submitting || paused}
               onClick={() => void run(
                 () => submitStart(client),
                 () => ({ kind: "prove", title: copy.startSuccess, body: copy.startBody }),
@@ -1370,6 +1385,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
         const transfer = op.kind === "use-steal" ? next?.scoreSteal?.notices.find(n => n.to === projection.vault.teamId && n.from === op.targetTeamId) : undefined;
         return transfer ? {kind:"hunt",reward:transfer.points,title:locale==="ja"?"得点を移しました":"Points transferred",body:locale==="ja"?`相手から${transfer.points}点を獲得。アイテムを1個使いました。`:`Transferred ${transfer.points} points. Your item was consumed.`}:{kind:"error",title:copy.unavailable,body:copy.unavailable};
       })}/>}
+      {paused && <div className="tc-feedback tc-feedback-hint" role="status"><strong>{copy.pausedTitle}</strong><span>{copy.pausedPlay}</span></div>}
       <div className="tc-scoreline">
         <div className="tc-scoreline-main">
           <span className="tc-scoreline-label">{copy.scoreLabel}</span>

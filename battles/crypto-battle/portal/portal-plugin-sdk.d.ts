@@ -72,6 +72,8 @@ declare module "@tenkacloud/portal-plugin-sdk" {
     readonly nowIso: string;
     /** ISO 8601 scoring end time of the event; undefined when the event has no end time. */
     readonly eventEndsAt?: string;
+    /** The organizer has paused scoring, and the clock of a match with it. Absent otherwise. */
+    readonly scoringPaused?: boolean;
   }
 
   /**

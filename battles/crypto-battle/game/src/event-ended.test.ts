@@ -39,8 +39,8 @@ for (const locale of ["en", "ja"] as const) {
   test(`outcomeError localizes "scoring_locked" (${locale})`, () => {
     expect(outcomeError({ kind: "rejected", error: "scoring_locked" }, locale)).toBe(
       locale === "ja"
-        ? "主催者が採点を一時停止しています。再開してからもう一度送ってください。"
-        : "The organizer has paused scoring. Submit again after it resumes.",
+        ? "主催者が採点を一時停止しています。再開してから、もう一度お試しください。"
+        : "The organizer has paused scoring. Try again after it resumes.",
     );
   });
 

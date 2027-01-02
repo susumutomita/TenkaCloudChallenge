@@ -78,6 +78,9 @@ export default function OrderQueue({ projection, locale, selectedId, onSelect, r
     previous.current = new Map(orders.map(order => [order.id, orderDisplayState(order)]));
   }, [projection.myContracts, locale]);
 
+  // What was told in another language goes away with it.
+  useEffect(() => announce({ text: "" }), [locale]);
+
   useEffect(() => {
     if (!newIds.length) return;
     const timer = setTimeout(() => setNewIds([]), 15_000);
