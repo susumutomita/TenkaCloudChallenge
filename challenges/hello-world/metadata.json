@@ -43,7 +43,7 @@
       "hints": [
         {
           "id": "hint-1",
-          "content": "If you cannot find `hello`, you may be looking at another region. Things with the same name in another region are different things. Set the region at the top right of the screen to the \"Region\" on the page of the problem."
+          "content": "If you cannot find `hello`, you may be looking at another region. Things with the same name in another region are different things. Set the region at the top of the screen to the \"Region\" on the page of the problem."
         },
         {
           "id": "hint-2",
@@ -60,7 +60,7 @@
     "hints": [
       {
         "id": "hint-1",
-        "content": "`hello` が見つからないときは、地域 (リージョン) が違うのかもしれません。同じ名前でも、地域が違えば別のものです。画面の右上に出ている地域を、問題のページの「地域 (リージョン)」と同じにしましょう。",
+        "content": "`hello` が見つからないときは、地域 (リージョン) が違うのかもしれません。同じ名前でも、地域が違えば別のものです。画面の上に出ている地域を、問題のページの「地域 (リージョン)」と同じにしましょう。",
         "penalty": 20
       },
       {
