@@ -24,7 +24,10 @@ snapshot := func(step string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var state struct {
+	if strings.Contains(string(raw), "TC{") {
+        t.Fatal("unexpected scoring answer in Terraform state")
+    }
+    var state struct {
 		Resources []struct {
 			Type      string
 			Instances []struct{ Attributes map[string]any }

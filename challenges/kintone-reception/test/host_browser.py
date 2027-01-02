@@ -1,6 +1,11 @@
 """Playwright serves two exact synthetic pages in memory. No tenant or network."""
 from dataclasses import replace
 from pathlib import Path
+from json import loads
+from host.roles import RoleJudge
+from infra.handlers import Grant, Judge
+from test.internal import Context
+from test.storage import SCOPE
 from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
@@ -14,7 +19,7 @@ LIST = ORIGIN + "/k/42/"
 SETTINGS = ORIGIN + "/k/admin/app/settings?app=42"
 
 
-def run(browser, lang, width, *, checkpoint=None, observed=None):
+def run(browser, lang, width, *, checkpoint=None, observed=None, answer=None):
     panel_source = verified_panel(checkpoint).decode("utf-8")
     page = browser.new_page(locale="en" if lang == "ja" else "ja",
                             viewport={"width": width, "height": 800}, service_workers="block")
@@ -42,7 +47,17 @@ def run(browser, lang, width, *, checkpoint=None, observed=None):
     else:
         fixture = Fixture()
     base = fixture.current.revision
-    page.expose_function("readPublished", lambda: fixture.service.panel(OWNER))
+    fixture.service = RoleJudge(OWNER, IDS, fixture.reads, answer=answer)
+    context = Context(SCOPE, SCOPE.physical_id())
+    grant = Grant(OWNER, SCOPE.stack, "judge", 100)
+    handler = Judge(fixture.service, SCOPE.stack, lambda ctx: grant if ctx is context else None,
+                    lambda: fixture.current.identity, lambda: 1)
+
+    def read():
+        result = handler({"operation": "judge"}, context)
+        return loads(result["body"])
+    page.expose_function("readPublished", read)
+    assert "phrase" not in read()
 
     def load():
         page.evaluate("([lang,mobile]) => initHost(lang,mobile)", [lang, width == 390])
@@ -88,14 +103,14 @@ def run(browser, lang, width, *, checkpoint=None, observed=None):
         page.evaluate("mode = 'pause'")
         todo.click()
         expect(panel.locator("h2")).to_have_text("Unable to check right now", timeout=8500)
-        expect(panel.locator("article,table")).to_have_count(0)
+        expect(panel.locator("article,table,code")).to_have_count(0)
         page.evaluate("release(null)")
     for mode in ("fail", "foreign", "invalid"):
         page.evaluate("mode => window.mode = mode", mode)
         todo.click()
         expect(panel.locator("h2")).to_have_text("いま確かめられませんでした" if lang == "ja"
                                                  else "Unable to check right now")
-        expect(panel.locator("article,table")).to_have_count(0)
+        expect(panel.locator("article,table,code")).to_have_count(0)
         page.evaluate("mode = 'normal'")
         todo.click()
         expect(cards).to_have_count(4)
@@ -123,18 +138,21 @@ def run(browser, lang, width, *, checkpoint=None, observed=None):
     page.go_back()
     load()
     expect(panel.locator(".ok")).to_have_count(4)
+    code = panel.locator("code").inner_text()
+    assert code == read()["phrase"] and code not in panel_source
+    assert answer is None or code == answer
     expect(panel.locator("table tbody tr")).to_have_count(2)
     expect(panel.locator("table")).not_to_contain_text("090-")
     original = fixture.admin
     fixture.admin = replace(original, rows=original.rows[:-1])
     todo.click()
-    expect(panel.locator("article,table")).to_have_count(0)
+    expect(panel.locator("article,table,code")).to_have_count(0)
     expect(todo).to_be_visible()
     assert fixture.service.response(OWNER) is None
     fixture.admin = original
     fixture.show_publication(base, (False,) * 4)
     todo.click()
-    expect(panel.locator("article,table")).to_have_count(0)
+    expect(panel.locator("article,table,code")).to_have_count(0)
     expect(todo).to_be_visible()
     fixture.show_publication(base + 2, (False,) * 4)
     todo.click()

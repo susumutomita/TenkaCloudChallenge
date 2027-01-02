@@ -1,6 +1,7 @@
 """Local read-only role adapter. No credentials, transport or write capability."""
 from dataclasses import asdict, dataclass
 from secrets import token_hex
+import re
 from threading import Lock
 from typing import Callable
 
@@ -99,7 +100,7 @@ def combine(publication, ids, administrator, reception):
 
 class RoleJudge:
     """One synthetic deployment. The caller identity comes from the local harness."""
-    def __init__(self, identity: Identity, ids: tuple[str, ...], reads: Reads):
+    def __init__(self, identity: Identity, ids: tuple[str, ...], reads: Reads, *, answer=None):
         if (not same_identity(identity, identity) or identity.viewer in ("setup", "hinata")
                 or type(ids) is not tuple or len(ids) != len(ROSTER)
                 or not all(type(i) is str and i for i in ids) or len(set(ids)) != len(ids)):
@@ -107,7 +108,11 @@ class RoleJudge:
         self.identity = identity
         self.ids = ids
         self.reads = reads
-        self._phrase = "TC{" + token_hex(16) + "}"
+        if answer is None:
+            answer = "TC{" + token_hex(16) + "}"
+        if type(answer) is not str or not re.fullmatch(r"TC\{[a-zA-Z0-9_-]{16,128}\}", answer):
+            raise ValueError("invalid scoring binding")
+        self._phrase = answer
         self._floor = 1
         self._lock = Lock()
 

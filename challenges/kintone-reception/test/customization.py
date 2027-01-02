@@ -4,7 +4,7 @@ from pathlib import Path
 
 from host.entry import script
 
-PANEL_SHA256 = "91cb6d16c0f9003308bbc50c10be4806e389a8f7e2c8146871098fa6f0e23d32"
+PANEL_SHA256 = "3eca0a86922d15bf0267944381286c26452e06c6cd81513b0670a2e61fb61931"
 
 
 def verified_panel(checkpoint=None):

@@ -12,8 +12,12 @@ from playwright.sync_api import expect, sync_playwright
 
 from game import deploy
 from test.host_browser import run as exercise_host
-from test.internal import Checkpoint, Context, InternalHandler
-from infra.runtime import Evidence, Request
+from test.internal import Checkpoint, Context
+from infra.handlers import Invocation, Lifecycle
+from infra.runtime import Dispatcher
+from infra.runtime import Evidence
+from infra.cleanup import End, destroy, retire_team
+from test.final_sdk import FinalSDK
 from infra.s3_store import S3Store, prune_history
 from test.sdk_storage import SDKStorage
 from test.storage import SCOPE as BASE
@@ -49,19 +53,24 @@ class LoopbackActions:
 
     def dispatch(self, operation, sequence, expected):
         # Reopen the same database for every delivery, including duplicates.
-        request = Request(self.scope, operation, sequence)
+        bound = Invocation(self.scope, f"delivery-{sequence}", operation, sequence)
+        event = {"operation": operation, "physicalId": self.scope.physical_id(),
+                 "requestId": bound.request_id}
         receipt = None
         for _ in range(2):
             store = self.ledger()
-            handler = InternalHandler(store, self, lambda: int(monotonic()) + self.offset)
-            reply = handler(request, Context(self.scope, self.scope.physical_id()))
+            context = Context(self.scope, self.scope.physical_id())
+            dispatcher = Dispatcher(store, self, lambda: int(monotonic()) + self.offset,
+                                    context.get_remaining_time_in_millis)
+            handler = Lifecycle(dispatcher, lambda ctx: bound if ctx is context else None)
+            reply = handler(event, context)
             saved = "active" if expected == "pending" else expected
             snapshot = store.read()
             if receipt is not None and snapshot != receipt:
                 raise AssertionError("duplicate delivery changed stored state")
             receipt = snapshot
-            if reply.status != expected or snapshot.record.status != saved:
-                raise AssertionError((operation, reply.status))
+            if reply["status"] != expected or snapshot.record.status != saved:
+                raise AssertionError((operation, reply["status"]))
 
     def _proof(self, request, data):
         if App.from_report(data) != self.fixture.app:
@@ -276,9 +285,9 @@ if __name__ == "__main__":
         assert blue.owner.origin != green.owner.origin
         assert blue.game.phrase != green.game.phrase
         left, right = open_list(browser, blue), open_list(browser, green)
-        exercise_host(browser, "ja", 1280, checkpoint="created", observed=blue.read("created"))
+        exercise_host(browser, "ja", 1280, checkpoint="created", observed=blue.read("created"), answer=blue.game.phrase)
         score_and_reset(left, blue)
-        exercise_host(browser, "en", 1280, checkpoint="restored", observed=blue.read("restored"))
+        exercise_host(browser, "en", 1280, checkpoint="restored", observed=blue.read("restored"), answer=blue.game.phrase)
         blue.cleanup()
         left.reload()
         unavailable(left, "練習環境の撤去に失敗しました")
@@ -293,13 +302,23 @@ if __name__ == "__main__":
         failed = blue.actions.ledger().read()
         assert failed.record.status == "failed"
         green.actions.verify_retirement(5)
+        green_store = green.actions.ledger()
+        green_receipt = retire_team(green_store, green_store.read())
         assert blue.actions.ledger().read() == failed
         blue.cleanup(retry=True)
         blue.actions.verify_retirement(8)
+        blue_store = blue.actions.ledger()
+        blue_receipt = retire_team(blue_store, blue_store.read())
         assert not store.allocated
         left.locator('[data-action="read"]').click()
         unavailable(left, "この練習環境は撤去されました")
         blue.shutdown()
         green.shutdown()
         browser.close()
+        organizer = FinalSDK(Path.cwd())
+        assert organizer.present
+        assert destroy(replace(blue_store, client=organizer), End(True, True, True, True),
+                       (green_receipt, blue_receipt)) == "removed"
+        assert not organizer.present
+        print("Team records removed. Separate offline organizer cleanup confirmed in fake SDK.")
         print("Both browser flows and teardown checks passed.")

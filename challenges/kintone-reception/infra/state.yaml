@@ -17,6 +17,7 @@
       "UpdateReplacePolicy": "Retain",
       "Properties": {
         "BucketName": {"Fn::Sub": "tc-reception-${AWS::AccountId}-${AWS::Region}"},
+        "Tags": [{"Key": "Challenge", "Value": "kintone-reception"}],
         "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]},
         "VersioningConfiguration": {"Status": "Enabled"},
         "BucketEncryption": {"ServerSideEncryptionConfiguration": [{

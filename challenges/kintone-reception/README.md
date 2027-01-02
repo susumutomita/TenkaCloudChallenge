@@ -23,7 +23,7 @@ Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-k
 
 The [desktop customization test](test/terraform/README.md#desktop-customization-readback) uses the pinned provider to load the reviewed script into the blue TLS fake. Chromium runs the verified file read back after creation and reset. Mobile delivery and live host integration remain unverified.
 
-The [read-only role fixture](host/README.md#role-evidence-and-synthetic-success-gate) joins separate synthetic administrator and reception observations against one publication. Its internal success phrase is omitted from the list panel. The conventional standalone scoring flow is unchanged.
+The [read-only role fixture](host/README.md#role-evidence-and-synthetic-success-gate) joins separate synthetic administrator and reception observations against one publication. The final-source paired test displays the team code in the host panel only after all four checks pass. The conventional standalone scoring flow is unchanged.
 
 ## Terraform lifecycle simulation
 
@@ -45,7 +45,11 @@ The builder checks a 51,200-byte ceiling per artifact. Static validation used cf
 
 ## Restart tests
 
-The [S3 adapter](infra/README.md#injected-s3-persistence) uses an injected boto-style client. Tests use SQLite to check versioned conditional writes and prune only verified predecessor versions after removal. The internal dispatcher reopens the same state key across deliveries and requires scoped evidence before recording completion. Duplicate latest requests replay the saved result. An expired, ambiguous action is inspected without performing it again. A [separate fake SDK test](infra/README.md#coordinated-first-write-and-retirement) verifies first-write recovery and removes the final version only after independent acknowledgment and writer coordination. The external replay record and shared bucket remain. A separate [local coordination test](infra/README.md#account-and-region-coordination-in-the-local-fixture) models final closure in SQLite. The [external generation and writer authority](infra/README.md#x-3-decision-and-minimum-external-contract) required to retire a real bucket is unavailable. The public Lambda entry point remains blocked. See [recovery limits](infra/README.md).
+The [S3 adapter](infra/README.md#injected-s3-persistence) checks scoped evidence, conditional versions and replay before team retirement. The last team leaves the bucket. No shared coordinator is installed.
+
+**Organizer only. Confirm the event is over, all writers and recovery jobs have stopped and no team will start through completion.** Concurrent allocation is outside this contract. Here `make destroy` fails closed without a verified live binding. Use `make destroy REHEARSAL=1` for an isolated synthetic rehearsal. [Preflight and failure handling](infra/README.md#offline-organizer-cleanup) require verification of all versions and delete markers before any deletion. Unknown records or unfinished teams block cleanup.
+
+`make package` builds the [disabled scoring and identity preview](infra/README.md#scoring-and-identity-package) in a new temporary directory. No registration, live handler or cloud resource is created.
 
 ## Integration scope
 

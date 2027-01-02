@@ -123,8 +123,21 @@
         if (ticket !== serial) return;
         if (!current()) return node.remove();
         if (!valid(data)) throw new Error();
+        const solved = data.events.every(([, ok]) => ok);
+        if (solved !== Object.hasOwn(data, "phrase") ||
+            (solved && (typeof data.phrase !== "string" ||
+              !/^[A-Za-z0-9_{}-]{16,132}$/.test(data.phrase))))
+          throw new Error();
         revision = data.revision;
         content.innerHTML = display(data);
+        if (solved) {
+          const message = document.createElement("p");
+          message.textContent = t("合言葉を大会画面に入力してください。", "Enter this code on the event page.");
+          const code = document.createElement("code");
+          code.textContent = data.phrase;
+          message.append(" ", code);
+          content.querySelector(".line").after(message);
+        }
       } catch {
         if (ticket !== serial) return;
         if (!current()) return node.remove();
