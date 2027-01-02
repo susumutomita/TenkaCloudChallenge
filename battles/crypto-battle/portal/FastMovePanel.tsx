@@ -182,8 +182,6 @@ export const FAST_MOVE_COPY = {
     hintsHint: "Open hints one step at a time. Check the next penalty before opening.",
     hintBuy: (cost: number) => cost === 0 ? "OPEN THE NEXT HINT (no penalty)" : `OPEN THE NEXT HINT (-${cost})`,
     hintsExhausted: "Every hint on this Order is open.",
-    hintOpened: "HINT OPENED",
-    hintOpenedBody: (cost: number) => cost === 0 ? "No penalty · the next step is in this Order’s hints." : `-${cost} · the next step is in this Order’s hints.`,
     send: "SUBMIT",
     running: "SUBMITTING…",
     leakRate: "pass",
@@ -287,7 +285,7 @@ export const FAST_MOVE_COPY = {
     cipherUse: "USED FOR: the oldest cipher there is — here to show you what breakable feels like",
     cipherWhy: "WHY IT BREAKS: shifting is reversible, and the shift IS the key — one leaked pair gives it away",
     cipherHelp:
-      "DO THIS: shift each symbol forward by your key, wrapping at the end. Symbols or numbers both work",
+      "DO THIS: shift each symbol forward by your key, wrapping at the end. Write your answer with the numbers below the symbols",
     cipherKey: "your key (private)",
     cipherKeyZero: " (adding it changes nothing: write the row itself with the small numbers above)",
     cipherAlphabet: "the symbols, in order",
@@ -352,8 +350,6 @@ export const FAST_MOVE_COPY = {
     hintsHint: "1 段ずつ説明を開きます。次の減点を確認してから開いてください。",
     hintBuy: (cost: number) => cost === 0 ? "次のヒントを開く（減点なし）" : `次のヒントを開く（-${cost}）`,
     hintsExhausted: "この Order のヒントはすべて開きました。",
-    hintOpened: "ヒントを開きました",
-    hintOpenedBody: (cost: number) => cost === 0 ? "減点なし · 下に表示されています" : `-${cost} · 下に表示されています`,
     send: "答えを送る",
     running: "送信中…",
     leakRate: "パス",
@@ -458,7 +454,7 @@ export const FAST_MOVE_COPY = {
     cipherUse: "つかいみち: 一番古い暗号。ここで「破れる暗号」を体験しておく",
     cipherWhy: "しくみ: ずらして戻すだけ。ずらし幅が鍵 ── だから 1 組漏れると引き算で割れる",
     cipherHelp:
-      "やること: 各記号を鍵の数だけ後ろへずらし、終わりまで来たら先頭へ戻る。記号でも数字でも入力できます",
+      "やること: 各記号を鍵の数だけ後ろへずらし、終わりまで来たら先頭へ戻る。答えは、絵の下の数字で書きます",
     cipherKey: "自分の鍵 (非公開)",
     cipherKeyZero: "（足しても変わりません。暗号にする列を、上の小さな番号で書けば正解です）",
     cipherAlphabet: "記号の並び順",
@@ -1149,12 +1145,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
       // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
     }
-    // That the match has begun, or a hint is open, is on the screen by itself. The note goes before
-    // it is in the way.
-    const isHint = feedback?.kind === "hint";
-    if (!feedback || (!isHint && feedback.title !== FAST_MOVE_COPY[locale].startSuccess)) return;
+    // That the match has begun is on the screen by itself. The note goes before it is in the way.
+    if (feedback?.title !== FAST_MOVE_COPY[locale].startSuccess) return;
     const attempt = feedback.attempt;
-    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), isHint ? 3_000 : 5_000);
+    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), 5_000);
     return () => clearTimeout(gone);
   }, [feedback?.attempt]);
 
@@ -1850,11 +1844,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
                 disabled={submitting}
                 onClick={() => void run(
                   () => submitRevealHint(client, selectedOrder.id, nextHint.cost),
-                  () => ({
-                    kind: "hint",
-                    title: copy.hintOpened,
-                    body: copy.hintOpenedBody(nextHint.cost),
-                  }),
+                  // The hint itself appears right here. A note would only cover it.
+                  () => null,
                 )}
               >
                 {copy.hintBuy(nextHint.cost)}
