@@ -899,7 +899,7 @@ ${SUCCESS_CSS}
 .tc-secondary-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:10px}
 .tc-tactics{border:1px solid #cfd8e3;border-radius:10px;background:#eef3f8}.tc-tactics>summary{cursor:pointer;padding:10px 12px;font-size:12px;font-weight:900}.tc-tactics>summary span{display:block;margin-top:3px;color:#5f6b7a;font-size:11px;font-weight:500}.tc-tactics-body{display:grid;gap:10px;padding:0 10px 10px}
 .tc-hunt-card,.tc-rotate-card{border:1px solid #cfd8e3;border-radius:10px;padding:10px;background:#fff}
-.tc-hunt-workspace{scroll-margin-top:calc(48vh + 24px)}
+.tc-hunt-workspace{scroll-margin-top:calc(48vh + 24px + var(--below-bar,0px))}
 .tc-card-title{font-size:12px;font-weight:900;letter-spacing:.07em}.tc-card-hint{font-size:11px;color:#5f6b7a;margin:3px 0 8px}.tc-card-warn{font-size:11px;font-weight:700;color:#a4341c;margin:0 0 8px}
 .tc-target-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
 .tc-target-chip{border:1px solid #b6c2cf;border-radius:999px;background:#fff;padding:6px 9px;cursor:pointer;font-size:11px}
@@ -993,7 +993,7 @@ ${SUCCESS_CSS}
 .tc-action:focus-visible,.tc-submit-small:focus-visible,summary:focus-visible{outline:3px solid #3372b5;outline-offset:3px}
 .tc-input-panel{border:0;border-top:1px solid #e2e8f0;border-radius:0;padding:16px 0 0;gap:10px}
 .tc-input-panel>.tc-submit-small{justify-self:start;min-width:180px;padding:11px 18px;background:#315f91;font-size:14px}
-.tc-input-panel input[aria-label="fast-cipher-answer"]{scroll-margin-top:calc(48vh + 24px);scroll-margin-bottom:64px}
+.tc-input-panel input[aria-label="fast-cipher-answer"]{scroll-margin-top:calc(48vh + 24px + var(--below-bar,0px));scroll-margin-bottom:64px}
 .tc-input-panel>strong{font-size:16px!important}.tc-card-hint,.tc-lesson-use,.tc-lesson-why{font-size:12px;line-height:1.65}
 .tc-hints{border-top:1px solid #e2e8f0;margin:0;padding-top:12px}.tc-hints>summary{font-size:13px;color:#42536a;cursor:pointer}.tc-hints[open]>summary{margin-bottom:10px}
 .tc-hint-text{white-space:pre-line;line-height:1.85}.tc-hint-button{width:auto;font-size:12px;font-weight:600;border:1px solid #a1b5cf;letter-spacing:0;padding:8px 12px}
