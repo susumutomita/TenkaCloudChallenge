@@ -142,7 +142,7 @@ export const COPY: Record<Locale, Copy> = {
   ja: {
     title: "PROVE / LEAK / HUNT — 操作を送信",
     intro: "以下の操作はすべて即座に試合へ反映されます。取り消しはできません。",
-    notConfigured: "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。",
+    notConfigured: "試合に接続できません。ページを再読み込みし、直らなければ主催者に連絡してください。",
     loadingContracts: "open な contract を読み込み中…",
     submitting: "送信中…",
     submitted: "送信しました — 試合に反映されました。",

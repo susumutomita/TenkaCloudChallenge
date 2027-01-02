@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PortalCoordinationClient, PortalSlotProps } from "@tenkacloud/portal-plugin-sdk";
 import { applyOp, initialState, projectForTeam, tick } from "./reducer.ts";
-import FastMovePanel, { EndedView, FAST_MOVE_COPY, closedReason, isClosed, outcomeError } from "../../portal/FastMovePanel.tsx";
+import FastMovePanel, { EndedView, FAST_MOVE_COPY, closedReason, finalScore, isClosed, outcomeError } from "../../portal/FastMovePanel.tsx";
 
 function minimalProps(locale: "ja" | "en", overrides: Partial<PortalSlotProps> = {}): PortalSlotProps {
   return {
@@ -39,7 +39,7 @@ for (const locale of ["en", "ja"] as const) {
   test(`outcomeError localizes "scoring_locked" (${locale})`, () => {
     expect(outcomeError({ kind: "rejected", error: "scoring_locked" }, locale)).toBe(
       locale === "ja"
-        ? "運営が採点を一時停止しています。再開してからもう一度送ってください。"
+        ? "主催者が採点を一時停止しています。再開してからもう一度送ってください。"
         : "The organizer has paused scoring. Submit again after it resumes.",
     );
   });
@@ -72,6 +72,16 @@ test("closedReason is \"event\" whenever eventOver is true, regardless of the un
   expect(closedReason(waitingProjection, true)).toBe("event");
   expect(liveProjection.phase).not.toBe("ended");
   expect(closedReason(liveProjection, true)).toBe("event");
+});
+
+test("the final score is shown only once what open Orders cost is taken off", () => {
+  const waiting = tick(initialState({ eventId: "event-ended-score", teamIds: ["a", "b"] }), 0);
+  const started = applyOp(applyOp(waiting, "a", { kind: "ready" }), "b", { kind: "ready" });
+  const ended = projectForTeam(tick(started, started.config.matchDurationMs), "a");
+
+  expect(finalScore(null)).toBeUndefined();
+  expect(finalScore(projectForTeam(started, "a"))).toBeUndefined();
+  expect(finalScore(ended)).toBe(ended.teams.a!.score);
 });
 
 test("closedReason is \"match\" for the pre-existing per-match check, unchanged when eventOver is false", () => {

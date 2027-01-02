@@ -2144,7 +2144,7 @@ describe("raw status missing connection recovery",()=>{
  for(const locale of ["ja","en"] as const)it(locale,()=>{
   const markup=renderToStaticMarkup(createElement(RawStatusPanel,{locale} as PortalSlotProps));
   expect(markup).toContain(locale==="ja"?"ページを再読み込み":"Reload the page");
-  expect(markup).toContain(locale==="ja"?"運営に連絡":"contact the event organizer");
+  expect(markup).toContain(locale==="ja"?"主催者に連絡":"contact the event organizer");
   expect(markup).not.toContain("接続できませんのため");
  });
 });

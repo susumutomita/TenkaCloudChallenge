@@ -26,8 +26,8 @@ const seconds = (found: RegExpExecArray) => Math.ceil(Number(found[1]) / 1000);
 const REASONS: readonly Reason[] = [
   // The match and the Orders
   { when: "event_ended", ja: "現在は提出を受け付けていません。イベントの開始前か、終了後です。", en: "Submissions are closed. The event has not started yet or has already ended." },
-  { when: "scoring_locked", ja: "運営が採点を一時停止しています。再開してからもう一度送ってください。", en: "The organizer has paused scoring. Submit again after it resumes." },
-  { when: /^unknown team /, ja: "このチームは試合に登録されていません。運営に知らせてください。", en: "Your team is not in this match. Tell the organizer." },
+  { when: "scoring_locked", ja: "主催者が採点を一時停止しています。再開してからもう一度送ってください。", en: "The organizer has paused scoring. Submit again after it resumes." },
+  { when: /^unknown team /, ja: "このチームは試合に登録されていません。主催者に知らせてください。", en: "Your team is not in this match. Tell the organizer." },
   { when: "match has ended", ja: "試合は終了しました。得点は終了時のままです。", en: "The match has ended. Your score stays as it was." },
   { when: "match already started", ja: "試合はもう始まっています。届いているお題を選んでください。", en: "The match is already running. Choose one of your Orders." },
   { when: /^match has not started/, ja: "試合はまだ始まっていません。全チームの準備完了を待ってください。", en: "The match has not started. Wait until every team is ready." },

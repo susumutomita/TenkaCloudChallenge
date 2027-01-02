@@ -232,6 +232,7 @@ export const FAST_MOVE_COPY = {
     ended: "MATCH ENDED",
     endedBody:
       "The scores stay as they were at the end. To play again, ask the organizer for a new match.",
+    endedCost: "An Order that was still open at the end counts as a missed deadline.",
     eventEndedBody: "The event has ended. Check the final ranking on the scoreboard.",
     waitingTitle: "WAITING FOR THE ROOM",
     waitingBody:
@@ -394,7 +395,8 @@ export const FAST_MOVE_COPY = {
     unavailable: "試合サービスに接続できません。",
     ended: "試合終了",
     endedBody:
-      "得点は、終わったときのまま残ります。もう一度遊ぶときは、運営に新しい試合を頼んでください。",
+      "得点は、終わったときのまま残ります。もう一度遊ぶときは、主催者に新しい試合を頼んでください。",
+    endedCost: "終わるまで答えていなかったお題は、時間切れとして減点されています。",
     eventEndedBody: "イベントは終了しました。最終順位はスコアボードで確認できます。",
     waitingTitle: "全員がそろうのを待っています",
     waitingBody:
@@ -503,6 +505,11 @@ export function closedReason(projection: CryptoBattleProjection | null, eventOve
   if (eventOver) return "event";
   if (!projection || projection.phase === "waiting") return null;
   return projection.phase === "ended" || (projection.matchRemainingMs ?? 1) <= 0 ? "match" : null;
+}
+
+/** What open Orders cost is taken off when the match ends, so the points before are not the result. */
+export function finalScore(projection: CryptoBattleProjection | null): number | undefined {
+  return projection?.phase === "ended" ? projection.teams[projection.vault.teamId]?.score : undefined;
 }
 
 export function isClosed(projection: CryptoBattleProjection | null, eventOver = false): boolean {
@@ -1089,6 +1096,7 @@ export function EndedView({ locale, reason, score }: { readonly locale: Locale; 
       <div className="tc-gate">
         <strong className="tc-gate-title">{copy.ended}</strong>
         {score !== undefined && <p className="tc-gate-body">{locale === "ja" ? "チームの得点：" : "Your team’s score: "}<strong>{locale === "ja" ? `${score} 点` : score}</strong></p>}
+        {score !== undefined && <p className="tc-gate-note">{copy.endedCost}</p>}
         <p className="tc-gate-body">{reason === "event" ? copy.eventEndedBody : copy.endedBody}</p>
       </div>
     </section>
@@ -1145,12 +1153,17 @@ export default function FastMovePanel(props: PortalSlotProps) {
       // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
     }
-    // That the match has begun is on the screen by itself. The note goes before it is in the way.
-    if (feedback?.title !== FAST_MOVE_COPY[locale].startSuccess) return;
+    // That the match has begun is on the screen by itself, and so is a pause. The note goes before
+    // it is in the way, or not true any more.
+    const paused = outcomeError({ kind: "rejected", error: "scoring_locked" }, locale);
+    if (!feedback || (feedback.title !== FAST_MOVE_COPY[locale].startSuccess && feedback.body !== paused)) return;
     const attempt = feedback.attempt;
     const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), 5_000);
     return () => clearTimeout(gone);
   }, [feedback?.attempt]);
+
+  // A result is written in the language of its moment.
+  useEffect(() => setFeedback(null), [locale]);
 
   const snapshotClock = useRef<{ clockMs: number; anchorMs: number; teamId: string } | null>(null);
   const setProjection = (next: CryptoBattleProjection) => {
@@ -1285,10 +1298,10 @@ export default function FastMovePanel(props: PortalSlotProps) {
   const runOrder = (task: () => Promise<PortalCoordinationOutcome>, success: (next: CryptoBattleProjection | undefined) => FeedbackDraft | null) =>
     run(task, success, selectedOrder);
 
-  if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
+  if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ主催者に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
   // Before the waiting room: a team that never readied must not keep a READY button after the event ends.
   const closed = closedReason(projection, eventOver);
-  if (closed) return <EndedView locale={locale} reason={closed} score={projection?.teams[projection.vault.teamId]?.score} />;
+  if (closed) return <EndedView locale={locale} reason={closed} score={finalScore(projection)} />;
   if (!projection) return <section className="tc-move-shell"><style>{CSS}</style><div role="status">{polled.status === null ? (locale === "ja" ? "最初の更新を待っています" : "Waiting for the first match update") : copy.unavailable}</div></section>;
   {/*
     [Issue #677] Two dead ends used to look identical: a match that had not
