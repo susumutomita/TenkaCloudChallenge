@@ -29,7 +29,7 @@ EC2 / VPC / 公開エンドポイントは作らない。 SSM Standard tier は�
 
 AWS の画面で **Systems Manager** を開き、パラメータストアで名前が `/hello` で終わる項目を選びます。**値**（Value）の欄を見てください。 値を `TC{` から最後の `}` まで、そのまま提出します。正しければ 100 点です。
 
-**コマンド:** **「SSO 資格情報」** の **「CLI / SDK の一時資格情報」** で鍵を発行し、画面の手順どおりにターミナルを準備してから、次を打つ。
+**コマンド:** **「SSO 資格情報」** の **「CLI 用の鍵」** で鍵を発行し、画面の手順どおりにターミナルを準備してから、次を打つ。
 
 ```bash
 aws ssm get-parameter --name /{NamePrefix}/hello --query Parameter.Value --output text
