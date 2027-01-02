@@ -15,6 +15,7 @@ waitFor := func(step string) {
 	}
 	t.Fatalf("timeout waiting for %s", step)
 }
+__PANEL__
 verifiedOwner := map[string]any{}
 snapshot := func(step string) {
 	mu.Lock()
@@ -32,10 +33,13 @@ snapshot := func(step string) {
 	if json.Unmarshal(raw, &state) != nil {
 		t.Fatal("invalid state")
 	}
-	var owner map[string]any
+	var owner, appState map[string]any
 	count := 0
 	for _, resource := range state.Resources {
 		count += len(resource.Instances)
+		if resource.Type == "kintone_app" && len(resource.Instances) == 1 {
+			appState = resource.Instances[0].Attributes
+		}
 		if resource.Type == "kintone_space" && len(resource.Instances) == 1 {
 			owner = resource.Instances[0].Attributes
 		}
@@ -61,6 +65,7 @@ snapshot := func(step string) {
 			len(records) != expectedRows || len(recordIDs) != len(records) {
 			t.Fatal("state and live fixture disagree")
 		}
+		checkPanel(step, appState)
 	} else if count != 0 || appExists || len(records) != 0 || !deleted {
 		t.Fatal("incomplete teardown")
 	}
@@ -187,6 +192,7 @@ if team == "blue" {
 	put("cert.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
 	put("terraform.rc", maintainerCLIConfig(filepath.Dir(provider)))
 	__FIXTURE__
+	installPanel()
 	waitFor("resume")
 	recovered, err := os.ReadFile(prefix+"recovered")
 	if err != nil || sha256.Sum256(recovered) != digest {
@@ -198,6 +204,18 @@ if team == "blue" {
 run(0, "plan", "-detailed-exitcode")
 snapshot("created")
 waitFor("reset")
+if team == "blue" {
+	// Model a missing panel in the isolated fake. No replacement code executes.
+	mu.Lock()
+	liveScripts, scripts = nil, nil
+	inspectedKey, servedKey, servedPanel = "", "", nil
+	liveRevision++
+	revision = liveRevision
+	mu.Unlock()
+	// Check for drift before the independent attendance change.
+	run(2, "plan", "-detailed-exitcode")
+	t.Log("missing desktop script alone produced plan exit 2")
+}
 // Model a check-in in the synthetic roster. Verify that apply actually restores it.
 mu.Lock()
 records[0]["tags"] = struct{ Value json.RawMessage }{json.RawMessage(`["Present"]`)}

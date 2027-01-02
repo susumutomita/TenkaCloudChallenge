@@ -1,4 +1,5 @@
 """Prepare a Go test overlay for the pinned checkout. Does not launch any process."""
+from base64 import b64encode
 from hashlib import sha256
 import json
 import sys
@@ -106,6 +107,31 @@ func TestReceptionBrowser(t *testing.T) {
 }
 """
     paired = Path(__file__).with_name("paired.go.in").read_text()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from test.customization import PANEL_SHA256, verified_panel
+
+    override = pinned(Path(__file__).with_name("panel_override.tf.in"),
+                      "0f65262a987fb59fc62ad0414442ae85151d3dee88e58d333359590d72a340e4")
+    panel = Path(__file__).with_name("panel.go.in").read_text()
+    panel = panel.replace("__PANEL_DIGEST__", PANEL_SHA256)
+    panel = panel.replace("__PANEL_DATA__", b64encode(verified_panel()).decode("ascii"))
+    panel = panel.replace('"__OVERRIDE__"', json.dumps(override))
+    paired = paired.replace("__PANEL__", panel)
+    # Observe existing responses without changing any response bytes or status.
+    test = test.replace("var scripts, liveScripts []string", """
+        var scripts, liveScripts []string
+        var inspectedKey, servedKey string
+        var servedPanel []byte""", 1)
+    test = test.replace("shown, rev = liveScripts, liveRevision", """
+                shown, rev = liveScripts, liveRevision
+                if deployed && appExists && r.URL.Query().Get("app") == "42" && len(shown) == 1 {
+                    inspectedKey = shown[0]
+                }""", 1)
+    test = test.replace("_, _ = w.Write(files[key].content)", """
+                n, err := w.Write(files[key].content)
+                if err == nil && n == len(files[key].content) && key == inspectedKey {
+                    servedKey, servedPanel = key, slices.Clone(files[key].content)
+                }""", 1)
     # Regenerate only trusted inputs when switching to a fresh directory.
     paired = paired.replace("__FIXTURE__", fixture)
     # Only this test uses the expanded mock (including cascading fixture deletion).

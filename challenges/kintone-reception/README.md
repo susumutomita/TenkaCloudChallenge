@@ -21,6 +21,8 @@ Both browser tests need Python Playwright and Chromium. They exercise both langu
 
 Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681 and 0601d4748bef14a5b66bdd680e2cb289a0e6e6cc. Official distribution unreleased. The browser never launches Terraform. A separate [loopback test](test/terraform/README.md) ran Terraform 1.14.3 with the locally built provider against a TLS fake.
 
+The [desktop customization test](test/terraform/README.md#desktop-customization-readback) uses the pinned provider to load the reviewed script into the blue TLS fake. Chromium runs the verified file read back after creation and reset. Mobile delivery and live host integration remain unverified.
+
 ## Terraform lifecycle simulation
 
 The server uses lifecycle.py for publication and reset. Unit tests also cover removal independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.

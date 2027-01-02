@@ -5,7 +5,7 @@ from shutil import which
 
 from playwright.sync_api import expect, sync_playwright
 
-from host.entry import script
+from test.customization import verified_panel
 from host.reader import Reader
 from test.test_host import OWNER, START, END
 
@@ -14,7 +14,8 @@ LIST = ORIGIN + "/k/42/"
 SETTINGS = ORIGIN + "/k/admin/app/settings?app=42"
 
 
-def run(browser, lang, width):
+def run(browser, lang, width, *, checkpoint=None):
+    panel_source = verified_panel(checkpoint).decode("utf-8")
     page = browser.new_page(locale="en" if lang == "ja" else "ja",
                             viewport={"width": width, "height": 800}, service_workers="block")
     unexpected = []
@@ -24,7 +25,7 @@ def run(browser, lang, width):
     def route(req):
         url = req.request.url
         if url == LIST:
-            req.fulfill(content_type="text/html; charset=utf-8", body=Path("test/host.html").read_text())
+            req.fulfill(content_type="text/html; charset=utf-8", body=Path(__file__).with_name("host.html").read_text())
         elif url == SETTINGS:
             req.fulfill(content_type="text/html", body="<h1>Mock app settings</h1>")
         else:
@@ -50,7 +51,7 @@ def run(browser, lang, width):
           }
         }""")
         for _ in range(2):
-            page.add_script_tag(content=script())
+            page.add_script_tag(content=panel_source)
         assert page.evaluate("show()")
 
     page.goto(LIST)
@@ -66,7 +67,8 @@ def run(browser, lang, width):
     assert page.evaluate("list.outerHTML === original && list.isConnected && other.isConnected")
     expect(panel.locator("table tbody tr")).to_have_count(3)
     expect(panel.locator("input,form,code")).to_have_count(0)
-    page.screenshot(path=f"evidence/host-{lang}-{width}.png", full_page=True)
+    if checkpoint is None:
+        page.screenshot(path=f"evidence/host-{lang}-{width}.png", full_page=True)
     page.evaluate("mode = 'pause'")
     todo.click()
     expect(panel.locator("main")).to_have_text("確かめています…" if lang == "ja" else "Checking…")
@@ -115,7 +117,7 @@ def run(browser, lang, width):
     assert page.evaluate("list.outerHTML === original && list.isConnected && other.isConnected")
     assert not unexpected and not errors, (unexpected, errors)
     page.close()
-    print(lang, width, "passed")
+    print(checkpoint or "generated", lang, width, "passed")
 
 
 if __name__ == "__main__":

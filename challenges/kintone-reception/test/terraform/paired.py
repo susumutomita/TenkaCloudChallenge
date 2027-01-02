@@ -11,6 +11,7 @@ from time import monotonic, sleep
 from playwright.sync_api import expect, sync_playwright
 
 from game import deploy
+from test.host_browser import run as exercise_host
 from test.internal import Checkpoint, Context, InternalHandler
 from infra.runtime import Evidence, ObjectStore, Request
 from test.storage import DiskS3, SCOPE as BASE
@@ -260,7 +261,9 @@ if __name__ == "__main__":
         assert blue.owner.origin != green.owner.origin
         assert blue.game.phrase != green.game.phrase
         left, right = open_list(browser, blue), open_list(browser, green)
+        exercise_host(browser, "ja", 1280, checkpoint="created")
         score_and_reset(left, blue)
+        exercise_host(browser, "en", 1280, checkpoint="restored")
         blue.cleanup()
         left.reload()
         unavailable(left, "練習環境の撤去に失敗しました")

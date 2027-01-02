@@ -1,6 +1,6 @@
 # Fixed loopback acceptance test
 
-This exercises only the reception roster in an operator-only private fixture. The Go overlay adapts the pinned provider's TLS fake to return the additional phone field and substitutes the three-row Terraform fixture. It does not modify the provider checkout or executable. The TLS server must bind to 127.0.0.1. Its numeric port is the only substitution. The client rejects redirects. The child receives a private HOME and the upstream synthetic fixture settings with local dev overrides. No init, remote backend or provider registry is used.
+This exercises the reception roster and a fixed desktop customization in private, operator-only fixtures. The Go overlay adapts the pinned provider's TLS fake to return the additional phone field and substitutes the three-row Terraform fixture. It does not modify the provider checkout or executable. The TLS server must bind to 127.0.0.1. Its numeric port is the only substitution. The client rejects redirects. The child receives a private HOME and the upstream synthetic fixture settings with local dev overrides. No init, remote backend or provider registry is used.
 
 The checkout at /tmp/provider1029 must be clean at 9d3a11056ba97d6a63000a3d9deb74d0edc51681 from [PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11). Use a fresh private workspace. The following Linux amd64 archives were verified against their publishers' SHA-256 lists before extraction into /tmp/reception-tools.
 
@@ -86,6 +86,27 @@ The fake models the space deletion cascade by clearing its record and revision a
 The test-only InternalHandler validates the typed request, context scope, physical ID and available time before dispatch. The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
 
 After the first blue apply, the TLS fake delays a GET during plan. The test requires a deadline, a graceful error exit, unchanged Terraform state bytes and matching live resources. The active lease remains pending through redelivery. The harness discards the app binding and advances the dispatcher clock by 961 seconds. A new adapter, dispatcher and storage client recover the same request by running only a fresh plan and comparing the entire observation. Final counters require exactly one space creation, app creation, roster insert batch and reset update per team.
+
+### Desktop customization readback
+
+The paired test alone adds [panel_override.tf.in](panel_override.tf.in) as a Terraform override in the dedicated blue directory. It sets the existing `kintone_app.fixture.desktop_js_json` attribute to one local file. The provider describes this as the complete desktop customization for all app users. Only the synthetic operator belongs to this private fixture. No app permissions change. Green and the two failure fixtures do not receive this file. The original standalone Terraform test still uses only reception.tf.in.
+
+The script is the exact [fake-host browser artifact](../../host/README.md). The overlay embeds verified bytes as data and writes a fixed file alongside the configuration. A fresh directory after the blue timeout receives the same inputs. The script contains only the synthetic loopback origin and a fixed local settings path. Its contents are present in Terraform state. Keep all secrets and scoring material out of this artifact. The build digest is reviewed separately from the source of the HCL override. Any edit requires another review before updating a pin.
+
+Both pinned builds produced the same observations.
+
+| Step | Verified result |
+| --- | --- |
+| First clean plan | Published `reception.js`, one attachment, 17,372 bytes |
+| Remove only the script from the fake's preview and published lists | Detailed plan exits 2 before any attendance change |
+| Simulate check-in, then reset | Apply updates one row, assigns a new attachment key, next plan exits 0 |
+| Inspect the restored script | Same bytes and filename. SHA-256 at both checkpoints is `91cb6d16c0f9003308bbc50c10be4806e389a8f7e2c8146871098fa6f0e23d32` |
+| Four failed blue removal attempts | Published script and owner still match, three rows and one Terraform instance remain |
+| Retry removal | No app, space, rows or Terraform instances. No claim about file retention in a real service |
+
+The overlay observes the provider's existing GET of the published customization for app 42 and the successful file GET for that attachment. It compares the returned bytes with the pinned input, Terraform state, preview and published attachment. Chromium accepts the two private readback files only after comparing every byte to the reviewed build. It runs the Japanese 1280 px host flow after creation and English 1280 px after reset. The fake host supplies its own synthetic judgment context. The 100-point browser tests still exercise the standalone server. No live tenant or authenticated role is involved.
+
+These provider versions support only desktop JavaScript in this field. The 390 px screenshots cover the separate simulated mobile host, without Terraform mobile delivery. State and readback checks do not establish native loading on a real device. Both provider checkouts and binaries remain unchanged.
 
 ### Recovery boundaries
 
