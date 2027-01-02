@@ -1,0 +1,108 @@
+// Inserted into the pinned TLS fixture only in the paired browser test.
+// The browser has no access to this directory or to any CLI arguments.
+team := strings.Split(t.Name(), "/")[1]
+if team != "blue" && team != "green" {
+	t.Fatal("unknown local team")
+}
+prefix := filepath.Join("__BRIDGE__", team+"-")
+waitFor := func(step string) {
+	deadline := time.Now().Add(90 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(prefix + step); err == nil {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("timeout waiting for %s", step)
+}
+snapshot := func(step string) {
+	mu.Lock()
+	defer mu.Unlock()
+	raw, err := os.ReadFile(filepath.Join(dir, "terraform.tfstate"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state struct {
+		Resources []struct {
+			Type      string
+			Instances []struct{ Attributes map[string]any }
+		}
+	}
+	if json.Unmarshal(raw, &state) != nil {
+		t.Fatal("invalid state")
+	}
+	var owner map[string]any
+	count := 0
+	for _, resource := range state.Resources {
+		count += len(resource.Instances)
+		if resource.Type == "kintone_space" && len(resource.Instances) == 1 {
+			owner = resource.Instances[0].Attributes
+		}
+	}
+	if space != nil {
+		if owner == nil || owner["origin"] != server.URL || owner["id"] != space["id"] ||
+			owner["default_thread_id"] != space["defaultThread"] ||
+			owner["creator"] != space["creator"].(map[string]string)["code"] ||
+			owner["app_id"] != "42" || !appExists || !deployed ||
+			len(records) != 3 || len(recordIDs) != len(records) {
+			t.Fatal("state and live fixture disagree")
+		}
+	} else if count != 0 || appExists || len(records) != 0 || !deleted {
+		t.Fatal("incomplete teardown")
+	}
+	// Only allowlisted fixture observations cross the test boundary.
+	data := map[string]any{
+		"origin": server.URL, "instances": count, "rows": records, "ids": recordIDs,
+		"app": appExists, "space": space != nil, "deletes": deletes, "updates": updates,
+	}
+	if owner != nil {
+		for _, key := range []string{"id", "creator", "default_thread_id", "app_id"} {
+			data[key] = owner[key]
+		}
+	}
+	b, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := prefix + step + ".json"
+	if err := os.WriteFile(path+".tmp", b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s: %d rows, %d state instances, %d updates, %d delete attempts",
+		step, len(records), count, updates, deletes)
+}
+snapshot("created")
+waitFor("reset")
+// Model a check-in in the synthetic roster. Verify that apply actually restores it.
+mu.Lock()
+records[0]["tags"] = struct{ Value json.RawMessage }{json.RawMessage(`["Present"]`)}
+recordRevisions[0] = "2"
+mu.Unlock()
+run(2, "plan", "-detailed-exitcode")
+run(0, "apply", "-auto-approve")
+run(0, "plan", "-detailed-exitcode")
+snapshot("restored")
+waitFor("remove")
+if team == "blue" {
+	for i := 1; i <= 4; i++ {
+		run(1, "destroy", "-auto-approve")
+		snapshot("failed" + strconv.Itoa(i))
+	}
+	waitFor("retry")
+}
+run(0, "destroy", "-auto-approve")
+run(0, "plan", "-destroy", "-detailed-exitcode")
+snapshot("removed")
+mu.Lock()
+defer mu.Unlock()
+expected := 1
+if team == "blue" {
+	expected = 5
+}
+if spaceCreates != 1 || appCreates != 1 || inserts != 1 || updates != 1 || deletes != expected {
+	t.Fatal("unexpected resource counts")
+}
+return

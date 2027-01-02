@@ -18,10 +18,19 @@ PYTHONPATH=. python3 test/browser.py
 
 The second command needs Python Playwright and Chromium. It exercises both languages at two viewport widths and regenerates evidence. Physical devices, first-time users and live services remain untested. The root gate does not run the mock tests.
 
-Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681. Official distribution unreleased. The browser never launches Terraform. A separate [loopback test](test/terraform/README.md) ran Terraform 1.14.3 with the locally built provider against a TLS fake.
+Built from [provider PR 11](https://github.com/susumutomita/terraform-provider-kintone/pull/11), claude/project-thread-fubqgr at 9d3a11056ba97d6a63000a3d9deb74d0edc51681 and 0601d4748bef14a5b66bdd680e2cb289a0e6e6cc. Official distribution unreleased. The browser never launches Terraform. A separate [loopback test](test/terraform/README.md) ran Terraform 1.14.3 with the locally built provider against a TLS fake.
 
 ## Terraform lifecycle simulation
 
 The server uses lifecycle.py for publication and reset. Unit tests also cover removal independently of the browser. This in-memory model covers creation, publication, reset and removal. Removal waits for any active reset. The team, origin, creator, space and thread must match. Only confirmed absence permits releasing the simulated allocation. An unknown result after the first attempt and three retries preserves state for resumption. Generation checks discard late outcomes.
 
 Failures and confirmation of absence are test inputs. The model contains no actual Terraform configuration, storage, locking, timing controls, artifact verification or cloud operations.
+
+## Integration scope
+
+Both builds passed the [two-team browser test](test/terraform/README.md). The normal standalone server uses fixed data. In the paired test the same UI and judge consume the actual synthetic records at creation and reset checkpoints. Both teams scored 100 in Chromium. After a failed removal and a successful organizer retry the participant could refresh status without gaining cleanup authority.
+
+- C/J permission choices are local projections. Role-specific reads, live kintone.proxy, authenticated publication and hosted flag scoring remain unverified.
+- P/L/X production artifact verification, timing, Lambda, durable state, locks and AWS cleanup are absent. Record deletion cascades inside the TLS fake.
+- H/I distinct loopback origins with reused numeric IDs demonstrate fixture separation only. Hosted identity and team access remain unverified.
+- TenkaCloud's existing flag contract covers points, penalties and hints. No core change was needed for the local tests. Catalog deployment and stack outputs remain unverified.

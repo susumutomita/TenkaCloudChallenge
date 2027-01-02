@@ -246,6 +246,15 @@ function draw() {
     "Unofficial educational material, unaffiliated with Cybozu, Inc.",
   );
   language.textContent = en ? "日本語" : "English";
+  if (!busy && !retry && snapshot?.lifecycle) {
+    main.innerHTML =
+      snapshot.lifecycle === "removed"
+        ? `<h1>${t("この練習環境は撤去されました", "This exercise has been removed")}</h1>`
+        : `<h1>${t("練習環境の撤去に失敗しました", "The exercise could not be removed")}</h1>
+         <p>${t("主催者が再試行した後に、状態を確かめてください。", "Check the status after the organizer retries.")}</p>
+         ${button("read", t("状態を確かめる", "Check status"), true)}`;
+    return;
+  }
   main.innerHTML = busy
     ? `<p>${view === "reset" ? t("最初に戻しています", "Starting over…") : t("確かめています", "Checking…")}</p>`
     : retry
@@ -267,7 +276,11 @@ async function observe(value) {
     });
     if (!response.ok) throw Error();
     const next = await response.json();
-    if (!next.result || next.result.events.length !== 4) throw Error();
+    if (
+      !["removed", "remove_failed"].includes(next?.lifecycle) &&
+      next?.result?.events?.length !== 4
+    )
+      throw Error();
     snapshot = next;
     draft = { ...snapshot.draft };
     retry = null;

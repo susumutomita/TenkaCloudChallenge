@@ -39,16 +39,20 @@ class Preview(BaseHTTPRequestHandler):
                 return self.send_error(400)
             data = json.loads(self.rfile.read(size))
             with self.server.lock:
-                self.server.game, payload = exchange(self.server.game, data)
+                payload = self.server.observe(data)
         except ValueError:
             return self.send_error(400)
         self.reply(json.dumps(payload).encode(), "application/json")
 
 
 class TeamServer(ThreadingHTTPServer):
-    def __init__(self, port=0):
+    def observe(self, data):
+        self.game, payload = exchange(self.game, data)
+        return payload
+
+    def __init__(self, port=0, *, game=None):
         super().__init__(("127.0.0.1", port), Preview)
-        self.game = deploy()
+        self.game = deploy() if game is None else game
         self.lock = Lock()
 
 

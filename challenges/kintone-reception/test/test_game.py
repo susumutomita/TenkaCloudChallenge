@@ -51,6 +51,12 @@ class ScoringTest(unittest.TestCase):
         self.assertNotIn("phrase", response(reset))
         self.assertNotEqual(a.state.app, reset.state.app)
 
+    def test_missing_mock_row_withholds_result_even_after_publish(self):
+        current = command(command(deploy(), "save", FIXED), "publish")
+        incomplete = replace(current, roster=current.roster[:-1])
+        self.assertIsNone(response(incomplete))
+        self.assertFalse(command(incomplete, "submit", current.phrase).solved)
+
     def test_costs_once_and_stale_retries(self):
         game = deploy()
         self.assertEqual(response(game)["hints"], {})

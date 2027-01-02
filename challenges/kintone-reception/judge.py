@@ -42,10 +42,10 @@ def judge(opened, rows):
     return dict(events=results, complete=all(ok for _, ok in results))
 
 
-def simulate(settings):
+def simulate(settings, roster=ROSTER):
     # These booleans only describe a story. They grant no capabilities.
     rows = []
-    for guest in ROSTER:
+    for guest in roster:
         visible = settings["open"] and (not guest.surprise or settings["special"])
         rows.append(Observation(
             guest, visible, visible and settings["name"], visible and settings["phone"],
@@ -56,7 +56,7 @@ def simulate(settings):
         desk=[[r.guest.key if r.named else None, r.guest.surprise,
                r.guest.phone if r.number else None, r.check_in, r.removable]
               for r in rows if r.visible],
-        admin=[[g.key, g.surprise, g.phone, True, True] for g in ROSTER])
+        admin=[[g.key, g.surprise, g.phone, True, True] for g in roster])
 
 
 INITIAL = dict(open=True, edit=True, delete=True, special=True, name=False,

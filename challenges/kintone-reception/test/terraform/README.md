@@ -25,3 +25,41 @@ env -i PATH=/tmp/reception-tools/go/bin:/usr/bin:/bin HOME=/tmp/reception-tools 
 ```
 
 Checks apply, empty plan, three fictional rows, destroy, empty destroy plan, disappearance of both fake resources and absence of the synthetic credential marker from output, trace and state. No real credentials, user-provided URL, UI integration, participant ACL changes, timed retries or remote deletion are exercised. The provider has no official release here.
+
+## Two-team browser test
+
+Both the original fixture and the browser test use detached, unmodified provider builds. The two tested revisions of `claude/project-thread-fubqgr` are pinned independently.
+
+| Selection | Provider revision | Checkout | Binary directory under /tmp/reception-tools |
+| --- | --- | --- | --- |
+| default | `9d3a11056ba97d6a63000a3d9deb74d0edc51681` | /tmp/provider1029 | bin |
+| `--head` | `0601d4748bef14a5b66bdd680e2cb289a0e6e6cc` | /tmp/provider1029-head | latest |
+
+For the second build use the corresponding checkout and output directory in the build commands above. The newer revision changes proxy handling in a separate maintainer test. That test is outside this exercise. The paired fixture uses a private environment and the same pinned provider test source digest for both.
+
+Run `python3 test/terraform/overlay.py --browser` in the challenge directory, adding `--head` for the second revision. Use the newly printed file path for OVERLAY, its parent for DIRECTORY, and the absolute challenge directory for CHALLENGE. Start the second terminal while the first waits. Use a fresh overlay per run.
+
+Terminal 1, in the corresponding provider checkout
+
+```sh
+env -i PATH=/tmp/reception-tools/go/bin:/usr/bin:/bin HOME=/tmp/reception-tools GOPATH=/tmp/reception-tools/modules GOTOOLCHAIN=local GOPROXY=off go test -overlay=OVERLAY -mod=readonly -count=1 -v -run '^TestReceptionBrowser$' ./internal/provider
+```
+
+Terminal 2, with Python Playwright and Chromium installed
+
+```sh
+cd DIRECTORY
+PYTHONPATH=CHALLENGE python3 CHALLENGE/test/terraform/paired.py
+```
+
+Require both exits to succeed. The Go fixture writes atomic snapshots of its TLS mock and selected Terraform state attributes under the private directory. It never sends raw state to the player. Each Python server reads only its team's snapshot. The normal browser entry point displays those rows and scores hypothetical permissions. The browser cannot select a team, destination, executable or Terraform argument. The fixed test waits for reset and organizer cleanup signals. Only the harness can request removal and retry.
+
+| Observed checkpoint on both builds | Rows in TLS fake | Terraform instances | Other observations |
+| --- | ---: | ---: | --- |
+| Created per team | 3 | 2 | Empty plan, separate TLS origins |
+| Reset per team | 3 | 2 | A simulated check-in makes plan exit 2, apply updates one row, next plan exits 0 |
+| Blue removal denied four times | 3 | 1 | Parent identity retained, browser shows failure |
+| Green removed while blue failed | 0 | 0 | One delete attempt |
+| Blue removed after retry | 0 | 0 | Five total attempts, status refresh confirms removal |
+
+The fake models the space deletion cascade by clearing its record and revision arrays only in its successful deletion handler. Each snapshot checks the actual arrays and Terraform instance list. The fixture reuses numeric IDs across distinct TLS origins. Team isolation here means distinct servers, Terraform working directories and state within the test, without user authentication. The browser receives snapshots at lifecycle checkpoints. Permission choices remain educational booleans in the local server. No real kintone ACLs or hosted grading are exercised.
