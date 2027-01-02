@@ -250,7 +250,7 @@ export const FAST_MOVE_COPY = {
     start: "START THE MATCH",
     starting: "STARTING…",
     startSuccess: "MATCH STARTED",
-    startBody: "The first Orders are on the belt.",
+    startBody: "Your first Order has arrived.",
     fheTitle: "HOMOMORPHIC ENCRYPTION — encrypted addition model",
     fheUse: "USED FOR: verifying a total without seeing anyone's amount",
     fheWhy: "WHY IT WORKS: the sum contains the content total plus the hiding-number total; the judge uses the separate input keys and original left values to subtract the hiding numbers",
@@ -1085,13 +1085,14 @@ export function readyFeedback(next: CryptoBattleProjection | undefined, locale: 
   return { kind: "prove", title: copy.startSuccess, body: copy.startBody };
 }
 
-export function EndedView({ locale, reason }: { readonly locale: Locale; readonly reason: "event" | "match" }) {
+export function EndedView({ locale, reason, score }: { readonly locale: Locale; readonly reason: "event" | "match"; readonly score?: number }) {
   const copy = FAST_MOVE_COPY[locale];
   return (
     <section className="tc-move-shell" aria-label="crypto-battle-ended">
       <style>{CSS}</style>
       <div className="tc-gate">
         <strong className="tc-gate-title">{copy.ended}</strong>
+        {score !== undefined && <p className="tc-gate-body">{locale === "ja" ? "チームの得点：" : "Your team’s score: "}<strong>{locale === "ja" ? `${score} 点` : score}</strong></p>}
         <p className="tc-gate-body">{reason === "event" ? copy.eventEndedBody : copy.endedBody}</p>
       </div>
     </section>
@@ -1148,10 +1149,12 @@ export default function FastMovePanel(props: PortalSlotProps) {
       // The result comes to the player: the Order and its clock stay where they are.
       feedbackRef.current?.focus({ preventScroll: true });
     }
-    // That the match has begun is on the screen by itself. The note goes before it is in the way.
-    if (feedback?.title !== FAST_MOVE_COPY[locale].startSuccess) return;
+    // That the match has begun, or a hint is open, is on the screen by itself. The note goes before
+    // it is in the way.
+    const isHint = feedback?.kind === "hint";
+    if (!feedback || (!isHint && feedback.title !== FAST_MOVE_COPY[locale].startSuccess)) return;
     const attempt = feedback.attempt;
-    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), 5_000);
+    const gone = setTimeout(() => setFeedback(shown => shown?.attempt === attempt ? null : shown), isHint ? 3_000 : 5_000);
     return () => clearTimeout(gone);
   }, [feedback?.attempt]);
 
@@ -1291,7 +1294,7 @@ export default function FastMovePanel(props: PortalSlotProps) {
   if (!client) return <p role="status">{locale === "ja" ? "試合に接続できません。ページを再読み込みし、直らなければ運営に連絡してください。" : "Cannot connect to the match. Reload the page; if the problem persists, contact the event organizer."}</p>;
   // Before the waiting room: a team that never readied must not keep a READY button after the event ends.
   const closed = closedReason(projection, eventOver);
-  if (closed) return <EndedView locale={locale} reason={closed} />;
+  if (closed) return <EndedView locale={locale} reason={closed} score={projection?.teams[projection.vault.teamId]?.score} />;
   if (!projection) return <section className="tc-move-shell"><style>{CSS}</style><div role="status">{polled.status === null ? (locale === "ja" ? "最初の更新を待っています" : "Waiting for the first match update") : copy.unavailable}</div></section>;
   {/*
     [Issue #677] Two dead ends used to look identical: a match that had not
@@ -1369,8 +1372,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
         </div>
         <span className="tc-scoreline-hint">{projection.expiryPenalty !== undefined && projection.expiryPenalty < 0
           ? locale === "ja"
-            ? `未回答のお題は締切ごとに ${projection.expiryPenalty} 点。待機中も減点されます（最低0点）。`
-            : `Each unanswered Order costs ${Math.abs(projection.expiryPenalty)} pt at its deadline, even while waiting (minimum score: 0).`
+            ? `未回答のお題は締切ごとに ${projection.expiryPenalty} 点。試合が終わるときも締切です（最低0点）。`
+            : `Each unanswered Order costs ${Math.abs(projection.expiryPenalty)} pt at its deadline. The end of the match is a deadline too (minimum score: 0).`
           : projection.expiryPenalty === 0
             ? locale === "ja" ? "この試合は期限切れの減点なし" : "No deadline penalty in this match"
             : copy.scoreHint}</span>
@@ -1614,7 +1617,17 @@ export default function FastMovePanel(props: PortalSlotProps) {
                 ))}
               </span>
             </li>
-            <li>{copy.cipherRow}: <DieRow values={selectedOrder.task.plaintext} size={28} /></li>
+            <li>
+              {copy.cipherRow}:
+              <span className="tc-die-legend">
+                {selectedOrder.task.plaintext.map((value, place) => (
+                  <span className="tc-die-legend-item" key={place}>
+                    <DieFace value={value} size={28} />
+                    <small>{value}</small>
+                  </span>
+                ))}
+              </span>
+            </li>
             <li>{copy.cipherKey}: <code>{String(selectedOrder.task.myKey)}</code>{selectedOrder.task.myKey === 0 && copy.cipherKeyZero}</li>
           </ul>
           <div className="tc-card-warn">{copy.cipherCost(selectedOrder.task.pairsToBreak)}</div>

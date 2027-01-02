@@ -97,7 +97,7 @@ const COPY = {
     score: "スコア",
     scoreHint: "ORDER に答えると増えます。期限切れにすると減ります。",
     nextUp: "締切が最短",
-    vaultOpen: "かけらを見る",
+    vaultOpen: "シェアを見る",
     phase: "フェーズ",
     solution: "自分の解",
     solutionHint: "自分だけに見えます。PROVE は数字を付け替えて出すもので、このまま出してはいけません。",
@@ -404,7 +404,7 @@ export function Vault({ projection, locale }: { readonly projection: CryptoBattl
           <div>
             <div className="tc-section-label">{copy.vault}</div>
             <strong>{copy.generation} {projection.vault.generation}</strong>
-            <p className="tc-terms-note">{locale === "ja" ? "自分だけが確認できる数字です。下のボタンでシェア（秘密を分けて持つ番号と数の組）を確認できます。開くだけでは相手に公開されません。" : "Numbers only you can see. Expand to inspect shares (numbered pieces of a secret). Opening this panel does not publish them."}</p>
+            <p className="tc-terms-note">{locale === "ja" ? "自分だけが確認できる数字です。「シェアを見る」を押すと、シェア（秘密を分けて持つ番号と数の組）が出ます。見るだけでは相手に公開されません。" : "Numbers only you can see. Expand to inspect shares (numbered pieces of a secret). Opening this panel does not publish them."}</p>
           </div>
           <span className="tc-score-chip">{copy.vaultOpen}</span>
         </summary>
@@ -585,6 +585,7 @@ ${SUDOKU_CSS}
 .tc-vault-details>summary{cursor:pointer;list-style:none}
 .tc-vault-details>summary::-webkit-details-marker{display:none}
 .tc-vault-details[open]>summary{margin-bottom:8px}
+.tc-vault-details>summary .tc-score-chip{flex:none;white-space:nowrap}
 .tc-order-next{border-color:#0972d3;box-shadow:0 0 0 2px rgba(9,114,211,.14)}
 .tc-order-clickable{cursor:pointer}
 .tc-order-clickable:hover{border-color:#516a84}
