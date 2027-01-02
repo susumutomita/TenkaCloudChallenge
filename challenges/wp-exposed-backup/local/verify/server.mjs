@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 
 /**
@@ -81,10 +81,7 @@ const verify = createServer(async (request, response) => {
     return send(response, 400, { checkpointId, error: "invalid_submission" });
   }
 
-  const correct = timingSafeEqual(
-    Buffer.from(sha256(submission.trim()), "hex"),
-    Buffer.from(sha256(flagFor(checkpointId)), "hex"),
-  );
+  const correct = submission.trim() === flagFor(checkpointId);
   // Echo the checkpointId; never leak the expected flag or scoring internals.
   send(response, 200, {
     checkpointId,
