@@ -13,8 +13,10 @@ from playwright.sync_api import expect, sync_playwright
 from game import deploy
 from test.host_browser import run as exercise_host
 from test.internal import Checkpoint, Context, InternalHandler
-from infra.runtime import Evidence, ObjectStore, Request
-from test.storage import DiskS3, SCOPE as BASE
+from infra.runtime import Evidence, Request
+from infra.s3_store import S3Store, prune_history
+from test.sdk_storage import SDKStorage
+from test.storage import SCOPE as BASE
 from observations import App
 from operations import Store
 from local import TeamServer
@@ -32,12 +34,25 @@ class LoopbackActions:
                              stack=BASE.stack[:-1] + {"blue": "1", "green": "2"}[fixture.team])
         self.target = sha256(repr((fixture.team, fixture.origin)).encode()).hexdigest()
 
+    def ledger(self):
+        return S3Store(SDKStorage(Path.cwd()), self.scope, self.target)
+
+    def verify_retirement(self, expected_count):
+        # Coordinator-only maintenance after the positive teardown receipt.
+        store = self.ledger()
+        receipt = store.read()
+        count = prune_history(store, receipt)
+        assert count == expected_count and prune_history(self.ledger(), receipt) == 0
+        self.dispatch("delete", receipt.record.sequence, "removed")
+        assert self.ledger().read() == receipt
+        print(f"{self.fixture.team} pruned {count} older versions, replay receipt retained")
+
     def dispatch(self, operation, sequence, expected):
         # Reopen the same database for every delivery, including duplicates.
         request = Request(self.scope, operation, sequence)
         receipt = None
         for _ in range(2):
-            store = ObjectStore(DiskS3(Path.cwd()), self.scope)
+            store = self.ledger()
             handler = InternalHandler(store, self, lambda: int(monotonic()) + self.offset)
             reply = handler(request, Context(self.scope, self.scope.physical_id()))
             saved = "active" if expected == "pending" else expected
@@ -275,7 +290,12 @@ if __name__ == "__main__":
         right.reload()
         unavailable(right, "この練習環境は撤去されました")
         assert store.allocated and store.read(SCOPE, green.app) is None
+        failed = blue.actions.ledger().read()
+        assert failed.record.status == "failed"
+        green.actions.verify_retirement(5)
+        assert blue.actions.ledger().read() == failed
         blue.cleanup(retry=True)
+        blue.actions.verify_retirement(8)
         assert not store.allocated
         left.locator('[data-action="read"]').click()
         unavailable(left, "この練習環境は撤去されました")

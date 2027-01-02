@@ -85,6 +85,8 @@ The fake models the space deletion cascade by clearing its record and revision a
 
 The test-only InternalHandler validates the typed request, context scope, physical ID and available time before dispatch. The typed dispatcher acquires its lease before signaling the first apply. Every operation is delivered twice with fresh clients against the same private fixture.sqlite. A duplicate must leave the stored receipt unchanged. The versioned test record keeps a target fingerprint and counts without roster contents. It survives teardown as replay evidence.
 
+The paired flow exercises the [injected S3 adapter](../../infra/README.md#injected-s3-persistence) through a fresh SQLite-backed client on every delivery. On both builds green removed five predecessor versions while blue retained its failed receipt and history. After the organizer retry blue removed eight predecessor versions. A second maintenance pass returned zero and replaying the terminal delete kept the same receipts. The database retained exactly green version 6 and blue version 9. This does not test S3 network calls or retirement of a shared bucket.
+
 After the first blue apply, the TLS fake delays a GET during plan. The test requires a deadline, a graceful error exit, unchanged Terraform state bytes and matching live resources. The active lease remains pending through redelivery. The harness discards the app binding and advances the dispatcher clock by 961 seconds. A new adapter, dispatcher and storage client recover the same request by running only a fresh plan and comparing the entire observation. Final counters require exactly one space creation, app creation, roster insert batch and reset update per team.
 
 ### Desktop customization readback

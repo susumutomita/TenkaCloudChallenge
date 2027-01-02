@@ -45,7 +45,7 @@ The builder checks a 51,200-byte ceiling per artifact. Static validation used cf
 
 ## Restart tests
 
-An injected S3-like client stores conditional versions in a local SQLite fixture. The internal dispatcher reopens the same state key across deliveries and requires scoped evidence before recording completion. Duplicate latest requests replay the saved result. An expired, ambiguous action is inspected without performing it again. The public Lambda entry point remains blocked. See [recovery limits](infra/README.md).
+The [S3 adapter](infra/README.md#injected-s3-persistence) uses an injected boto-style client. Tests use SQLite to check versioned conditional writes and prune only verified predecessor versions after removal. The internal dispatcher reopens the same state key across deliveries and requires scoped evidence before recording completion. Duplicate latest requests replay the saved result. An expired, ambiguous action is inspected without performing it again. The public Lambda entry point remains blocked. See [recovery limits](infra/README.md).
 
 ## Integration scope
 
