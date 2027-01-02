@@ -41,32 +41,10 @@ flag_for() {
 FLAG_LOGIN_TRAIL="$(flag_for login-trail wplogin)"
 FLAG_ORPHAN_PLUGIN="$(flag_for orphan-plugin wpplugin)"
 
-DOCROOT="/var/www/html"
+# Render into a fresh private directory before checking the persistent volume.
+DOCROOT=$(mktemp -d)
+trap 'rm -rf -- "$DOCROOT"' EXIT
 mkdir -p "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
-
-# Enable the standard WordPress rewrite so the REST API answers at /wp-json/... —
-# the recon path the investigation uses. The stock image serves the plain URL
-# fallback /?rest_route=/... out of the box, but the pretty /wp-json/ path (and the
-# healthcheck below) needs everything that is not a real file/dir routed into
-# index.php. Real files (the access log, the plugin readme, /wp-admin, /wp-login.php)
-# still serve directly because of the !-f / !-d conditions. wpinit then sets the
-# permalink structure so WordPress registers its internal /wp-json/ → rest_route
-# rules on top of this Apache-level routing.
-cat > /etc/apache2/conf-available/zz-wp-rewrite.conf <<'CONF'
-<Directory /var/www/html>
-    Options FollowSymLinks
-    AllowOverride All
-    Require all granted
-    RewriteEngine On
-    RewriteBase /
-    RewriteRule ^index\.php$ - [L]
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule . /index.php [L]
-</Directory>
-CONF
-a2enmod rewrite >/dev/null 2>&1 || true
-a2enconf zz-wp-rewrite >/dev/null
 
 # --- checkpoint: login-trail --------------------------------------------------
 # A served access log the ops team kept in the public web root. It captured a
@@ -138,12 +116,11 @@ cat >> "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt" <<README
 ops audit token (do not ship to production): ${FLAG_ORPHAN_PLUGIN}
 README
 
-# Make the two file signals world-readable the way a misconfigured host would leave
-# them. Directory listing is NOT enabled — that is a different problem's lesson.
-chmod -R a+rX "${DOCROOT}/server-logs" "${DOCROOT}/wp-content/plugins/legacy-contact-form"
-chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/server-logs/access.log" \
-  "${DOCROOT}/wp-content/plugins/legacy-contact-form/readme.txt"
+/usr/local/bin/install-files.sh "$DOCROOT" /var/www/html
+rm -rf -- "$DOCROOT"
+trap - EXIT
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then
 # runs the passed command, e.g. apache2-foreground).
+unset FLAG_SEED
 exec docker-entrypoint.sh "$@"

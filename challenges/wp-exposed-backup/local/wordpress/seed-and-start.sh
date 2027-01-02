@@ -33,7 +33,9 @@ FLAG_EXPOSED_CONFIG="$(flag_for exposed-config wpconfig)"
 FLAG_DEBUG_LOG="$(flag_for debug-log wpdebug)"
 FLAG_DIR_LISTING="$(flag_for dir-listing wpindex)"
 
-DOCROOT="/var/www/html"
+# Render into a fresh private directory before checking the persistent volume.
+DOCROOT=$(mktemp -d)
+trap 'rm -rf -- "$DOCROOT"' EXIT
 mkdir -p "${DOCROOT}/wp-content/backups" "${DOCROOT}/internal"
 
 # A robots.txt that tries to "hide" the leftover folders — which, of course, only
@@ -120,22 +122,11 @@ cat > "${DOCROOT}/wp-content/debug.log" <<LOG
 [02-Jul-2026 09:18:44 UTC] PHP Notice:  wp_enqueue_script was called incorrectly.
 LOG
 
-# Directory listing is on for /internal only, as on a host that somebody set up wrongly. The
-# leftovers are sent as UTF-8 text: otherwise a browser downloads two of them and garbles the Japanese.
-cat > /etc/apache2/conf-enabled/zz-leftovers.conf <<'CONF'
-<Directory /var/www/html/internal>
-    Options +Indexes
-    AllowOverride None
-    Require all granted
-</Directory>
-<FilesMatch "^(handover\.txt|db-backup\.sql|wp-config\.php\.bak|debug\.log)$">
-    ForceType "text/plain; charset=utf-8"
-</FilesMatch>
-CONF
-
-chmod -R a+rX "${DOCROOT}/wp-content/backups" "${DOCROOT}/internal"
-chmod a+r "${DOCROOT}/robots.txt" "${DOCROOT}/wp-config.php.bak" "${DOCROOT}/wp-content/debug.log"
+/usr/local/bin/install-files.sh "$DOCROOT" /var/www/html
+rm -rf -- "$DOCROOT"
+trap - EXIT
 
 # Hand off to the stock WordPress entrypoint (copies core, writes wp-config, then
 # runs the passed command, e.g. apache2-foreground).
+unset FLAG_SEED
 exec docker-entrypoint.sh "$@"

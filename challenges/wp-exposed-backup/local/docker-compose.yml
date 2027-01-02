@@ -36,8 +36,11 @@ services:
     restart: "no"
 
   wordpress:
+    user: "33:33"
     build:
       context: ./wordpress
+      additional_contexts:
+        volume_setup: ../../../runtimes/wordpress-volume
       dockerfile: Dockerfile
     depends_on:
       db:
@@ -68,7 +71,7 @@ services:
     volumes:
       - wp_data:/var/www/html
     ports:
-      - "127.0.0.1:18080:80" # WordPress site (challenge surface)
+      - "127.0.0.1:18080:8080" # WordPress site (challenge surface)
     healthcheck:
       # Ready = Apache is serving AND all four leftover surfaces are reachable
       # (the last one, /internal/, also proves directory listing is on).
@@ -77,7 +80,7 @@ services:
           "CMD",
           "php",
           "-r",
-          "exit((@file_get_contents('http://127.0.0.1/wp-content/backups/db-backup.sql')!==false&&@file_get_contents('http://127.0.0.1/wp-config.php.bak')!==false&&@file_get_contents('http://127.0.0.1/wp-content/debug.log')!==false&&@file_get_contents('http://127.0.0.1/internal/')!==false)?0:1);",
+          "exit((@file_get_contents('http://127.0.0.1:8080/wp-content/backups/db-backup.sql')!==false&&@file_get_contents('http://127.0.0.1:8080/wp-config.php.bak')!==false&&@file_get_contents('http://127.0.0.1:8080/wp-content/debug.log')!==false&&@file_get_contents('http://127.0.0.1:8080/internal/')!==false)?0:1);",
         ]
       interval: "5s"
       timeout: "5s"
@@ -87,6 +90,8 @@ services:
   wpinit:
     build:
       context: ../../../runtimes/wordpress-cli
+      additional_contexts:
+        startup: ./wpinit
     # Match the debian WordPress image's www-data uid so WP-CLI can use the shared
     # docroot volume and its generated wp-config.php.
     user: "33:33"
@@ -106,7 +111,6 @@ services:
       FLAG_SEED: "${FLAG_SEED:?FLAG_SEED is required}"
     volumes:
       - wp_data:/var/www/html
-      - ./wpinit/init.sh:/usr/local/bin/init.sh:ro
     entrypoint: ["sh", "/usr/local/bin/init.sh"]
     restart: "no"
 
