@@ -15,7 +15,7 @@ The smallest problem, to learn how a Battle is played. Participants keep two pro
 ## What participants do
 
 1. They press **Start scoring** on the page of the problem. TenkaCloud registers the URLs of the server, so nobody copies them.
-2. They get into the server once. On AWS they use CloudShell in the browser and install nothing. In a local competition they use the terminal on the page of the problem.
+2. They get into the server once. On AWS they use CloudShell in the browser and install nothing. In a local competition they open the AWS console from **SSO Credentials** and connect to the server in EC2 with Session Manager.
 3. When nginx has stopped, they start it with `sudo systemctl start nginx`.
 
 ## Scoring

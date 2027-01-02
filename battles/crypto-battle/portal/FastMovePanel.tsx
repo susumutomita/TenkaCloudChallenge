@@ -984,7 +984,7 @@ ${SUCCESS_CSS}
 .tc-input-panel>.tc-submit-small:disabled{opacity:1;background:#9fb5cd;color:#fff}
 .tc-schnorr-progress{padding:12px;border-left:4px solid #315f91;background:#edf5ff}
 .tc-records>summary{padding:8px 0;cursor:pointer}
-.tc-result-anchor{position:fixed;z-index:20;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tc-result-anchor{position:fixed;z-index:20;left:16px;right:16px;bottom:16px;max-width:460px;margin-left:auto;max-height:50vh;overflow-y:auto;border-radius:10px;box-shadow:0 6px 24px #16212e40}.tc-feedback{position:relative}.tc-feedback>div{padding-right:36px}.tc-feedback-close{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .tc-result-anchor:empty{display:none}.tc-result-anchor:focus{outline:2px solid #2563a6;outline-offset:3px;border-radius:10px}
 .tc-workspace{display:grid;gap:12px;background:#fff;border:1px solid #b9cbe0;border-top:4px solid #315f91;border-radius:12px;padding:16px;box-shadow:0 3px 10px #1e3a5f08}
 .tc-ticket{border:0;border-radius:0;padding:0;margin:0;background:transparent}
@@ -1380,8 +1380,8 @@ export default function FastMovePanel(props: PortalSlotProps) {
 
       <div className="tc-play-controls">
         <div role="group" hidden={layout !== "tabs"} aria-label={locale === "ja" ? "表示する内容" : "Show panel"}>
-          <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => setActivePane("orders")}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
-          <button type="button" className="tc-submit-small" aria-pressed={activePane === "hunt"} onClick={() => setActivePane("hunt")}>{locale === "ja" ? "相手を攻撃（HUNT）" : "Attack (HUNT)"}</button>
+          <button type="button" className="tc-submit-small" aria-pressed={activePane === "orders"} onClick={() => { setActivePane("orders"); setFeedback(null); }}>{locale === "ja" ? "お題を解く" : "Solve Orders"}</button>
+          <button type="button" className="tc-submit-small" aria-pressed={activePane === "hunt"} onClick={() => { setActivePane("hunt"); setFeedback(null); }}>{locale === "ja" ? "相手を攻撃（HUNT）" : "Attack (HUNT)"}</button>
         </div>
         <label>{locale === "ja" ? "並べ方 " : "Layout "}<select aria-label={locale === "ja" ? "並べ方" : "Layout"} value={layout} onChange={e => setLayout(e.target.value)}>
           <option value="tabs">{locale === "ja" ? "切り替え" : "Switch panels"}</option>
@@ -1876,9 +1876,12 @@ export default function FastMovePanel(props: PortalSlotProps) {
 export function FeedbackBanner({ feedback, locale, onContinue, onClose }: { readonly feedback: Feedback; readonly locale: Locale; readonly onContinue?: () => void; readonly onClose?: () => void }) {
   const copy = FAST_MOVE_COPY[locale];
   const reward = feedback.kind !== "error" && (feedback.reward ?? 0) > 0;
+  // The celebration is over the whole screen. Inside the box it would be cut to
+  // the box, and cover the words: the box moves as it appears.
   return (
+    <>
+    {reward && <SuccessCelebration points={feedback.reward!} locale={locale} />}
     <div className={`tc-feedback tc-feedback-${feedback.kind}${reward ? " tc-feedback-reward" : ""}`}>
-      {reward && <SuccessCelebration points={feedback.reward!} locale={locale} />}
       <div className={reward ? "tc-reward-heading" : undefined}>
         {reward && <span className="tc-reward-icon" aria-hidden="true">✓</span>}
         <strong>{feedback.title}</strong>
@@ -1891,5 +1894,6 @@ export function FeedbackBanner({ feedback, locale, onContinue, onClose }: { read
       {feedback.lesson ? <details className="tc-why"><summary>{locale === "ja" ? "いま、何ができた？" : "What did I just do?"}</summary><span className="tc-feedback-lesson">{feedback.lesson}</span></details> : null}
       {reward && onContinue && <button type="button" className="tc-submit-small" onClick={onContinue}>{locale === "ja" ? "次のお題へ →" : "Next Order →"}</button>}
     </div>
+    </>
   );
 }
