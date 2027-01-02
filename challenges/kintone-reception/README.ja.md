@@ -24,7 +24,7 @@ python3 local.py
 
 ## 状態の保存と旧版の撤去
 
-[保存アダプター](infra/s3_store.py)は信頼済みの S3 クライアントを受け取る設計です。試験では SQLite の合成クライアントだけを使います。チーム別の固定キー、所有アカウント、リージョン、条件付き更新を確認し、撤去を確認した後に旧版だけを削除します。既存の結合試験では再送を判別する最終記録を残します。別の[合成試験](infra/README.md#coordinated-first-write-and-retirement)では初回の割当を照合し、撤去結果の受領と書き込み停止を別途確認した後に最終版も削除します。再送防止の記録は外部に残し、共有バケットは保持します。別の[共有管理試験](test/test_shared_registry.py)で、全チームの撤去と書き込み終了を確認して新規受付を止め、空の模擬バケットの撤去を SQLite の状態遷移として検証しました。Terraform の生の state とこの操作記録は別物です。[権限と未接続の箇所](infra/README.md#injected-s3-persistence)を確認してください。
+[保存アダプター](infra/s3_store.py)は信頼済みの S3 クライアントを受け取る設計です。試験では SQLite の合成クライアントだけを使います。チーム別の固定キー、所有アカウント、リージョン、条件付き更新を確認し、撤去を確認した後に旧版だけを削除します。既存の結合試験では再送を判別する最終記録を残します。別の[合成試験](infra/README.md#coordinated-first-write-and-retirement)では初回の割当を照合し、撤去結果の受領と書き込み停止を別途確認した後に最終版も削除します。再送防止の記録は外部に残し、共有バケットは保持します。[本番の撤去に必要な管理記録](infra/README.md#x-3-decision-and-minimum-external-contract)はバケット外で保持する必要があり、未実装です。別の[共有管理試験](test/test_shared_registry.py)で、全チームの撤去と書き込み終了を確認して新規受付を止め、空の模擬バケットの撤去を SQLite の状態遷移として検証しました。Terraform の生の state とこの操作記録は別物です。[権限と未接続の箇所](infra/README.md#injected-s3-persistence)を確認してください。
 
 ## 検証
 
